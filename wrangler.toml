@@ -17,3 +17,16 @@ migrations_dir = "migrations"
 MODE = "testnet"
 # off | log (record each account's country) | enforce (451 on start/act/sell; list in server/geo-block.ts).
 GEO_BLOCK = "off"
+
+# Preview deployments (any branch other than main) use their own database so
+# smoke tests never touch production data.
+[env.preview]
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "gacha-dapp-db-preview"
+database_id = "d82d74bd-17b6-49a2-978e-fe1240789313"
+migrations_dir = "migrations"
+
+[env.preview.vars]
+MODE = "testnet"
+GEO_BLOCK = "off"

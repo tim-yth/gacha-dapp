@@ -84,8 +84,10 @@ export default function Activity() {
     <Page title="紀錄" large accessory={<AccountButton />}>
       <div style={{ padding: '4px var(--gutter) 14px', display: 'flex' }}>
         <Button size="small" tone="gray" onClick={() => setPicker(true)}>
-          {game ? GAME_BY_ID[game].name : '全部遊戲'}
-          <Icon name="chevron.down" size={14} weight={2.4} />
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            {game ? GAME_BY_ID[game].name : '全部遊戲'}
+            <Icon name="chevron.down" size={14} weight={2.4} />
+          </span>
         </Button>
       </div>
       {res.error ? (

@@ -1,0 +1,455 @@
+/* 骰寶 stage. Classes prefixed sicbo-. The shaker geometry lives in scene.ts
+   (SVG, die units) and lines up with the CSS 3D floor the dice move on. */
+
+.sicbo-stage {
+  justify-content: space-between;
+  padding: clamp(4px, 1.4cqh, 12px) 8px clamp(8px, 2cqh, 14px);
+  gap: clamp(4px, 1.2cqh, 10px);
+}
+
+/* ---------------- shaker ---------------- */
+.sicbo-shaker-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+.sicbo-shaker {
+  --u: 40px;
+  position: relative;
+  /* as big as fits: width-bound or height-bound */
+  width: min(100cqw, calc(100cqh * var(--sicbo-ratio, 1.2)));
+  aspect-ratio: var(--sicbo-aspect);
+  max-height: 100cqh;
+}
+.sicbo-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sicbo-ground,
+.sicbo-body {
+  transform-origin: var(--sicbo-ox) var(--sicbo-oy);
+}
+.sicbo-body {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.sicbo-cam {
+  position: absolute;
+  inset: 0;
+  perspective: calc(var(--sicbo-persp) * var(--u));
+  perspective-origin: var(--sicbo-ox) var(--sicbo-oy);
+  pointer-events: none;
+}
+.sicbo-floor {
+  position: absolute;
+  left: var(--sicbo-ox);
+  top: var(--sicbo-oy);
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--sicbo-tilt));
+}
+
+/* ---- dice ---- */
+.sicbo-dshadow {
+  position: absolute;
+  left: calc(var(--u) * -0.62);
+  top: calc(var(--u) * -0.62);
+  width: calc(var(--u) * 1.24);
+  height: calc(var(--u) * 1.24);
+  border-radius: 34%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.18) 62%, rgba(0, 0, 0, 0));
+  will-change: transform, opacity;
+}
+.sicbo-die {
+  position: absolute;
+  left: calc(var(--u) * -0.5);
+  top: calc(var(--u) * -0.5);
+  width: var(--u);
+  height: var(--u);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.sicbo-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 12%;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: radial-gradient(120% 120% at 32% 26%, #fffdf7 0%, #f6f0e2 55%, #e3d9c4 100%);
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.012) rgba(120, 95, 50, 0.25), inset 0 0 calc(var(--u) * 0.08) rgba(120, 95, 50, 0.18);
+}
+.sicbo-face[data-f="0"] {
+  transform: rotateY(90deg) translateZ(calc(var(--u) * 0.5));
+}
+.sicbo-face[data-f="1"] {
+  transform: rotateY(-90deg) translateZ(calc(var(--u) * 0.5));
+}
+.sicbo-face[data-f="2"] {
+  transform: rotateX(-90deg) translateZ(calc(var(--u) * 0.5));
+}
+.sicbo-face[data-f="3"] {
+  transform: rotateX(90deg) translateZ(calc(var(--u) * 0.5));
+}
+.sicbo-face[data-f="4"] {
+  transform: translateZ(calc(var(--u) * 0.5));
+}
+.sicbo-face[data-f="5"] {
+  transform: rotateY(180deg) translateZ(calc(var(--u) * 0.5));
+}
+.sicbo-pip {
+  position: absolute;
+  display: none;
+  width: 21%;
+  height: 21%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #3a3a3c 0%, #111 70%);
+  box-shadow: inset 0 calc(var(--u) * 0.012) calc(var(--u) * 0.02) rgba(0, 0, 0, 0.6), 0 calc(var(--u) * 0.008) 0 rgba(255, 255, 255, 0.7);
+}
+.sicbo-pip-tl {
+  left: 16%;
+  top: 16%;
+}
+.sicbo-pip-tr {
+  right: 16%;
+  top: 16%;
+}
+.sicbo-pip-ml {
+  left: 16%;
+  top: 39.5%;
+}
+.sicbo-pip-c {
+  left: 39.5%;
+  top: 39.5%;
+}
+.sicbo-pip-mr {
+  right: 16%;
+  top: 39.5%;
+}
+.sicbo-pip-bl {
+  left: 16%;
+  bottom: 16%;
+}
+.sicbo-pip-br {
+  right: 16%;
+  bottom: 16%;
+}
+.sicbo-face[data-v="1"] .sicbo-pip-c {
+  display: block;
+  width: 32%;
+  height: 32%;
+  left: 34%;
+  top: 34%;
+}
+.sicbo-face[data-v="2"] :is(.sicbo-pip-tr, .sicbo-pip-bl),
+.sicbo-face[data-v="3"] :is(.sicbo-pip-tr, .sicbo-pip-c, .sicbo-pip-bl),
+.sicbo-face[data-v="4"] :is(.sicbo-pip-tl, .sicbo-pip-tr, .sicbo-pip-bl, .sicbo-pip-br),
+.sicbo-face[data-v="5"] :is(.sicbo-pip-tl, .sicbo-pip-tr, .sicbo-pip-c, .sicbo-pip-bl, .sicbo-pip-br),
+.sicbo-face[data-v="6"] :is(.sicbo-pip-tl, .sicbo-pip-tr, .sicbo-pip-ml, .sicbo-pip-mr, .sicbo-pip-bl, .sicbo-pip-br) {
+  display: block;
+}
+/* Asian dice: the one and the four are red */
+.sicbo-face[data-v="1"] .sicbo-pip,
+.sicbo-face[data-v="4"] .sicbo-pip {
+  background: radial-gradient(circle at 40% 35%, #ff5a4e 0%, #c8191b 75%);
+}
+.sicbo-shade {
+  position: absolute;
+  inset: 0;
+  background: #4a3416;
+  opacity: 0;
+}
+.sicbo-spec {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 70% at 34% 28%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 70%);
+  opacity: 0;
+}
+.sicbo-shaker.is-rolling .sicbo-die,
+.sicbo-shaker.is-rolling .sicbo-dshadow {
+  opacity: 0.18;
+  transition: opacity 180ms ease;
+}
+.sicbo-die,
+.sicbo-dshadow {
+  transition: opacity 220ms ease;
+}
+
+/* ---- shaker materials (SVG gradient stops) ---- */
+.sicbo-s-ground-a {
+  stop-color: light-dark(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.7));
+}
+.sicbo-s-ground-b {
+  stop-color: light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.4));
+}
+.sicbo-s-ground-c {
+  stop-color: rgba(0, 0, 0, 0);
+}
+.sicbo-s-felt-a {
+  stop-color: light-dark(#2e9a63, #24814f);
+}
+.sicbo-s-felt-b {
+  stop-color: light-dark(#1d7448, #17603a);
+}
+.sicbo-s-felt-c {
+  stop-color: light-dark(#0f4a2c, #0b3a22);
+}
+.sicbo-felt-grain {
+  fill: #000;
+  opacity: 0.16;
+}
+.sicbo-s-wall-a {
+  stop-color: #0b3320;
+}
+.sicbo-s-wall-b {
+  stop-color: #155234;
+}
+.sicbo-s-brass-a {
+  stop-color: #8a6a2a;
+}
+.sicbo-s-brass-b {
+  stop-color: #e5c67c;
+}
+.sicbo-s-brass-c {
+  stop-color: #fff3cf;
+}
+.sicbo-s-brass-d {
+  stop-color: #6e521c;
+}
+.sicbo-rim-edge {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.4);
+  stroke-width: 0.025;
+}
+.sicbo-rim-lip {
+  fill: none;
+  stroke: rgba(255, 248, 225, 0.85);
+  stroke-width: 0.03;
+}
+.sicbo-s-lac-a {
+  stop-color: #c4302a;
+}
+.sicbo-s-lac-b {
+  stop-color: #8e1914;
+}
+.sicbo-s-lac-c {
+  stop-color: #4d0a07;
+}
+.sicbo-s-glass-a {
+  stop-color: light-dark(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
+}
+.sicbo-s-glass-b {
+  stop-color: light-dark(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
+}
+.sicbo-s-glass-c {
+  stop-color: light-dark(rgba(220, 235, 255, 0.5), rgba(200, 220, 255, 0.24));
+}
+.sicbo-s-rl-a {
+  stop-color: rgba(255, 255, 255, 0.95);
+}
+.sicbo-s-rl-b {
+  stop-color: rgba(255, 255, 255, 0.18);
+}
+.sicbo-s-rl-c {
+  stop-color: rgba(255, 255, 255, 0.6);
+}
+.sicbo-s-hl-a {
+  stop-color: rgba(255, 255, 255, 0.6);
+}
+.sicbo-s-hl-b {
+  stop-color: rgba(255, 255, 255, 0);
+}
+.sicbo-glint {
+  fill: rgba(255, 255, 255, 0.95);
+}
+.sicbo-streak {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.4);
+  stroke-width: 0.06;
+  stroke-linecap: round;
+}
+.sicbo-dome-edge {
+  stroke-width: 0.04;
+}
+.sicbo-dome-ring {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 0.035;
+}
+.sicbo-dome-ring-far {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 0.03;
+}
+
+/* ---------------- result line ---------------- */
+.sicbo-info {
+  flex: none;
+  height: clamp(54px, 15cqw, 68px);
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+}
+.sicbo-outcome {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.sicbo-roll {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.sicbo-roll-dice {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: var(--text-title3);
+  line-height: 1.1;
+}
+.sicbo-roll-note {
+  font-size: var(--text-caption1);
+  color: var(--label-2);
+}
+.sicbo-outcome .g3-result {
+  justify-items: start;
+}
+.sicbo-outcome .g3-result-inner {
+  align-items: flex-start;
+}
+.sicbo-outcome .g3-result-mult {
+  font-size: clamp(28px, 9.5cqw, 44px);
+}
+.sicbo-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.sicbo-hint-title {
+  font-size: var(--text-headline);
+  font-weight: 600;
+}
+
+/* ---------------- bet board ---------------- */
+.sicbo-board {
+  flex: none;
+  align-self: stretch;
+  display: grid;
+  gap: 5px;
+  padding: 6px;
+  border-radius: var(--r-lg);
+  background: linear-gradient(180deg, light-dark(#1f7a4c, #17603b), light-dark(#17603b, #0f4429));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 24px -12px light-dark(rgba(0, 60, 30, 0.45), rgba(0, 0, 0, 0.7));
+}
+.sicbo-row {
+  display: grid;
+  gap: 4px;
+}
+.sicbo-row-main {
+  grid-template-columns: 1fr 0.9fr 1fr;
+}
+.sicbo-row-totals {
+  grid-template-columns: repeat(7, 1fr);
+}
+.sicbo-cell {
+  position: relative;
+  min-height: 44px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  transition: background-color 160ms ease, box-shadow 200ms ease, transform var(--spring-snappy-ms) var(--spring-snappy), opacity 200ms ease;
+}
+.sicbo-cell[data-pressed] {
+  transform: scale(0.95);
+}
+.sicbo-cell[aria-pressed="true"] {
+  background: #fff;
+  color: #0d4a2c;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+.sicbo-cell[data-hit] {
+  box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--sys-yellow), 0 0 16px color-mix(in srgb, var(--sys-yellow) 70%, transparent);
+}
+.sicbo-cell:disabled {
+  cursor: default;
+}
+.sicbo-board[data-locked] .sicbo-cell:not([aria-pressed="true"]) {
+  opacity: 0.7;
+}
+.sicbo-cell-big {
+  font-size: var(--text-headline);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.sicbo-cell-sub {
+  font-size: var(--text-caption2);
+  line-height: 1.1;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+.sicbo-row-main .sicbo-cell {
+  min-height: 52px;
+}
+.sicbo-row-totals .sicbo-cell-big {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-callout);
+}
+.sicbo-row-totals .sicbo-cell-sub {
+  font-size: 10px;
+}
+
+/* ---------------- rules ---------------- */
+.sicbo-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--text-subhead);
+  line-height: var(--leading-subhead);
+}
+.sicbo-rules table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.sicbo-rules th {
+  text-align: left;
+  font-weight: 400;
+  padding: 5px 6px 5px 0;
+}
+.sicbo-rules td {
+  text-align: right;
+  padding: 5px 0 5px 6px;
+  white-space: nowrap;
+  color: var(--label-2);
+}
+.sicbo-rules td:last-child {
+  color: var(--label);
+  font-weight: 600;
+}
+.sicbo-rules thead th,
+.sicbo-rules thead td {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+  font-weight: 400;
+}
+.sicbo-rules tbody tr th,
+.sicbo-rules tbody tr td {
+  border-top: 0.5px solid var(--separator);
+}

@@ -15,4 +15,7 @@ export default defineConfig({
     proxy: { '/api': { target: apiTarget } },
   },
   preview: { port: Number(process.env.PORT) || 4173 },
+  // Hashed build output lives under /_app/ so it can be cached forever (see public/_headers);
+  // /assets/ holds the unhashed images from public/.
+  build: { assetsDir: '_app' },
 })

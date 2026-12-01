@@ -1,0 +1,469 @@
+/* 尋寶挖礦 — 5×5 gem board on a soft tray. Tiles are raised slabs that lift off to show a
+   faceted gem (mint glow) or a bomb (red burst). Sizes follow the stage via cqw/cqh. */
+
+@property --mines-glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+.mines-stage {
+  --mines-glow: var(--sys-mint);
+  --mines-board: min(90cqw, calc(100cqh - 178px), 430px);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: min(3.4cqh, 24px);
+  padding: 4px 0 38px;
+  overflow: hidden;
+  background:
+    radial-gradient(118% 64% at 50% 66%, color-mix(in srgb, var(--mines-glow) 11%, transparent), transparent 72%);
+  transition: --mines-glow 600ms ease;
+}
+.mines-stage[data-outcome="win"] {
+  --mines-glow: var(--win);
+}
+.mines-stage[data-outcome="lose"] {
+  --mines-glow: var(--loss);
+}
+
+/* ---- Header: big multiplier + pills ---- */
+.mines-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: min(1.7cqh, 11px);
+}
+.mines-mult {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: min(14cqw, 9.4cqh, 64px);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--label);
+  transition: color 260ms ease;
+  will-change: transform;
+}
+.mines-mult[data-tone="muted"] {
+  color: var(--label-3);
+}
+.mines-mult[data-tone="win"] {
+  color: var(--win);
+}
+.mines-mult[data-tone="lose"] {
+  color: var(--loss);
+}
+.mines-pills {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.mines-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--r-capsule);
+  background: var(--fill-4);
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+  white-space: nowrap;
+}
+.mines-pill b {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--label);
+}
+.mines-pill[data-tone="win"] {
+  background: color-mix(in srgb, var(--win) 15%, transparent);
+  color: var(--win);
+  font-weight: 600;
+}
+.mines-pill[data-tone="lose"] {
+  background: color-mix(in srgb, var(--loss) 14%, transparent);
+  color: var(--loss);
+  font-weight: 600;
+}
+
+/* ---- Tray ---- */
+.mines-board {
+  --pad: calc(var(--mines-board) * 0.028);
+  --gap: calc(var(--mines-board) * 0.024);
+  --tile: calc((var(--mines-board) - 2 * var(--pad) - 4 * var(--gap)) / 5);
+  --tr: calc(var(--tile) * 0.26);
+  position: relative;
+  flex: none;
+  width: var(--mines-board);
+  height: var(--mines-board);
+  padding: var(--pad);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: var(--gap);
+  border-radius: calc(var(--tr) + var(--pad));
+  background: light-dark(var(--sys-gray5), var(--sys-gray6));
+  box-shadow:
+    inset 0 1px 2px light-dark(rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0.5)),
+    inset 0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.06));
+}
+.mines-board[data-shake] {
+  animation: mines-shake 480ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 80ms both;
+}
+
+/* ---- Tile ---- */
+.mines-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--tr);
+  isolation: isolate;
+  touch-action: manipulation;
+}
+.mines-tile:disabled {
+  cursor: default;
+}
+.mines-tile[data-state="hit"] {
+  z-index: 3;
+}
+
+/* Recessed well under the slab */
+.mines-well {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: light-dark(var(--sys-gray6), color-mix(in srgb, var(--sys-gray6) 55%, var(--bg)));
+  box-shadow: inset 0 1.5px 3px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.6));
+  transition: box-shadow 300ms ease;
+}
+.mines-tile[data-state="gem"] .mines-well {
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--sys-mint) 34%, transparent), transparent 64%),
+    light-dark(color-mix(in srgb, var(--sys-mint) 9%, var(--bg-3)), color-mix(in srgb, var(--sys-mint) 13%, var(--bg)));
+}
+.mines-tile[data-state="ghost-mine"] .mines-well {
+  background: light-dark(color-mix(in srgb, var(--loss) 7%, var(--sys-gray6)), color-mix(in srgb, var(--loss) 12%, var(--bg)));
+}
+.mines-tile[data-state="hit"] .mines-well {
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--sys-orange) 55%, var(--loss)) 0%, var(--loss) 58%, color-mix(in srgb, var(--loss) 78%, #000) 100%);
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.25),
+    0 0 0 0.5px color-mix(in srgb, var(--loss) 60%, transparent),
+    0 4px 18px color-mix(in srgb, var(--loss) 45%, transparent);
+}
+.mines-board[data-outcome="win"] .mines-tile[data-state="gem"] .mines-well {
+  box-shadow:
+    inset 0 1.5px 3px light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.5)),
+    inset 0 0 0 1.5px color-mix(in srgb, var(--win) 70%, transparent);
+}
+
+/* Raised slab */
+.mines-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: linear-gradient(180deg, light-dark(var(--bg-3), var(--sys-gray4)), light-dark(var(--sys-gray6), var(--sys-gray5)));
+  box-shadow:
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.12)),
+    inset 0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.06)),
+    0 2px 0 light-dark(var(--sys-gray3), rgba(0, 0, 0, 0.62)),
+    0 3px 8px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.4));
+  transform: translateY(-1px);
+  transition:
+    transform var(--spring-snappy-ms) var(--spring-snappy) var(--d, 0ms),
+    opacity 220ms ease var(--d, 0ms),
+    box-shadow 160ms ease;
+  overflow: hidden;
+}
+/* Engraved diamond mark */
+.mines-mark {
+  width: 21%;
+  aspect-ratio: 1;
+  border-radius: 24%;
+  rotate: 45deg;
+  background: light-dark(var(--sys-gray5), var(--sys-gray5));
+  box-shadow:
+    inset 0 1px 1.5px light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.45)),
+    0 0.5px 0 light-dark(rgba(255, 255, 255, 1), rgba(255, 255, 255, 0.08));
+  transition: background-color 300ms ease;
+}
+.mines-stage[data-phase="active"] .mines-mark {
+  background: light-dark(color-mix(in srgb, var(--sys-mint) 26%, var(--sys-gray5)), color-mix(in srgb, var(--sys-mint) 22%, var(--sys-gray5)));
+}
+
+/* Press-in (finger down, or waiting for the result) */
+.mines-tile:not(:disabled):active .mines-cover,
+.mines-tile[data-pending] .mines-cover {
+  transform: translateY(1px) scale(0.955);
+  box-shadow:
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.1)),
+    inset 0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06)),
+    0 0 0 light-dark(var(--sys-gray3), rgba(0, 0, 0, 0.62)),
+    0 1px 2px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.4));
+  transition:
+    transform 130ms var(--ease-out),
+    box-shadow 130ms ease;
+}
+.mines-tile[data-pending] .mines-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 30%, light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.16)) 50%, transparent 70%);
+  background-size: 260% 100%;
+  animation: mines-shimmer 760ms linear infinite;
+}
+
+/* Opened: the slab lifts away */
+.mines-tile:not([data-state="cover"]) .mines-cover {
+  opacity: 0;
+  transform: translateY(-3px) scale(1.1);
+  pointer-events: none;
+}
+
+/* ---- Gem ---- */
+.mines-gem,
+.mines-bomb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  overflow: visible;
+  pointer-events: none;
+}
+.mines-gem {
+  width: 66%;
+  height: 66%;
+  filter: drop-shadow(0 1.5px 2.5px color-mix(in srgb, var(--sys-teal) 45%, transparent));
+}
+.mines-tile[data-state="gem"] .mines-gem {
+  animation: mines-pop 600ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.mines-gem polygon {
+  stroke: rgba(255, 255, 255, 0.42);
+  stroke-width: 0.5;
+  stroke-linejoin: round;
+}
+.mines-gem .g1 { fill: color-mix(in srgb, var(--sys-mint) 58%, #fff); }
+.mines-gem .g2 { fill: color-mix(in srgb, var(--sys-mint) 36%, #fff); }
+.mines-gem .g3 { fill: color-mix(in srgb, var(--sys-mint) 24%, #fff); }
+.mines-gem .g4 { fill: color-mix(in srgb, var(--sys-mint) 52%, #fff); }
+.mines-gem .g5 { fill: color-mix(in srgb, var(--sys-mint) 86%, #fff); }
+.mines-gem .g6 { fill: var(--sys-mint); }
+.mines-gem .g7 { fill: color-mix(in srgb, var(--sys-mint) 72%, #06564d); }
+.mines-gem .g8 { fill: color-mix(in srgb, var(--sys-mint) 48%, #053f39); }
+.mines-gem-edge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--sys-mint) 55%, #04403a);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+.mines-gem-glint {
+  fill: rgba(255, 255, 255, 0.75);
+}
+.mines-gem-star {
+  fill: #fff;
+}
+
+/* ---- Bomb ---- */
+.mines-bomb {
+  width: 72%;
+  height: 72%;
+}
+.mines-bomb-s0 { stop-color: light-dark(#76767c, #b0b0b6); }
+.mines-bomb-s1 { stop-color: light-dark(#2c2c2e, #5a5a5f); }
+.mines-bomb-s2 { stop-color: light-dark(#0b0b0c, #2c2c2e); }
+.mines-bomb-cap { fill: light-dark(#3a3a3c, #6e6e73); }
+.mines-bomb-fuse {
+  fill: none;
+  stroke: light-dark(#8e8e93, #aeaeb2);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.mines-bomb-shine { fill: rgba(255, 255, 255, 0.5); }
+.mines-spark-a { fill: var(--sys-orange); }
+.mines-spark-b { fill: var(--sys-yellow); }
+.mines-flare-a { fill: color-mix(in srgb, var(--sys-yellow) 55%, var(--sys-orange)); }
+.mines-flare-b { fill: color-mix(in srgb, var(--sys-yellow) 70%, #fff); opacity: 0.9; }
+.mines-tile[data-state="hit"] .mines-bomb .mines-bomb-s0 { stop-color: #76767c; }
+.mines-tile[data-state="hit"] .mines-bomb .mines-bomb-s1 { stop-color: #2c2c2e; }
+.mines-tile[data-state="hit"] .mines-bomb .mines-bomb-s2 { stop-color: #0b0b0c; }
+.mines-tile[data-state="hit"] .mines-bomb .mines-bomb-cap { fill: #3a3a3c; }
+.mines-tile[data-state="hit"] .mines-bomb {
+  width: 80%;
+  height: 80%;
+  animation: mines-boom 560ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.mines-bomb-flare {
+  transform-origin: 24px 25px;
+  animation: mines-flare 700ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.mines-bomb-spark {
+  transform-origin: 40.4px 9px;
+  animation: mines-flicker 520ms ease-in-out infinite alternate;
+}
+
+/* Burst ring around the mine that was hit */
+.mines-ring {
+  position: absolute;
+  inset: -6%;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--loss) 85%, var(--sys-orange));
+  pointer-events: none;
+  animation: mines-ring 700ms cubic-bezier(0.15, 0.7, 0.3, 1) 40ms both;
+}
+
+/* ---- The rest of the board after the round ---- */
+.mines-tile[data-state="ghost-gem"] .mines-gem,
+.mines-tile[data-state="ghost-mine"] .mines-bomb {
+  --ghost-o: 0.45;
+  opacity: var(--ghost-o);
+  transform: scale(0.8);
+  filter: none;
+  animation: mines-ghost 380ms cubic-bezier(0.2, 0.8, 0.3, 1) var(--d, 0ms) both;
+}
+.mines-tile[data-state="ghost-mine"] .mines-bomb {
+  --ghost-o: 0.6;
+}
+
+/* ---- Sparkles on a fresh gem ---- */
+.mines-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22%;
+  aspect-ratio: 1;
+  margin: -11% 0 0 -11%;
+  background: light-dark(var(--sys-mint), color-mix(in srgb, var(--sys-mint) 45%, #fff));
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  pointer-events: none;
+  z-index: 2;
+  animation: mines-spark 640ms cubic-bezier(0.2, 0.7, 0.3, 1) calc(60ms + var(--k) * 18ms) both;
+}
+
+/* ---- Win: the gems light up in the order they were found ---- */
+.mines-board[data-outcome="win"] .mines-tile[data-state="gem"] .mines-gem {
+  animation: mines-shine 620ms cubic-bezier(0.2, 0.8, 0.3, 1) calc(var(--o) * 45ms) both;
+}
+
+/* ---- Keyframes ---- */
+@keyframes mines-pop {
+  0% { transform: scale(0.25) rotate(-16deg); opacity: 0; }
+  35% { opacity: 1; }
+  55% { transform: scale(1.14) rotate(5deg); }
+  78% { transform: scale(0.97) rotate(-1deg); }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes mines-boom {
+  0% { transform: scale(0.3); opacity: 0; }
+  40% { transform: scale(1.22); opacity: 1; }
+  68% { transform: scale(0.94); }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes mines-flare {
+  0% { transform: scale(0.2) rotate(-24deg); opacity: 0; }
+  40% { opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes mines-flicker {
+  from { transform: scale(0.82); opacity: 0.8; }
+  to { transform: scale(1.12); opacity: 1; }
+}
+@keyframes mines-ring {
+  0% { transform: scale(0.35); opacity: 0.95; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+@keyframes mines-shake {
+  0%, 100% { transform: none; }
+  14% { transform: translateX(-7px) rotate(-0.4deg); }
+  30% { transform: translateX(6px) rotate(0.3deg); }
+  46% { transform: translateX(-4px); }
+  62% { transform: translateX(2.5px); }
+  80% { transform: translateX(-1px); }
+}
+@keyframes mines-ghost {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: var(--ghost-o); transform: scale(0.8); }
+}
+@keyframes mines-spark {
+  0% { transform: translate(0, 0) scale(0.2) rotate(0deg); opacity: 0; }
+  25% { opacity: 1; }
+  100% {
+    transform: translate(calc(var(--sx) * var(--tile) * 0.62), calc(var(--sy) * var(--tile) * 0.62)) scale(0.75) rotate(90deg);
+    opacity: 0;
+  }
+}
+@keyframes mines-shine {
+  0% { transform: none; }
+  38% { transform: scale(1.17); }
+  70% { transform: scale(0.97); }
+  100% { transform: none; }
+}
+@keyframes mines-shimmer {
+  from { background-position: 130% 0; }
+  to { background-position: -130% 0; }
+}
+@keyframes mines-fade {
+  from { opacity: 0; }
+}
+@keyframes mines-ghost-fade {
+  from { opacity: 0; }
+  to { opacity: var(--ghost-o); }
+}
+
+/* ---- Reduced motion: no movement, quick fades ---- */
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-board {
+  animation: none;
+}
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-cover {
+  transform: none;
+  transition: opacity 180ms ease var(--d, 0ms);
+}
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-tile:not(:disabled):active .mines-cover,
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-tile[data-pending] .mines-cover {
+  transform: none;
+  opacity: 0.7;
+}
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-tile:not([data-state="cover"]) .mines-cover {
+  opacity: 0;
+  transform: none;
+}
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-tile[data-state="gem"] .mines-gem,
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-tile[data-state="hit"] .mines-bomb,
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-bomb-flare {
+  animation: mines-fade 200ms ease-out both;
+}
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-tile[data-state="ghost-gem"] .mines-gem,
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-tile[data-state="ghost-mine"] .mines-bomb {
+  animation: mines-ghost-fade 200ms ease-out var(--d, 0ms) both;
+}
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-bomb-spark,
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-tile[data-pending] .mines-cover::after {
+  animation: none;
+}
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-spark,
+:is(:root[data-motion="reduced"] .mines-stage, .mines-stage[data-still]) .mines-ring {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mines-board { animation: none !important; }
+  .mines-cover { transform: none !important; transition: opacity 180ms ease var(--d, 0ms) !important; }
+  .mines-tile[data-state="gem"] .mines-gem,
+  .mines-tile[data-state="hit"] .mines-bomb,
+  .mines-bomb-flare { animation: mines-fade 200ms ease-out both !important; }
+  .mines-tile[data-state="ghost-gem"] .mines-gem,
+  .mines-tile[data-state="ghost-mine"] .mines-bomb { animation: mines-ghost-fade 200ms ease-out var(--d, 0ms) both !important; }
+  .mines-bomb-spark,
+  .mines-tile[data-pending] .mines-cover::after { animation: none !important; }
+  .mines-spark,
+  .mines-ring { display: none; }
+}

@@ -1,0 +1,342 @@
+/* 火箭開箱 — night-sky flight scene (content layer; intentional in both schemes). */
+.crash-stage {
+  --crash-sky-top: light-dark(#14204d, #03050c);
+  --crash-sky-mid: light-dark(#2b3f86, #0a1130);
+  --crash-sky-low: light-dark(#6d7fc9, #1b2656);
+  --crash-horizon: light-dark(rgba(255, 175, 120, 0.55), rgba(110, 124, 255, 0.28));
+  --crash-ink: #fff;
+  --crash-ink-2: rgba(255, 255, 255, 0.62);
+  --crash-ink-3: rgba(255, 255, 255, 0.3);
+  --crash-trail: var(--sys-cyan);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--crash-ink);
+  background: linear-gradient(to bottom, var(--crash-sky-top) 0%, var(--crash-sky-mid) 55%, var(--crash-sky-low) 100%);
+  isolation: isolate;
+  touch-action: manipulation;
+}
+.crash-stage::after {
+  /* horizon glow */
+  content: "";
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -18%;
+  height: 46%;
+  background: radial-gradient(50% 60% at 50% 100%, var(--crash-horizon), transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+.crash-stage[data-state="won"] { --crash-trail: var(--sys-green); }
+.crash-stage[data-state="lost"] { --crash-trail: var(--sys-red); }
+
+.crash-stars {
+  position: absolute;
+  left: 0;
+  top: -100%;
+  width: 100%;
+  height: 200%;
+  z-index: 0;
+  will-change: transform;
+}
+.crash-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff;
+}
+.crash-star[data-tw] { animation: crash-twinkle var(--tw, 3s) ease-in-out var(--td, 0s) infinite alternate; }
+@keyframes crash-twinkle {
+  from { opacity: var(--o, 0.6); }
+  to { opacity: 0.12; }
+}
+
+.crash-plot {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: visible;
+}
+.crash-grid line { stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; }
+.crash-grid text {
+  fill: rgba(255, 255, 255, 0.5);
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+}
+.crash-curve {
+  fill: none;
+  stroke: var(--crash-trail);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 300ms ease;
+}
+.crash-curve-glow {
+  fill: none;
+  stroke: var(--crash-trail);
+  stroke-width: 12;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.22;
+  transition: stroke 300ms ease;
+}
+.crash-area-stop { stop-color: var(--crash-trail); transition: stop-color 300ms ease; }
+.crash-pad {
+  fill: rgba(255, 255, 255, 0.16);
+}
+
+/* Rocket */
+.crash-rocket {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  z-index: 3;
+  will-change: transform;
+  pointer-events: none;
+}
+.crash-rocket svg { width: 100%; height: 100%; overflow: visible; }
+.crash-flame {
+  transform-origin: 13px 32px;
+  transform: scaleX(0.25);
+  opacity: 0;
+  transition: transform 220ms var(--ease-out), opacity 160ms;
+}
+.crash-stage[data-state="flying"] .crash-flame,
+.crash-stage[data-state="won"][data-flight] .crash-flame {
+  opacity: 1;
+  transform: scaleX(1);
+  animation: crash-flicker 90ms ease-in-out infinite alternate;
+}
+.crash-stage[data-state="igniting"] .crash-flame {
+  opacity: 1;
+  transform: scaleX(0.55);
+  animation: crash-flicker 70ms ease-in-out infinite alternate;
+}
+@keyframes crash-flicker {
+  from { transform: scaleX(0.86) scaleY(0.92); }
+  to { transform: scaleX(1.08) scaleY(1.04); }
+}
+.crash-stage[data-state="igniting"] .crash-rocket svg { animation: crash-rumble 60ms linear infinite alternate; }
+@keyframes crash-rumble {
+  from { transform: translate(-0.6px, 0.4px); }
+  to { transform: translate(0.6px, -0.4px); }
+}
+.crash-stage[data-boom] .crash-rocket { opacity: 0; transition: opacity 80ms; }
+
+/* Exhaust puffs */
+.crash-puff {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%);
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Explosion */
+.crash-boom {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.crash-boom-flash {
+  position: absolute;
+  left: -60px;
+  top: -60px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #ffd27a 22%, var(--sys-orange) 42%, rgba(255, 56, 60, 0.5) 60%, transparent 72%);
+  animation: crash-flash 620ms var(--ease-out) both;
+}
+.crash-boom-smoke {
+  position: absolute;
+  left: -34px;
+  top: -34px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 42%, rgba(255, 255, 255, 0.34), transparent 52%),
+    radial-gradient(circle at 64% 58%, rgba(255, 255, 255, 0.24), transparent 55%),
+    radial-gradient(circle, rgba(200, 205, 225, 0.22), transparent 68%);
+  animation: crash-smoke 1400ms var(--ease-out) both;
+}
+@keyframes crash-smoke {
+  0% { transform: scale(0.3); opacity: 0; }
+  30% { opacity: 1; }
+  60% { opacity: 0.8; }
+  100% { transform: scale(1.5) translateY(-10px); opacity: 0; }
+}
+.crash-boom-ring {
+  position: absolute;
+  left: -50px;
+  top: -50px;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 210, 150, 0.85);
+  animation: crash-ring 700ms var(--ease-out) both;
+}
+.crash-boom-bit {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--c, #ffb35c);
+  animation: crash-bit 820ms cubic-bezier(0.15, 0.7, 0.4, 1) both;
+}
+@keyframes crash-flash {
+  0% { transform: scale(0.2); opacity: 1; }
+  40% { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+@keyframes crash-ring {
+  0% { transform: scale(0.2); opacity: 1; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+@keyframes crash-bit {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+}
+.crash-stage[data-shake] .crash-shaker { animation: crash-shake 380ms linear both; }
+@keyframes crash-shake {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-5px, 2px); }
+  30% { transform: translate(4px, -3px); }
+  45% { transform: translate(-3px, -2px); }
+  60% { transform: translate(3px, 2px); }
+  80% { transform: translate(-1px, 1px); }
+}
+.crash-shaker { position: absolute; inset: 0; }
+
+/* Hero multiplier */
+.crash-hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(3cqh + 34px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  text-align: center;
+}
+.crash-mult {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: min(21cqw, 14cqh);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--crash-ink);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+  transition: color 220ms ease, opacity 220ms;
+}
+.crash-stage[data-state="idle"] .crash-mult,
+.crash-stage[data-state="igniting"] .crash-mult { opacity: 0.5; }
+.crash-stage[data-state="won"] .crash-mult { color: color-mix(in srgb, var(--sys-green) 82%, #fff); }
+.crash-stage[data-state="lost"] .crash-mult { color: color-mix(in srgb, var(--sys-red) 86%, #fff); }
+.crash-stage[data-pop] .crash-mult { animation: crash-pop var(--spring-bouncy-ms) var(--spring-bouncy); }
+@keyframes crash-pop {
+  0% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+.crash-caption {
+  font-size: var(--text-subhead);
+  font-weight: 500;
+  color: var(--crash-ink-2);
+  min-height: 1.35em;
+}
+.crash-stage[data-state="won"] .crash-caption { color: color-mix(in srgb, var(--sys-green) 45%, #fff); }
+
+/* Session history pills */
+.crash-history {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 10px;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.crash-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+}
+.crash-pill[data-hi] { color: #8ff0a8; background: rgba(52, 199, 89, 0.2); }
+.crash-pill[data-lo] { color: #ff9a9c; background: rgba(255, 56, 60, 0.18); }
+
+/* Crash point tag next to the explosion */
+.crash-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(255, 56, 60, 0.92);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: crash-tag-in var(--spring-snappy-ms) var(--spring-snappy) both;
+}
+@keyframes crash-tag-in {
+  from { opacity: 0; transform: translate(var(--tx), calc(var(--ty) + 8px)) scale(0.8); }
+  to { opacity: 1; transform: translate(var(--tx), var(--ty)) scale(1); }
+}
+
+/* Panel row: switch + target slider */
+.crash-auto-switch { flex: none; }
+
+:root[data-motion="reduced"] .crash-star,
+:root[data-motion="reduced"] .crash-flame,
+:root[data-motion="reduced"] .crash-rocket svg,
+:root[data-motion="reduced"] .crash-shaker,
+:root[data-motion="reduced"] .crash-mult { animation: none !important; }
+:root[data-motion="reduced"] .crash-boom-smoke,
+:root[data-motion="reduced"] .crash-boom-ring,
+:root[data-motion="reduced"] .crash-boom-bit { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .crash-star,
+  .crash-flame,
+  .crash-rocket svg,
+  .crash-shaker,
+  .crash-mult { animation: none !important; }
+  .crash-boom-smoke,
+  .crash-boom-ring,
+  .crash-boom-bit { display: none; }
+}

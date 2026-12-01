@@ -1,0 +1,168 @@
+/* 酒吧轉盤. Reuses the lucky wheel's wheel-* stage classes; bars-* adds the bar
+   palette, a brass bezel and the on-stage picker. */
+
+.bars-stage {
+  --wheel-size: min(84cqw, 54cqh, 440px);
+  gap: clamp(10px, 2.6cqh, 22px);
+}
+
+/* one colour per bar (system colours; the top bar uses the UR rainbow) */
+[data-bar="x2"] {
+  --bar: var(--sys-teal);
+}
+[data-bar="x4"] {
+  --bar: var(--sys-indigo);
+}
+[data-bar="x8"] {
+  --bar: var(--sys-purple);
+}
+[data-bar="x16"] {
+  --bar: var(--sys-orange);
+}
+[data-bar="x32"] {
+  --bar: var(--sys-pink);
+}
+[data-bar="x64"] {
+  --bar: var(--sys-pink);
+}
+[data-bar="house"] {
+  --bar: light-dark(#c7c7cc, #48484a);
+}
+
+.bars-wedge {
+  fill: var(--bar);
+}
+.bars-wedge[data-bar="x64"] {
+  fill: url(#bars-rainbow);
+}
+.bars-wedge[data-bar="house"] {
+  fill: light-dark(#d8d8dd, #3a3a3d);
+}
+.bars-label {
+  font-size: 6px;
+}
+.bars-box .wheel-seg[data-dim] {
+  opacity: 0.38;
+}
+
+/* brass bezel and pegs */
+.bars-bezel {
+  background:
+    radial-gradient(closest-side, transparent 90.6%, light-dark(rgba(60, 40, 0, 0.22), rgba(0, 0, 0, 0.55)) 91.2%, transparent 93.5%, transparent 97.5%, light-dark(rgba(60, 40, 0, 0.16), rgba(0, 0, 0, 0.45)) 100%),
+    conic-gradient(
+      from 210deg,
+      light-dark(#f7e9bf, #8a6d2e),
+      light-dark(#c9a453, #4a3714) 12%,
+      light-dark(#fff6da, #a8863f) 24%,
+      light-dark(#b58f3e, #3f2f10) 38%,
+      light-dark(#efdba4, #7d6228) 52%,
+      light-dark(#bf9a4a, #45340f) 66%,
+      light-dark(#fff3d0, #9c7c36) 80%,
+      light-dark(#b38d3c, #3d2e0f) 91%,
+      light-dark(#f7e9bf, #8a6d2e)
+    );
+}
+.bars-peg-s0 {
+  stop-color: #fffbe9;
+}
+.bars-peg-s1 {
+  stop-color: #e9cf8c;
+}
+.bars-peg-s2 {
+  stop-color: #8d6a24;
+}
+
+/* hub */
+.bars-hub-mult {
+  font-family: var(--font-rounded);
+  font-weight: 800;
+  font-size: calc(var(--wheel-size) * 0.088);
+  letter-spacing: 0;
+  line-height: 1.05;
+  color: var(--bar);
+  font-variant-numeric: tabular-nums;
+}
+.bars-hub-mult[data-bar="x64"] {
+  background: var(--rarity-ur-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.bars-hub-pct {
+  font-size: clamp(10px, calc(var(--wheel-size) * 0.034), 13px);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* picker */
+.bars-picks {
+  flex: none;
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 16px;
+}
+.bars-pick {
+  position: relative;
+  min-height: 52px;
+  border-radius: var(--r-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--label);
+  background: var(--fill-3);
+  transition: background-color 180ms ease, box-shadow 220ms ease, transform var(--spring-snappy-ms) var(--spring-snappy), opacity 200ms ease;
+}
+.bars-pick[data-pressed] {
+  transform: scale(0.96);
+}
+.bars-pick[aria-checked="true"] {
+  background: color-mix(in srgb, var(--bar) 14%, var(--bg-grouped-2));
+  box-shadow: inset 0 0 0 2px var(--bar);
+}
+.bars-pick[data-hit] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bar) 34%, transparent);
+}
+.bars-pick[data-hit][aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px var(--bar), 0 0 0 4px color-mix(in srgb, var(--bar) 30%, transparent);
+}
+.bars-pick[data-hit] .bars-pick-pct {
+  color: var(--label);
+  font-weight: 600;
+}
+.bars-pick:disabled:not([aria-checked="true"]) {
+  opacity: 0.55;
+}
+.bars-pick-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-rounded);
+  font-weight: 700;
+  font-size: var(--text-callout);
+  font-variant-numeric: tabular-nums;
+}
+.bars-pick-pct {
+  font-size: var(--text-caption1);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+.bars-dot {
+  flex: none;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bar);
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.18);
+}
+.bars-dot[data-bar="x64"] {
+  background: var(--rarity-ur-gradient);
+}
+.wheel-rules .bars-dot {
+  margin-right: 8px;
+  vertical-align: 0;
+}

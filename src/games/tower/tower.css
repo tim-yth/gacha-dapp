@@ -1,0 +1,229 @@
+/* 高塔攀爬 — nine floors of four tiles, climbed bottom-up. A highlight capsule springs to the
+   floor in play; picked tiles show a star, traps a bomb. Sizes follow the stage (cqh/cqw). */
+.tower-stage {
+  --gap: 4px;
+  --row-h: clamp(30px, calc((100cqh - 118px) / 9.45), 50px);
+  --glow: var(--tint);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: min(2cqh, 14px);
+  padding: 2px 16px 14px;
+  background: radial-gradient(64% 30% at 50% 17%, color-mix(in srgb, var(--glow) 11%, transparent), transparent 72%);
+  transition: background-color 300ms ease;
+}
+.tower-stage[data-result="win"] { --glow: var(--win); }
+.tower-stage[data-result="lose"] { --glow: var(--loss); }
+
+/* ---- HUD ---- */
+.tower-hud {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.tower-mult {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: min(13cqw, 8.4cqh, 56px);
+  line-height: 1;
+  color: var(--label);
+  transition: color 220ms ease;
+}
+.tower-stage[data-phase="idle"] .tower-mult { color: var(--label-3); }
+.tower-stage[data-result="win"] .tower-mult { color: var(--win); }
+.tower-stage[data-result="lose"] .tower-mult { color: var(--loss); }
+.tower-mult[data-pop] { animation: tower-pop var(--spring-bouncy-ms) var(--spring-bouncy); }
+.tower-caption {
+  font-size: var(--text-footnote);
+  line-height: var(--leading-footnote);
+  color: var(--label-2);
+  min-height: var(--leading-footnote);
+  text-align: center;
+}
+.tower-stage[data-result="win"] .tower-caption { color: var(--win); font-weight: 600; }
+.tower-stage[data-result="lose"] .tower-caption { color: var(--loss); font-weight: 600; }
+
+/* ---- Tower ---- */
+.tower-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+.tower-rows {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--gap);
+}
+.tower-cursor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--row-h);
+  border-radius: calc(var(--row-h) / 2);
+  --c: var(--tint);
+  background: color-mix(in srgb, var(--c) 11%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 52%, transparent);
+  transform: translateY(calc(var(--i) * -1 * (var(--row-h) + var(--gap))));
+  transition: transform var(--spring-snappy-ms) var(--spring-snappy), opacity 200ms ease, background-color 220ms ease, box-shadow 220ms ease;
+  pointer-events: none;
+}
+.tower-cursor[data-tone="win"] { --c: var(--win); }
+.tower-cursor[data-tone="lose"] { --c: var(--loss); }
+.tower-cursor[data-hidden] { opacity: 0; }
+
+.tower-row {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 26px repeat(4, minmax(0, 1fr)) 54px;
+  align-items: center;
+  column-gap: 6px;
+  height: var(--row-h);
+  padding: 0 8px 0 7px;
+}
+.tower-no {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-caption2);
+  font-weight: 700;
+  color: var(--label-3);
+  background: var(--fill-4);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+.tower-row[data-state="current"] .tower-no { background: var(--tint); color: var(--on-tint); }
+.tower-row[data-state="cleared"] .tower-no { background: var(--win); color: #fff; }
+.tower-row[data-state="hit"] .tower-no { background: var(--loss); color: #fff; }
+.tower-row-mult {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  color: var(--label-3);
+  text-align: right;
+  white-space: nowrap;
+  transition: color 220ms ease;
+}
+.tower-row[data-state="current"] .tower-row-mult { color: var(--tint); }
+.tower-row[data-state="cleared"] .tower-row-mult { color: var(--win); }
+.tower-row[data-state="hit"] .tower-row-mult { color: var(--loss); }
+
+/* ---- Tiles: the button fills the row (tap target), the face is inset ---- */
+.tower-tile {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  padding: 3px 0;
+  border-radius: 12px;
+  -webkit-tap-highlight-color: transparent;
+}
+.tower-tile:disabled { cursor: default; }
+.tower-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border-radius: 11px;
+  background: var(--fill-4);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--separator) 60%, transparent);
+  transition: transform var(--spring-snappy-ms) var(--spring-snappy), background-color 220ms ease, box-shadow 220ms ease, opacity 220ms ease;
+}
+.tower-row[data-state="cleared"] .tower-face:not([data-mark]),
+.tower-row[data-state="hit"] .tower-face:not([data-mark]) { opacity: 0.5; }
+.tower-row[data-state="current"] .tower-face {
+  background: var(--bg-3);
+  box-shadow:
+    inset 0 0.5px 0 light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.12)),
+    0 0 0 0.5px color-mix(in srgb, var(--tint) 40%, transparent),
+    0 1px 2px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.5)),
+    0 4px 10px light-dark(rgba(0, 60, 160, 0.1), rgba(0, 0, 0, 0.35));
+}
+.tower-row[data-state="current"] .tower-tile:not(:disabled):active .tower-face,
+.tower-tile[data-sending] .tower-face { transform: scale(0.94); }
+.tower-tile[data-sending] .tower-face { animation: tower-wait 900ms ease-in-out infinite; }
+
+.tower-face[data-mark="star"] {
+  background: color-mix(in srgb, var(--win) 16%, var(--bg-3));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--win) 62%, transparent);
+}
+.tower-face[data-mark="trap"] {
+  background: color-mix(in srgb, var(--loss) 20%, var(--bg-3));
+  box-shadow: inset 0 0 0 1.5px var(--loss);
+}
+.tower-face[data-mark="ghost"] {
+  background: color-mix(in srgb, var(--loss) 7%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--loss) 30%, transparent);
+}
+.tower-face svg {
+  width: min(26px, calc(var(--row-h) * 0.56));
+  height: auto;
+  overflow: visible;
+}
+.tower-face[data-mark="star"] svg,
+.tower-face[data-mark="trap"] svg { animation: tower-reveal var(--spring-bouncy-ms) var(--spring-bouncy) both; }
+.tower-face[data-mark="ghost"] svg {
+  opacity: 0.55;
+  animation: tower-ghost 380ms ease-out calc(120ms + var(--f) * 45ms) both;
+}
+
+/* art */
+.tw-star-body { fill: var(--win); stroke: var(--win); }
+.tw-bomb-s0 { stop-color: light-dark(#7c7c82, #b4b4ba); }
+.tw-bomb-s1 { stop-color: light-dark(#2c2c2e, #5c5c61); }
+.tw-bomb-s2 { stop-color: light-dark(#0b0b0c, #2c2c2e); }
+.tw-bomb-cap { fill: light-dark(#3a3a3c, #6e6e73); }
+.tw-bomb-fuse { stroke: light-dark(#8e8e93, #aeaeb2); }
+.tw-bomb-shine { fill: rgba(255, 255, 255, 0.5); }
+.tw-bomb-spark { fill: var(--sys-orange); }
+.tw-bomb-flash { fill: color-mix(in srgb, var(--sys-yellow) 55%, var(--sys-orange)); opacity: 0; transform-origin: 11.4px 13.6px; animation: tower-flash 640ms cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+
+/* win: the stars light up from the bottom floor upward */
+.tower-stage[data-result="win"] .tower-face[data-mark="star"] { animation: tower-glow 700ms var(--spring-bouncy) calc(var(--f) * 70ms) both; }
+
+@keyframes tower-pop {
+  0% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes tower-reveal {
+  0% { transform: scale(0.3) rotate(-24deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+@keyframes tower-ghost {
+  from { opacity: 0; transform: scale(0.7); }
+  to { opacity: 0.55; transform: scale(1); }
+}
+@keyframes tower-wait {
+  50% { opacity: 0.72; }
+}
+@keyframes tower-flash {
+  0% { opacity: 0.95; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes tower-glow {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.09); }
+  100% { transform: scale(1); }
+}
+
+/* Reduced motion: fades only, results unchanged. */
+.tower-stage[data-still] .tower-mult,
+.tower-stage[data-still] .tower-face,
+.tower-stage[data-still] .tower-face svg,
+.tower-stage[data-still] .tw-bomb-flash { animation: none !important; }
+.tower-stage[data-still] .tower-cursor { transition: opacity 200ms ease; }
+.tower-stage[data-still] .tower-face[data-mark="ghost"] svg { opacity: 0.55; }
