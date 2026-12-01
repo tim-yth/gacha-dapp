@@ -5,7 +5,7 @@ import type { GameCard, Rarity } from './data';
 
 export type Page =
   | 'lobby' | 'blackjack' | 'crash' | 'dice' | 'mines' | 'plinko'
-  | 'pool' | 'collection' | 'records' | 'verify' | 'help';
+  | 'pool' | 'collection' | 'records' | 'verify' | 'help' | 'me';
 
 export interface CollectedCard {
   uid: string;

@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { useStore } from '../store';
-import { AmountPicker, Btn, Glass, NeedWallet, PageHeader } from '../components/ui';
+import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
+import { Icon } from '../components/icons';
 import type { Rarity } from '../data';
 
-interface CardT { v: number; label: string }
+interface CardT { v: number; label: string; suit: 'spade' | 'heart' | 'diamond' | 'club' }
 
 function newDeck(): CardT[] {
-  const suits = ['♠', '♥', '♦', '♣'];
+  const suits: CardT['suit'][] = ['spade', 'heart', 'diamond', 'club'];
   const deck: CardT[] = [];
   for (const s of suits) {
     const ranks: [string, number][] = [
       ['A', 11], ['2', 2], ['3', 3], ['4', 4], ['5', 5], ['6', 6], ['7', 7],
       ['8', 8], ['9', 9], ['10', 10], ['J', 10], ['Q', 10], ['K', 10],
     ];
-    for (const [r, v] of ranks) deck.push({ v, label: r + s });
+    for (const [r, v] of ranks) deck.push({ v, label: r, suit: s });
   }
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -115,50 +116,76 @@ export default function Blackjack() {
   }
 
   function renderHand(cards: CardT[], hidden: boolean) {
+    const n = cards.length;
     return (
-      <div className="flex gap-2 flex-wrap">
+      <div style={{ position: 'relative', height: 90 }}>
         {cards.map((c, i) => {
-          const red = c.label.includes('♥') || c.label.includes('♦');
+          const x = (i - (n - 1) / 2) * 36;
+          const r = (i - (n - 1) / 2) * 4;
+          const suit = c.suit;
+          const red = suit === 'heart' || suit === 'diamond';
           const faceDown = hidden && i === 1;
           return (
-            <div key={i} className={`w-14 h-20 rounded-xl flex items-center justify-center text-lg font-extrabold shadow ${faceDown ? 'bg-gradient-to-br from-amber-500 to-amber-700 text-white' : 'bg-white text-stone-800'} ${red && !faceDown ? 'text-red-600' : ''}`}>
-              {faceDown ? '✦' : c.label}
+            <div
+              key={i}
+              className="pcard pcard-deal"
+              style={{ ['--x' as string]: x + 'px', ['--r' as string]: r + 'deg', ['--delay' as string]: i * 80 + 'ms' }}
+            >
+              <div className="pcard-inner" data-down={faceDown}>
+                <div className="pcard-face" data-red={red}>
+                  <span style={{ position: 'absolute', top: 6, left: 7, fontSize: 15, fontWeight: 700, lineHeight: 1 }}>{c.label}</span>
+                  <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+                    <Icon name={suit} size={26} />
+                  </span>
+                </div>
+                <div className="pcard-back">
+                  <Icon name="sparkle" size={20} />
+                </div>
+              </div>
             </div>
           );
         })}
+        {n === 0 ? <div className="pcard-slot" /> : null}
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="game">
       <PageHeader title="21 點開卡" sub={`莊家 17 停牌 · Blackjack 直接進大獎池 · 餘額 ${balance} USDT`} />
-      <Glass className="p-4 mb-3">
-        <div className="text-sm font-bold mb-1">莊家 {phase === 'idle' ? '' : hideHole && phase === 'playing' ? '(明牌 ' + dealer[0]?.label + ')' : dv.total + ' 點'}</div>
-        {phase === 'idle' ? <div className="text-stone-400 text-sm py-6">還沒發牌</div> : renderHand(dealer, hideHole && phase === 'playing')}
-        <div className="text-sm font-bold mt-4 mb-1">你 {phase === 'idle' ? '' : pv.total + ' 點' + (pv.soft ? '（軟牌）' : '')}</div>
-        {phase === 'idle' ? <div className="text-stone-400 text-sm py-6">選金額後按「發牌」</div> : renderHand(player, false)}
-      </Glass>
+      <div className="game-stage">
+        <div className="t-sub" style={{ marginBottom: 6 }}>
+          莊家 {phase === 'idle' ? '' : hideHole && phase === 'playing' ? '(明牌 ' + dealer[0]?.label + ')' : dv.total + ' 點'}
+        </div>
+        {phase === 'idle' ? <div className="t-sub" style={{ padding: '28px 0' }}>還沒發牌</div> : renderHand(dealer, hideHole && phase === 'playing')}
+        <div className="t-sub" style={{ margin: '14px 0 6px' }}>
+          你 {phase === 'idle' ? '' : pv.total + ' 點' + (pv.soft ? '（軟牌）' : '')}
+        </div>
+        {phase === 'idle' ? <div className="t-sub" style={{ padding: '28px 0' }}>選金額後按「發牌」</div> : renderHand(player, false)}
+      </div>
 
-      {msg ? <div className="glass rounded-2xl px-4 py-3 text-sm mb-3">{msg}</div> : null}
+      <div className="status-line">
+        {msg ? <><i style={{ background: 'var(--color-gold-300)' }} /><span>{msg}</span></> : <span>　</span>}
+      </div>
 
       {phase === 'idle' || phase === 'done' ? (
-        <div>
-          <div className="text-xs font-bold text-stone-500 mb-2">開局金額</div>
+        <div className="action-bar glass-strong">
+          <div className="t-caption" style={{ color: 'var(--color-mist)' }}>開局金額</div>
           <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
-          <Btn className="w-full mt-3" onClick={deal} disabled={balance < amount}>
+          <Btn className="w-full" onClick={deal} disabled={balance < amount}>
             {phase === 'done' ? '再開一局' : '發牌 · ' + amount + ' USDT'}
           </Btn>
-          <p className="text-[11px] text-stone-500 mt-2">映射：爆牌→普通池 · 17–19 點→平手池 · 20 點→雙倍池 · 21 點/Blackjack→大獎池。牌局只決定池，不直接決定哪張卡。</p>
+          <p className="t-sub" style={{ fontSize: 12 }}>爆牌→普通池 · 17–19 點→平手池 · 20 點→雙倍池 · 21 點→大獎池</p>
         </div>
       ) : (
-        <div className="flex gap-2">
-          <Btn className="flex-1" onClick={hit}>叫牌 Hit</Btn>
-          <Btn variant="ghost" className="flex-1" onClick={stand}>停牌 Stand</Btn>
-          <Btn variant="ghost" className="flex-1" onClick={doubleDown} disabled={player.length !== 2}>加倍 Double</Btn>
+        <div className="action-bar glass-strong">
+          <div className="flex gap-2">
+            <Btn className="flex-1" onClick={hit}><Icon name="hand" size={18} />叫牌</Btn>
+            <Btn variant="ghost" className="flex-1" onClick={stand}>停牌</Btn>
+            <Btn variant="ghost" className="flex-1" onClick={doubleDown} disabled={player.length !== 2}><Icon name="double" size={18} />加倍</Btn>
+          </div>
         </div>
       )}
-
     </div>
   );
 }

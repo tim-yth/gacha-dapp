@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store';
-import { AmountPicker, Btn, Glass, NeedWallet, PageHeader } from '../components/ui';
+import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
+import { Icon } from '../components/icons';
 import type { Rarity } from '../data';
 
 interface Tile { mine: boolean; opened: boolean }
@@ -18,6 +19,7 @@ export default function Mines() {
   const [board, setBoard] = useState<Tile[]>([]);
   const [started, setStarted] = useState(false);
   const [over, setOver] = useState(false);
+  const [hitMine, setHitMine] = useState(false);
   const [msg, setMsg] = useState('');
 
   if (!connected) {
@@ -35,7 +37,8 @@ export default function Mines() {
   function start() {
     if (balance < amount) { setMsg('USDT 餘額不足。'); return; }
     setBoard(freshBoard(mineCount));
-    setStarted(true); setOver(false); setMsg('開始挖！每挖一格都可收手，踩雷就進普通池。');
+    setStarted(true); setOver(false); setHitMine(false);
+    setMsg('開始挖！每挖一格都可收手，踩雷就進普通池。');
   }
 
   function tierFor(cleared: number): Rarity {
@@ -51,7 +54,7 @@ export default function Mines() {
     const nb = board.map((t, j) => (j === i ? { ...t, opened: true } : t));
     setBoard(nb);
     if (nb[i].mine) {
-      setOver(true);
+      setOver(true); setHitMine(true);
       setMsg('踩到地雷！→ 普通池。');
       window.setTimeout(() => openPack('尋寶挖礦', amount, 'N', '踩雷 → 普通池'), 500);
     } else {
@@ -69,56 +72,63 @@ export default function Mines() {
   }
 
   return (
-    <div>
+    <div className="game">
       <PageHeader title="尋寶挖礦" sub={`餘額 ${balance} USDT`} />
-      {!started || board.length === 0 ? (
-        <Glass className="p-5 mb-3 text-center">
-          <div className="text-5xl mb-2">⛏️</div>
-          <p className="text-sm text-stone-500">選地雷數，開始挖寶。安全格越多，池位越高。</p>
-        </Glass>
-      ) : (
-        <Glass className="p-4 mb-3">
-          <div className="grid grid-cols-5 gap-2">
+      <div className="game-stage" style={{ justifyContent: 'flex-start', paddingTop: 4 }}>
+        {started && board.length > 0 ? (
+          <div className="mines-grid" data-shake={hitMine}>
             {board.map((t, i) => (
               <button
                 key={i}
                 onClick={() => clickTile(i)}
                 disabled={over}
-                className={`aspect-square rounded-xl text-xl font-bold transition active:scale-95 ${
-                  t.opened
-                    ? t.mine ? 'bg-red-500 text-white' : 'bg-emerald-100 text-emerald-700'
-                    : 'glass text-stone-400 hover:bg-white'
-                }`}
+                className="tile"
+                data-open={t.opened}
+                data-mine={t.mine && t.opened}
+                aria-label={t.opened ? (t.mine ? '地雷' : '寶石') : '未挖開 ' + (i + 1)}
               >
-                {t.opened ? (t.mine ? '💣' : '💎') : '？'}
+                {t.opened ? (
+                  t.mine ? <Icon name="mine" size={22} /> : <span className="tile-gem"><Icon name="gem" size={22} /></span>
+                ) : (
+                  <span className="tile-dot" />
+                )}
               </button>
             ))}
           </div>
-          <div className="flex justify-between text-sm mt-3">
-            <span>已挖 {opened} 格</span>
-            <span className="font-bold text-amber-600">約 {mult}x</span>
+        ) : (
+          <div className="surface p-6 text-center" style={{ margin: '32px 0' }}>
+            <span className="icon-tile" style={{ margin: '0 auto 12px' }}><Icon name="pickaxe" size={22} /></span>
+            <p className="t-sub">選地雷數，開始挖寶。安全格越多，池位越高。</p>
           </div>
-        </Glass>
-      )}
-      {msg ? <div className="glass rounded-2xl px-4 py-3 text-sm mb-3">{msg}</div> : null}
+        )}
+        {started ? (
+          <div className="flex justify-between mt-4">
+            <span className="t-sub">已挖 {opened} 格</span>
+            <span className="t-body t-num" style={{ fontWeight: 700, color: 'var(--color-gold-300)' }}>約 {mult}x</span>
+          </div>
+        ) : null}
+      </div>
+      <div className="status-line">
+        {msg ? <><i style={{ background: 'var(--color-gold-300)' }} /><span>{msg}</span></> : <span>　</span>}
+      </div>
       {!started || over ? (
-        <div>
-          <div className="text-xs font-bold text-stone-500 mb-2">地雷數</div>
-          <div className="flex gap-2 mb-3">
+        <div className="action-bar glass-strong">
+          <div className="t-caption" style={{ color: 'var(--color-mist)' }}>地雷數</div>
+          <div className="flex gap-2">
             {[3, 5, 10].map((n) => (
-              <button key={n} onClick={() => setMineCount(n)} className={`rounded-2xl px-4 py-2 text-sm font-bold ${mineCount === n ? 'btn-primary text-white' : 'glass text-stone-700'}`}>
-                {n} 顆雷
-              </button>
+              <button key={n} onClick={() => setMineCount(n)} aria-pressed={mineCount === n} className="chip flex-1 t-num">{n} 顆雷</button>
             ))}
           </div>
-          <div className="text-xs font-bold text-stone-500 mb-2">開局金額</div>
+          <div className="t-caption" style={{ color: 'var(--color-mist)' }}>開局金額</div>
           <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
-          <Btn className="w-full mt-3" onClick={start} disabled={balance < amount}>
+          <Btn className="w-full" onClick={start} disabled={balance < amount}>
             {over ? '再挖一局' : '開始挖礦 · ' + amount + ' USDT'}
           </Btn>
         </div>
       ) : (
-        <Btn className="w-full" onClick={cashOut} disabled={opened === 0}>收手開箱（{opened} 格）</Btn>
+        <div className="action-bar glass-strong">
+          <Btn className="w-full" onClick={cashOut} disabled={opened === 0}>收手開箱（{opened} 格）</Btn>
+        </div>
       )}
     </div>
   );

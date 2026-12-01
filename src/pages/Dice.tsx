@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useStore } from '../store';
-import { AmountPicker, Btn, Glass, NeedWallet, PageHeader } from '../components/ui';
+import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
 import type { Rarity } from '../data';
 
 export default function Dice() {
@@ -49,30 +49,44 @@ export default function Dice() {
     }, 70);
   }
 
+  const faces = [roll === null ? '—' : roll, 12, 34, 56, 78, 90];
+
   return (
-    <div>
+    <div className="game">
       <PageHeader title="骰子寶箱" sub={`餘額 ${balance} USDT · 擲出小於目標點數即達標`} />
-      <Glass className="p-5 mb-3 text-center">
-        <div className="text-7xl mb-2">{roll === null ? '🎲' : '🎲'}</div>
-        <div className="text-5xl font-extrabold tabular-nums">{roll === null ? '—' : roll}</div>
-        <div className="text-sm text-stone-500 mt-1">{rolling ? '擲骰中…' : roll === null ? '還沒擲骰' : '目標：小於 ' + chance}</div>
-      </Glass>
-      {msg ? <div className="glass rounded-2xl px-4 py-3 text-sm mb-3">{msg}</div> : null}
-      <Glass className="p-4 mb-3">
-        <div className="flex justify-between text-sm font-bold"><span>勝率 {chance}%</span><span className="text-amber-600">理論倍率 {payout}x</span></div>
+      <div className="game-stage">
+        <div className="die-scene">
+          <div className="die" data-rolling={rolling}>
+            {faces.map((f, i) => (
+              <div key={i} className="die-face t-num">{f}</div>
+            ))}
+          </div>
+        </div>
+        <div className="die-shadow" />
+        <div className="t-sub text-center mt-3">{rolling ? '擲骰中…' : roll === null ? '還沒擲骰' : '目標：小於 ' + chance}</div>
+      </div>
+      <div className="status-line">
+        {msg ? <><i style={{ background: 'var(--color-gold-300)' }} /><span>{msg}</span></> : <span>　</span>}
+      </div>
+      <div className="action-bar glass-strong">
+        <div className="flex justify-between text-sm" style={{ fontWeight: 600 }}>
+          <span>勝率 {chance}%</span>
+          <span style={{ color: 'var(--color-gold-300)' }}>理論倍率 {payout}x</span>
+        </div>
         <input
           type="range" min={10} max={90} value={chance}
           onChange={(e) => setChance(Number(e.target.value))}
-          className="w-full mt-3 accent-amber-500"
+          className="range"
+          style={{ ['--fill' as string]: ((chance - 10) / 80) * 100 + '%' }}
+          aria-label="勝率"
         />
-        <div className="flex justify-between text-[11px] text-stone-500"><span>10% · 高倍率</span><span>90% · 低倍率</span></div>
-      </Glass>
-      <div className="text-xs font-bold text-stone-500 mb-2">開局金額</div>
-      <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
-      <Btn className="w-full mt-3" onClick={play} disabled={rolling || balance < amount}>
-        {rolling ? '擲骰中…' : '擲骰 · ' + amount + ' USDT'}
-      </Btn>
-      <p className="text-[11px] text-stone-500 mt-2">達標依倍率分池：&lt;1.5x 稀有池 · 1.5–2.5x 平手池 · 2.5–5x 雙倍池 · 5x+ 大獎池；未達標 → 普通池。</p>
+        <div className="flex justify-between t-sub"><span>10% · 高倍率</span><span>90% · 低倍率</span></div>
+        <div className="t-caption" style={{ color: 'var(--color-mist)' }}>開局金額</div>
+        <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
+        <Btn className="w-full" onClick={play} disabled={rolling || balance < amount}>
+          {rolling ? '擲骰中…' : '擲骰 · ' + amount + ' USDT'}
+        </Btn>
+      </div>
     </div>
   );
 }

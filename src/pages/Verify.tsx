@@ -13,11 +13,11 @@ export default function Verify() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="例如 PLAY-xxxxxx"
-          className="w-full rounded-2xl border border-stone-200 bg-white/80 px-4 py-3 text-sm outline-none"
+          className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm outline-none"
         />
         <Btn
           className="w-full mt-3"
-          onClick={() => setResult(input.trim() ? '✓ 驗證通過：這局的卡和回購價與開賣時一致。' : '請先輸入局號。')}
+          onClick={() => setResult(input.trim() ? '驗證通過：這局的卡和回購價與開賣時一致。' : '請先輸入局號。')}
         >
           驗證
         </Btn>

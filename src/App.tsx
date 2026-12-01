@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StoreProvider, useStore } from './store';
 import type { Page } from './store';
-import { ChainBar, RevealModal, WalletModal, WALLET_LOGOS } from './components/ui';
+import { RevealModal, WalletModal, WALLET_LOGOS } from './components/ui';
+import { BrandMark, Icon } from './components/icons';
+import type { IconName } from './components/icons';
 import Lobby from './pages/Lobby';
 import Blackjack from './pages/Blackjack';
 import Crash from './pages/Crash';
@@ -13,88 +15,135 @@ import Collection from './pages/Collection';
 import Records from './pages/Records';
 import Verify from './pages/Verify';
 import Help from './pages/Help';
+import Me from './pages/Me';
 
-const NAV: { id: Page; label: string; icon: string }[] = [
-  { id: 'lobby', label: '大廳', icon: '🏠' },
-  { id: 'pool', label: '卡池', icon: '🃏' },
-  { id: 'collection', label: '收藏', icon: '🗂️' },
-  { id: 'records', label: '紀錄', icon: '📜' },
-  { id: 'verify', label: '驗證', icon: '🔍' },
-  { id: 'help', label: '說明', icon: '❓' },
+const NAV: { id: Page; label: string; icon: IconName }[] = [
+  { id: 'lobby', label: '大廳', icon: 'home' },
+  { id: 'blackjack', label: '遊戲', icon: 'games' },
+  { id: 'pool', label: '卡池', icon: 'pool' },
+  { id: 'collection', label: '收藏', icon: 'collection' },
+  { id: 'me', label: '我的', icon: 'me' },
 ];
+const NAV_IDS = NAV.map((n) => n.id);
+const ORDER: Page[] = ['lobby', 'blackjack', 'crash', 'dice', 'mines', 'plinko', 'pool', 'collection', 'records', 'verify', 'help', 'me'];
+const GAMES: Page[] = ['blackjack', 'crash', 'dice', 'mines', 'plinko'];
 
 function Shell() {
-  const { page, go, connected, walletName, balance, chain, animOn, setAnimOn } = useStore();
+  const { page, go, connected, walletName, balance, animOn, setAnimOn } = useStore();
   const [walletOpen, setWalletOpen] = useState(false);
+  const [dir, setDir] = useState<'fwd' | 'back'>('fwd');
+  const prevRef = useRef<Page>('lobby');
+  const touchRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const from = ORDER.indexOf(prevRef.current);
+    const to = ORDER.indexOf(page);
+    if (to !== from) setDir(to > from ? 'fwd' : 'back');
+    prevRef.current = page;
+  }, [page]);
+
+  const activeIdx = Math.max(0, NAV_IDS.indexOf(page));
+  const focus = GAMES.includes(page);
+
+  function navTo(p: Page) {
+    go(p);
+  }
+
+  function onTouchStart(e: React.TouchEvent) {
+    const t = e.touches[0];
+    touchRef.current = { x: t.clientX, y: t.clientY };
+  }
+  function onTouchEnd(e: React.TouchEvent) {
+    const s = touchRef.current;
+    if (!s) return;
+    touchRef.current = null;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - s.x;
+    const dy = t.clientY - s.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (GAMES.includes(page)) {
+      if (dx > 0) navTo('lobby');
+      return;
+    }
+    const i = NAV_IDS.indexOf(page);
+    if (i < 0) return;
+    if (dx < 0 && i < NAV_IDS.length - 1) navTo(NAV_IDS[i + 1]);
+    if (dx > 0 && i > 0) navTo(NAV_IDS[i - 1]);
+  }
 
   return (
-    <div className="min-h-screen pb-28">
-      <header className="sticky top-0 z-40">
-        <div className="glass border-x-0 border-t-0 rounded-none px-4 py-3">
-          <div className="max-w-3xl mx-auto flex items-center gap-3">
-            <button onClick={() => go('lobby')} className="flex items-center gap-2 active:scale-95 transition">
-              <span className="text-2xl">✦</span>
-              <span className="font-extrabold text-lg tracking-tight">星匣</span>
-            </button>
-            <div className="flex-1" />
-            <button
-              onClick={() => setAnimOn(!animOn)}
-              className="glass rounded-full px-3 py-1.5 text-xs font-bold"
-              title="動畫開關"
-            >
-              {animOn ? '✨ 動畫開' : '動畫關'}
-            </button>
-            {connected ? (
-              <button onClick={() => go('collection')} className="glass rounded-full px-3 py-1.5 text-xs font-bold">
-                {balance} USDT · {chain.toUpperCase()}
-              </button>
-            ) : null}
-            <button
-              onClick={() => setWalletOpen(true)}
-              className="btn-primary rounded-full px-4 py-2 text-sm font-bold text-white flex items-center gap-2"
-            >
-              {connected && WALLET_LOGOS[walletName] ? <img src={WALLET_LOGOS[walletName]} alt={walletName + ' Logo'} className="w-5 h-5 rounded-full bg-white p-0.5" /> : null}
-              {connected ? walletName : '連接錢包'}
-            </button>
-          </div>
-          <div className="max-w-3xl mx-auto mt-2">
-            <ChainBar />
-          </div>
-        </div>
+    <div className="app" data-focus={focus} data-motion={animOn ? 'on' : 'off'}>
+      <div className="sky" />
+      <header className="topbar">
+        <button onClick={() => navTo('lobby')} className="flex items-center gap-2 active:scale-95 transition" aria-label="回大廳">
+          <BrandMark size={30} />
+          <span className="t-title">星匣</span>
+        </button>
+        <div className="flex-1" />
+        <button
+          onClick={() => setAnimOn(!animOn)}
+          className="icon-btn"
+          aria-label={animOn ? '關閉動畫' : '開啟動畫'}
+          aria-pressed={animOn}
+          title={animOn ? '動畫開' : '動畫關'}
+        >
+          <Icon name="motion" size={20} />
+        </button>
+        {connected ? (
+          <button onClick={() => navTo('collection')} className="glass rounded-full px-3 py-1.5 t-num" style={{ fontSize: 13, fontWeight: 600 }}>
+            {balance} USDT
+          </button>
+        ) : null}
+        <button onClick={() => setWalletOpen(true)} className="btn btn-gold btn-sm">
+          {connected && WALLET_LOGOS[walletName] ? (
+            <img src={WALLET_LOGOS[walletName]} alt={walletName + ' Logo'} style={{ width: 18, height: 18, borderRadius: '50%', background: '#fff', padding: 1 }} />
+          ) : null}
+          {connected ? walletName : '連接錢包'}
+        </button>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 pt-4">
-        {page === 'lobby' ? <Lobby /> : null}
-        {page === 'blackjack' ? <Blackjack /> : null}
-        {page === 'crash' ? <Crash /> : null}
-        {page === 'dice' ? <Dice /> : null}
-        {page === 'mines' ? <Mines /> : null}
-        {page === 'plinko' ? <Plinko /> : null}
-        {page === 'pool' ? <Pool /> : null}
-        {page === 'collection' ? <Collection /> : null}
-        {page === 'records' ? <Records /> : null}
-        {page === 'verify' ? <Verify /> : null}
-        {page === 'help' ? <Help /> : null}
-        <footer className="text-center text-[11px] text-stone-400 mt-8 pb-2">
-          星匣 StarBox · 遊戲化收藏 DApp · 收藏卡 NFT
-        </footer>
-      </main>
-
-      <nav className="fixed bottom-0 inset-x-0 z-40">
-        <div className="glass border-x-0 border-b-0 rounded-none">
-          <div className="max-w-3xl mx-auto grid grid-cols-6 py-2">
-            {NAV.map((n) => (
-              <button
-                key={n.id}
-                onClick={() => go(n.id)}
-                className={`flex flex-col items-center text-[11px] font-bold py-1 ${page === n.id ? 'text-amber-600' : 'text-stone-500'}`}
-              >
-                <span className="text-xl leading-none">{n.icon}</span>
-                {n.label}
-              </button>
-            ))}
-          </div>
+      <div className="stage">
+        <div
+          key={page}
+          className={`screen ${dir === 'fwd' ? 'screen-enter-fwd' : 'screen-enter-back'}`}
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
+        >
+          <div className="screen-sheen" />
+          {page === 'lobby' ? <Lobby /> : null}
+          {page === 'blackjack' ? <Blackjack /> : null}
+          {page === 'crash' ? <Crash /> : null}
+          {page === 'dice' ? <Dice /> : null}
+          {page === 'mines' ? <Mines /> : null}
+          {page === 'plinko' ? <Plinko /> : null}
+          {page === 'pool' ? <Pool /> : null}
+          {page === 'collection' ? <Collection /> : null}
+          {page === 'records' ? <Records /> : null}
+          {page === 'verify' ? <Verify /> : null}
+          {page === 'help' ? <Help /> : null}
+          {page === 'me' ? <Me /> : null}
+          <footer className="text-center mt-10 pb-2" style={{ fontSize: 11, color: 'var(--color-dusk)' }}>
+            星匣 StarBox · 遊戲化收藏 DApp
+          </footer>
         </div>
+      </div>
+
+      <nav className="navbar glass-strong" aria-label="主導覽">
+        <div
+          className="nav-pill"
+          style={{ width: 'calc((100% - 12px) / 5)', transform: `translateX(${activeIdx * 100}%)` }}
+        />
+        {NAV.map((n) => (
+          <button
+            key={n.id}
+            onClick={() => navTo(n.id)}
+            className="nav-item"
+            aria-current={page === n.id || (n.id === 'blackjack' && GAMES.includes(page)) ? 'page' : undefined}
+          >
+            <Icon name={n.icon} size={22} />
+            <span className="nav-label">{n.label}</span>
+          </button>
+        ))}
       </nav>
 
       {walletOpen ? <WalletModal onClose={() => setWalletOpen(false)} /> : null}

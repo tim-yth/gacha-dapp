@@ -11,19 +11,22 @@ export interface GameCard {
   rarity: Rarity;
   /** 回購價（以 10 USDT一包計），開局金額按比例縮放 */
   buyback: number;
+  /** 卡面徽章 key（見 components/card/emblems.ts） */
   symbol: string;
+  /** 卡面插畫窗的低飽和色調（CSS background） */
   gradient: string;
   backing: Backing;
   cert: string;
   remaining: number;
 }
 
+/** 稀有度視覺：color = 色帶 / 徽章點色，ring = 卡框描邊，glow = 靜態微光（無循環動畫） */
 export const RARITY_META: Record<Rarity, { label: string; color: string; ring: string; glow: string }> = {
-  N: { label: '普通', color: 'bg-stone-400', ring: 'ring-stone-300', glow: '' },
-  R: { label: '稀有', color: 'bg-sky-500', ring: 'ring-sky-300', glow: '' },
-  SR: { label: '超稀有', color: 'bg-violet-500', ring: 'ring-violet-300', glow: 'shadow-[0_0_24px_rgba(139,92,246,0.35)]' },
-  SSR: { label: '雙倍 · 金', color: 'bg-amber-500', ring: 'ring-amber-300', glow: 'shadow-[0_0_28px_rgba(245,158,11,0.45)]' },
-  UR: { label: '大獎 · 彩虹', color: 'bg-gradient-to-r from-pink-500 via-amber-400 to-sky-500', ring: 'ring-pink-300', glow: 'shadow-[0_0_36px_rgba(236,72,153,0.45)]' },
+  N: { label: '普通', color: '#8D93A8', ring: 'rgba(141,147,168,0.45)', glow: 'none' },
+  R: { label: '稀有', color: '#7FA9C9', ring: 'rgba(127,169,201,0.5)', glow: 'none' },
+  SR: { label: '超稀有', color: '#A79BD8', ring: 'rgba(167,155,216,0.5)', glow: '0 0 18px rgba(167,155,216,0.28)' },
+  SSR: { label: '雙倍', color: '#E8C878', ring: 'rgba(232,200,120,0.7)', glow: '0 0 22px rgba(232,200,120,0.38)' },
+  UR: { label: '大獎', color: '#F4E4B4', ring: 'rgba(244,228,180,0.8)', glow: '0 0 28px rgba(244,228,180,0.45)' },
 };
 
 /** 計劃書第 4 章：10 元包、目標期望值 9（莊家優勢 10%） */
@@ -71,26 +74,26 @@ export function uid(prefix: string): string {
 
 /** 原創自製卡（星塵系列），不使用任何受版權保護的 IP */
 export const CARDS: GameCard[] = [
-  { id: 'c01', name: '晨曦龍', series: '星塵初版', rarity: 'UR', buyback: 100, symbol: '🐉', gradient: 'linear-gradient(135deg,#f472b6,#f59e0b,#38bdf8)', backing: 'virtual', cert: 'XJ-UR-001', remaining: 10 },
-  { id: 'c02', name: '月光狐', series: '星塵初版', rarity: 'UR', buyback: 50, symbol: '🦊', gradient: 'linear-gradient(135deg,#a78bfa,#f472b6,#fbbf24)', backing: 'virtual', cert: 'XJ-UR-002', remaining: 40 },
-  { id: 'c03', name: '金曜獅', series: '星塵初版', rarity: 'SSR', buyback: 20, symbol: '🦁', gradient: 'linear-gradient(135deg,#fbbf24,#f59e0b,#92400e)', backing: 'virtual', cert: 'XJ-SSR-011', remaining: 150 },
-  { id: 'c04', name: '星海鯨', series: '星塵初版', rarity: 'SSR', buyback: 20, symbol: '🐋', gradient: 'linear-gradient(135deg,#38bdf8,#6366f1,#1e3a8a)', backing: 'virtual', cert: 'XJ-SSR-012', remaining: 148 },
-  { id: 'c05', name: '焰羽鳳', series: '星塵初版', rarity: 'SSR', buyback: 18, symbol: '🔥', gradient: 'linear-gradient(135deg,#fb923c,#ef4444,#7c2d12)', backing: 'virtual', cert: 'XJ-SSR-013', remaining: 152 },
-  { id: 'c06', name: '霜月兔', series: '星塵初版', rarity: 'SR', buyback: 10, symbol: '🐇', gradient: 'linear-gradient(135deg,#c4b5fd,#818cf8,#e0e7ff)', backing: 'virtual', cert: 'XJ-SR-021', remaining: 200 },
-  { id: 'c07', name: '翠林鹿', series: '星塵初版', rarity: 'SR', buyback: 10, symbol: '🦌', gradient: 'linear-gradient(135deg,#86efac,#059669,#064e3b)', backing: 'virtual', cert: 'XJ-SR-022', remaining: 198 },
-  { id: 'c08', name: '潮汐龜', series: '星塵初版', rarity: 'SR', buyback: 9, symbol: '🐢', gradient: 'linear-gradient(135deg,#7dd3fc,#0ea5e9,#164e63)', backing: 'virtual', cert: 'XJ-SR-023', remaining: 202 },
-  { id: 'c09', name: '蜜語蜂', series: '星塵初版', rarity: 'R', buyback: 5, symbol: '🐝', gradient: 'linear-gradient(135deg,#fde047,#f59e0b,#78350f)', backing: 'virtual', cert: 'XJ-R-031', remaining: 200 },
-  { id: 'c10', name: '夜行貓', series: '星塵初版', rarity: 'R', buyback: 5, symbol: '🐈', gradient: 'linear-gradient(135deg,#94a3b8,#475569,#0f172a)', backing: 'virtual', cert: 'XJ-R-032', remaining: 200 },
-  { id: 'c11', name: '晨露蛙', series: '星塵初版', rarity: 'N', buyback: 2, symbol: '🐸', gradient: 'linear-gradient(135deg,#bbf7d0,#4ade80,#166534)', backing: 'virtual', cert: 'XJ-N-041', remaining: 400 },
-  { id: 'c12', name: '沙漠狐', series: '星塵初版', rarity: 'N', buyback: 1, symbol: '🌵', gradient: 'linear-gradient(135deg,#fde68a,#d97706,#92400e)', backing: 'virtual', cert: 'XJ-N-042', remaining: 400 },
-  { id: 'c13', name: '雲朵羊', series: '星塵初版', rarity: 'N', buyback: 0, symbol: '🐑', gradient: 'linear-gradient(135deg,#f1f5f9,#cbd5e1,#64748b)', backing: 'virtual', cert: 'XJ-N-043', remaining: 400 },
-  { id: 'c14', name: '石頭蟹', series: '星塵初版', rarity: 'N', buyback: 0, symbol: '🦀', gradient: 'linear-gradient(135deg,#fca5a5,#dc2626,#7f1d1d)', backing: 'virtual', cert: 'XJ-N-044', remaining: 400 },
-  { id: 'c15', name: '極光鹿', series: '極光系列', rarity: 'SSR', buyback: 22, symbol: '✨', gradient: 'linear-gradient(135deg,#5eead4,#22d3ee,#8b5cf6)', backing: 'physical', cert: 'XJ-SSR-051', remaining: 60 },
-  { id: 'c16', name: '曜石龍', series: '極光系列', rarity: 'UR', buyback: 50, symbol: '💎', gradient: 'linear-gradient(135deg,#e2e8f0,#94a3b8,#0f172a)', backing: 'physical', cert: 'XJ-UR-052', remaining: 8 },
-  { id: 'c17', name: '櫻花鶴', series: '極光系列', rarity: 'SR', buyback: 11, symbol: '🌸', gradient: 'linear-gradient(135deg,#fbcfe8,#f472b6,#9d174d)', backing: 'physical', cert: 'XJ-SR-053', remaining: 90 },
-  { id: 'c18', name: '雷鳴鷹', series: '極光系列', rarity: 'R', buyback: 5, symbol: '🦅', gradient: 'linear-gradient(135deg,#fde047,#eab308,#422006)', backing: 'physical', cert: 'XJ-R-054', remaining: 120 },
-  { id: 'c19', name: '雪原狼', series: '極光系列', rarity: 'SR', buyback: 10, symbol: '🐺', gradient: 'linear-gradient(135deg,#e0f2fe,#7dd3fc,#0c4a6e)', backing: 'physical', cert: 'XJ-SR-055', remaining: 95 },
-  { id: 'c20', name: '珊瑚魚', series: '極光系列', rarity: 'N', buyback: 2, symbol: '🐠', gradient: 'linear-gradient(135deg,#fdba74,#f97316,#7c2d12)', backing: 'physical', cert: 'XJ-N-056', remaining: 300 },
+  { id: 'c01', name: '晨曦龍', series: '星塵初版', rarity: 'UR', buyback: 100, symbol: 'dawn-dragon', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(232,160,120,0.26), rgba(232,160,120,0) 68%)', backing: 'virtual', cert: 'XJ-UR-001', remaining: 10 },
+  { id: 'c02', name: '月光狐', series: '星塵初版', rarity: 'UR', buyback: 50, symbol: 'moon-fox', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(190,180,230,0.26), rgba(190,180,230,0) 68%)', backing: 'virtual', cert: 'XJ-UR-002', remaining: 40 },
+  { id: 'c03', name: '金曜獅', series: '星塵初版', rarity: 'SSR', buyback: 20, symbol: 'sol-lion', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(232,190,100,0.26), rgba(232,190,100,0) 68%)', backing: 'virtual', cert: 'XJ-SSR-011', remaining: 150 },
+  { id: 'c04', name: '星海鯨', series: '星塵初版', rarity: 'SSR', buyback: 20, symbol: 'star-whale', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(100,170,200,0.26), rgba(100,170,200,0) 68%)', backing: 'virtual', cert: 'XJ-SSR-012', remaining: 148 },
+  { id: 'c05', name: '焰羽鳳', series: '星塵初版', rarity: 'SSR', buyback: 18, symbol: 'ember-phoenix', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(230,120,90,0.26), rgba(230,120,90,0) 68%)', backing: 'virtual', cert: 'XJ-SSR-013', remaining: 152 },
+  { id: 'c06', name: '霜月兔', series: '星塵初版', rarity: 'SR', buyback: 10, symbol: 'frost-hare', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(170,190,230,0.26), rgba(170,190,230,0) 68%)', backing: 'virtual', cert: 'XJ-SR-021', remaining: 200 },
+  { id: 'c07', name: '翠林鹿', series: '星塵初版', rarity: 'SR', buyback: 10, symbol: 'grove-deer', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(110,180,140,0.26), rgba(110,180,140,0) 68%)', backing: 'virtual', cert: 'XJ-SR-022', remaining: 198 },
+  { id: 'c08', name: '潮汐龜', series: '星塵初版', rarity: 'SR', buyback: 9, symbol: 'tide-turtle', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(90,160,190,0.26), rgba(90,160,190,0) 68%)', backing: 'virtual', cert: 'XJ-SR-023', remaining: 202 },
+  { id: 'c09', name: '蜜語蜂', series: '星塵初版', rarity: 'R', buyback: 5, symbol: 'honey-bee', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(230,190,90,0.26), rgba(230,190,90,0) 68%)', backing: 'virtual', cert: 'XJ-R-031', remaining: 200 },
+  { id: 'c10', name: '夜行貓', series: '星塵初版', rarity: 'R', buyback: 5, symbol: 'night-cat', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(140,150,185,0.26), rgba(140,150,185,0) 68%)', backing: 'virtual', cert: 'XJ-R-032', remaining: 200 },
+  { id: 'c11', name: '晨露蛙', series: '星塵初版', rarity: 'N', buyback: 2, symbol: 'dew-frog', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(130,190,140,0.26), rgba(130,190,140,0) 68%)', backing: 'virtual', cert: 'XJ-N-041', remaining: 400 },
+  { id: 'c12', name: '沙漠狐', series: '星塵初版', rarity: 'N', buyback: 1, symbol: 'sand-fox', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(220,170,110,0.26), rgba(220,170,110,0) 68%)', backing: 'virtual', cert: 'XJ-N-042', remaining: 400 },
+  { id: 'c13', name: '雲朵羊', series: '星塵初版', rarity: 'N', buyback: 0, symbol: 'cloud-sheep', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(200,205,220,0.26), rgba(200,205,220,0) 68%)', backing: 'virtual', cert: 'XJ-N-043', remaining: 400 },
+  { id: 'c14', name: '石頭蟹', series: '星塵初版', rarity: 'N', buyback: 0, symbol: 'stone-crab', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(200,120,110,0.26), rgba(200,120,110,0) 68%)', backing: 'virtual', cert: 'XJ-N-044', remaining: 400 },
+  { id: 'c15', name: '極光鹿', series: '極光系列', rarity: 'SSR', buyback: 22, symbol: 'aurora-stag', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(110,200,180,0.26), rgba(110,200,180,0) 68%)', backing: 'physical', cert: 'XJ-SSR-051', remaining: 60 },
+  { id: 'c16', name: '曜石龍', series: '極光系列', rarity: 'UR', buyback: 50, symbol: 'obsidian-dragon', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(170,180,205,0.26), rgba(170,180,205,0) 68%)', backing: 'physical', cert: 'XJ-UR-052', remaining: 8 },
+  { id: 'c17', name: '櫻花鶴', series: '極光系列', rarity: 'SR', buyback: 11, symbol: 'sakura-crane', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(230,160,190,0.26), rgba(230,160,190,0) 68%)', backing: 'physical', cert: 'XJ-SR-053', remaining: 90 },
+  { id: 'c18', name: '雷鳴鷹', series: '極光系列', rarity: 'R', buyback: 5, symbol: 'thunder-eagle', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(220,190,90,0.26), rgba(220,190,90,0) 68%)', backing: 'physical', cert: 'XJ-R-054', remaining: 120 },
+  { id: 'c19', name: '雪原狼', series: '極光系列', rarity: 'SR', buyback: 10, symbol: 'snow-wolf', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(170,210,230,0.26), rgba(170,210,230,0) 68%)', backing: 'physical', cert: 'XJ-SR-055', remaining: 95 },
+  { id: 'c20', name: '珊瑚魚', series: '極光系列', rarity: 'N', buyback: 2, symbol: 'coral-fish', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(230,140,100,0.26), rgba(230,140,100,0) 68%)', backing: 'physical', cert: 'XJ-N-056', remaining: 300 },
 ];
 
 export function drawCardFromTier(rarity: Rarity): GameCard {
