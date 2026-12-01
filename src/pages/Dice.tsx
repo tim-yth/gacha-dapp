@@ -23,7 +23,7 @@ export default function Dice() {
   const payout = Math.round((0.95 / (chance / 100)) * 100) / 100;
 
   function play() {
-    if (balance < amount) { setMsg('試玩幣不足。'); return; }
+    if (balance < amount) { setMsg('USDT 餘額不足。'); return; }
     setRolling(true);
     setRoll(null);
     let n = 0;
@@ -51,7 +51,7 @@ export default function Dice() {
 
   return (
     <div>
-      <PageHeader title="骰子寶箱" sub={`餘額 ${balance} 試玩幣 · 擲出小於目標點數即達標`} />
+      <PageHeader title="骰子寶箱" sub={`餘額 ${balance} USDT · 擲出小於目標點數即達標`} />
       <Glass className="p-5 mb-3 text-center">
         <div className="text-7xl mb-2">{roll === null ? '🎲' : '🎲'}</div>
         <div className="text-5xl font-extrabold tabular-nums">{roll === null ? '—' : roll}</div>
@@ -70,7 +70,7 @@ export default function Dice() {
       <div className="text-xs font-bold text-stone-500 mb-2">開局金額</div>
       <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
       <Btn className="w-full mt-3" onClick={play} disabled={rolling || balance < amount}>
-        {rolling ? '擲骰中…' : '擲骰 · ' + amount + ' 試玩幣'}
+        {rolling ? '擲骰中…' : '擲骰 · ' + amount + ' USDT'}
       </Btn>
       <p className="text-[11px] text-stone-500 mt-2">達標依倍率分池：&lt;1.5x 稀有池 · 1.5–2.5x 平手池 · 2.5–5x 雙倍池 · 5x+ 大獎池；未達標 → 普通池。</p>
     </div>

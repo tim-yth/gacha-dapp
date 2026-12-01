@@ -56,7 +56,7 @@ export default function Blackjack() {
   const dv = handValue(dealer);
 
   function deal() {
-    if (balance < amount) { setMsg('試玩幣不足，請先重置或賣回卡片。'); return; }
+    if (balance < amount) { setMsg('USDT 餘額不足，請先儲值或賣回卡片。'); return; }
     const d = newDeck();
     const p = [d.pop() as CardT, d.pop() as CardT];
     const dl = [d.pop() as CardT, d.pop() as CardT];
@@ -106,7 +106,7 @@ export default function Blackjack() {
   function stand() { finish(player, dealer, deck, false); }
 
   function doubleDown() {
-    if (balance < amount * 2) { setMsg('加倍需要 ' + amount * 2 + ' 試玩幣，餘額不足。'); return; }
+    if (balance < amount * 2) { setMsg('加倍需要 ' + amount * 2 + ' USDT，餘額不足。'); return; }
     setDoubled(true);
     const d = [...deck];
     const p = [...player, d.pop() as CardT];
@@ -132,7 +132,7 @@ export default function Blackjack() {
 
   return (
     <div>
-      <PageHeader title="21 點開卡" sub={`莊家 17 停牌 · Blackjack 直接進大獎池 · 餘額 ${balance} 試玩幣`} />
+      <PageHeader title="21 點開卡" sub={`莊家 17 停牌 · Blackjack 直接進大獎池 · 餘額 ${balance} USDT`} />
       <Glass className="p-4 mb-3">
         <div className="text-sm font-bold mb-1">莊家 {phase === 'idle' ? '' : hideHole && phase === 'playing' ? '(明牌 ' + dealer[0]?.label + ')' : dv.total + ' 點'}</div>
         {phase === 'idle' ? <div className="text-stone-400 text-sm py-6">還沒發牌</div> : renderHand(dealer, hideHole && phase === 'playing')}
@@ -147,7 +147,7 @@ export default function Blackjack() {
           <div className="text-xs font-bold text-stone-500 mb-2">開局金額</div>
           <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
           <Btn className="w-full mt-3" onClick={deal} disabled={balance < amount}>
-            {phase === 'done' ? '再開一局' : '發牌 · ' + amount + ' 試玩幣'}
+            {phase === 'done' ? '再開一局' : '發牌 · ' + amount + ' USDT'}
           </Btn>
           <p className="text-[11px] text-stone-500 mt-2">映射：爆牌→普通池 · 17–19 點→平手池 · 20 點→雙倍池 · 21 點/Blackjack→大獎池。牌局只決定池，不直接決定哪張卡。</p>
         </div>

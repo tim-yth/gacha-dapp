@@ -67,7 +67,7 @@ export function AmountPicker({ amount, setAmount, balance }: { amount: number; s
             amount === a ? 'btn-primary text-white' : 'glass text-stone-700'
           }`}
         >
-          {a} 試玩幣
+          {a} USDT
         </button>
       ))}
     </div>
@@ -83,26 +83,36 @@ export function PageHeader({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
+/** 錢包品牌 Logo：官方原始 SVG（public/assets/logos/，不改色、不重繪）。功能 icon 才用自畫 SVG。 */
+export const WALLET_LOGOS: Record<string, string> = {
+  'Binance Wallet': '/assets/logos/binance.svg',
+  MetaMask: '/assets/logos/metamask.svg',
+  'Trust Wallet': '/assets/logos/trustwallet.svg',
+};
+
 export function WalletModal({ onClose }: { onClose: () => void }) {
   const { connect } = useStore();
   const wallets = [
-    { name: 'Binance Wallet', desc: '首發主攻 · BSC' },
-    { name: 'MetaMask', desc: '全部 EVM 鏈' },
-    { name: 'Trust Wallet', desc: 'EVM + Solana' },
+    { name: 'Binance Wallet', desc: '首發主攻 · BSC', logo: WALLET_LOGOS['Binance Wallet'] },
+    { name: 'MetaMask', desc: '全部 EVM 鏈', logo: WALLET_LOGOS.MetaMask },
+    { name: 'Trust Wallet', desc: 'EVM + Solana', logo: WALLET_LOGOS['Trust Wallet'] },
   ];
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 backdrop-blur-sm" onClick={onClose}>
       <div className="glass rounded-t-[28px] sm:rounded-[28px] w-full max-w-sm p-5 anim-pop" onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-lg font-bold mb-1">連接錢包（試玩版）</h3>
-        <p className="text-xs text-stone-500 mb-4">試玩版使用模擬錢包，不連真錢包、不簽真交易。</p>
+        <h3 className="text-lg font-bold mb-1">連接錢包</h3>
+        <p className="text-xs text-stone-500 mb-4">選擇錢包連接，開包以錢包內的 USDT（BSC）支付。</p>
         {wallets.map((w) => (
           <button
             key={w.name}
             onClick={() => { connect(w.name); onClose(); }}
-            className="w-full glass rounded-2xl px-4 py-3 mb-2 text-left active:scale-[0.98] transition"
+            className="w-full glass rounded-2xl px-4 py-3 mb-2 text-left active:scale-[0.98] transition flex items-center gap-3"
           >
-            <div className="font-bold text-[15px]">{w.name}</div>
-            <div className="text-xs text-stone-500">{w.desc}</div>
+            <img src={w.logo} alt={w.name + ' Logo'} className="w-8 h-8 shrink-0" />
+            <span>
+              <div className="font-bold text-[15px]">{w.name}</div>
+              <div className="text-xs text-stone-500">{w.desc}</div>
+            </span>
           </button>
         ))}
         <button onClick={onClose} className="w-full text-center text-sm text-stone-500 py-2">取消</button>
@@ -131,13 +141,13 @@ export function RevealModal() {
           <span className="text-sm text-stone-500">證書 {card.cert}</span>
         </div>
         <div className="grid grid-cols-3 gap-2 mt-3 text-center">
-          <div className="glass rounded-2xl py-2"><div className="text-[11px] text-stone-500">開局金額</div><div className="font-bold">{amount}</div></div>
-          <div className="glass rounded-2xl py-2"><div className="text-[11px] text-stone-500">回購價</div><div className="font-bold text-amber-600">{buyback}</div></div>
+          <div className="glass rounded-2xl py-2"><div className="text-[11px] text-stone-500">開局金額</div><div className="font-bold">{amount} USDT</div></div>
+          <div className="glass rounded-2xl py-2"><div className="text-[11px] text-stone-500">回購價</div><div className="font-bold text-amber-600">{buyback} USDT</div></div>
           <div className="glass rounded-2xl py-2"><div className="text-[11px] text-stone-500">剩餘時間</div><div className="font-bold">{fmtCountdown(reveal.expiresAt)}</div></div>
         </div>
         <p className="text-xs text-stone-500 mt-3 text-center">72 小時內可按回購價賣回；逾期 NFT 自動轉入你的錢包。</p>
         <div className="flex gap-2 mt-4">
-          <Btn className="flex-1" onClick={() => sellBack(reveal.uid)}>賣回 +{buyback}</Btn>
+          <Btn className="flex-1" onClick={() => sellBack(reveal.uid)}>賣回 +{buyback} USDT</Btn>
           <Btn variant="ghost" className="flex-1" onClick={() => keepCard(reveal.uid)}>保留收藏</Btn>
         </div>
         <button onClick={() => setReveal(null)} className="w-full text-center text-sm text-stone-500 py-2 mt-1">稍後在「我的收藏」決定</button>
@@ -171,7 +181,7 @@ export function NeedWallet() {
     <Glass className="p-5 text-center">
       <div className="text-3xl mb-2">👛</div>
       <div className="font-bold">請先連接錢包</div>
-      <p className="text-sm text-stone-500 mt-1">試玩版用模擬錢包，不連真錢包。連接後即可開局。</p>
+      <p className="text-sm text-stone-500 mt-1">連接錢包後即可開局。</p>
     </Glass>
   );
 }

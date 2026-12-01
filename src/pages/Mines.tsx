@@ -33,7 +33,7 @@ export default function Mines() {
   const mult = opened === 0 ? 1 : Math.round(Math.pow(25 / (25 - mineCount), opened) * 100) / 100;
 
   function start() {
-    if (balance < amount) { setMsg('試玩幣不足。'); return; }
+    if (balance < amount) { setMsg('USDT 餘額不足。'); return; }
     setBoard(freshBoard(mineCount));
     setStarted(true); setOver(false); setMsg('開始挖！每挖一格都可收手，踩雷就進普通池。');
   }
@@ -70,7 +70,7 @@ export default function Mines() {
 
   return (
     <div>
-      <PageHeader title="尋寶挖礦" sub={`餘額 ${balance} 試玩幣`} />
+      <PageHeader title="尋寶挖礦" sub={`餘額 ${balance} USDT`} />
       {!started || board.length === 0 ? (
         <Glass className="p-5 mb-3 text-center">
           <div className="text-5xl mb-2">⛏️</div>
@@ -114,7 +114,7 @@ export default function Mines() {
           <div className="text-xs font-bold text-stone-500 mb-2">開局金額</div>
           <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
           <Btn className="w-full mt-3" onClick={start} disabled={balance < amount}>
-            {over ? '再挖一局' : '開始挖礦 · ' + amount + ' 試玩幣'}
+            {over ? '再挖一局' : '開始挖礦 · ' + amount + ' USDT'}
           </Btn>
         </div>
       ) : (

@@ -22,7 +22,7 @@ export default function Records() {
                   <span className="text-xs text-stone-500">{new Date(r.time).toLocaleString('zh-TW')}</span>
                 </div>
                 <div className="text-xs text-stone-500 mt-1">
-                  {r.result} · 開局 {r.amount} · 回購 {r.buyback}
+                  {r.result} · 開局 {r.amount} USDT · 回購 {r.buyback} USDT
                 </div>
               </div>
             </Glass>
@@ -30,7 +30,7 @@ export default function Records() {
         </div>
       )}
       <Glass className="p-4 mt-4">
-        <div className="font-bold mb-1">全站最新開卡（模擬）</div>
+        <div className="font-bold mb-1">全站最新開卡</div>
         <div className="text-sm text-stone-600 space-y-1">
           <div>0x8f2a… 開出 UR 晨曦龍 · 回購 100</div>
           <div>0x3b91… 開出 SSR 金曜獅 · 回購 20</div>

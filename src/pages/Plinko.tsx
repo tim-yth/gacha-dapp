@@ -61,7 +61,7 @@ export default function Plinko() {
 
   return (
     <div>
-      <PageHeader title="彈珠掉落" sub={`餘額 ${balance} 試玩幣 · 中央低、兩側高`} />
+      <PageHeader title="彈珠掉落" sub={`餘額 ${balance} USDT · 中央低、兩側高`} />
       <Glass className="p-4 mb-3">
         <div className="flex justify-center mb-3">
           <div className="text-4xl">{dropping ? '🔮' : '⚪'}</div>
@@ -103,7 +103,7 @@ export default function Plinko() {
       <div className="text-xs font-bold text-stone-500 mb-2">開局金額</div>
       <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
       <Btn className="w-full mt-3" onClick={drop} disabled={dropping || balance < amount}>
-        {dropping ? '彈珠掉落中…' : '投球 · ' + amount + ' 試玩幣'}
+        {dropping ? '彈珠掉落中…' : '投球 · ' + amount + ' USDT'}
       </Btn>
     </div>
   );

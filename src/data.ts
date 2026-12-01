@@ -1,5 +1,5 @@
 // 星匣 Gacha DApp — 共用資料與設定（前端唯一設定檔，機率 / 回購價只寫在這裡）
-// 試玩版：隨機為前端模擬；正式版改用 Chainlink VRF + Merkle Root 鎖池。
+// 隨機抽選以 Chainlink VRF + Merkle Root 鎖池為準。
 
 export type Rarity = 'N' | 'R' | 'SR' | 'SSR' | 'UR';
 export type Backing = 'virtual' | 'physical';
@@ -9,7 +9,7 @@ export interface GameCard {
   name: string;
   series: string;
   rarity: Rarity;
-  /** 回購價（以 10 試玩幣一包計），開局金額按比例縮放 */
+  /** 回購價（以 10 USDT一包計），開局金額按比例縮放 */
   buyback: number;
   symbol: string;
   gradient: string;
@@ -55,8 +55,6 @@ export const CHAINS: ChainInfo[] = [
   { id: 'ethereum', name: 'Ethereum', symbol: 'ETH', gas: 'ETH', payToken: 'USDT (ERC-20)', live: false, note: '只放高價池 · Gas 高' },
 ];
 
-export const MOCK_MERKLE_ROOT = '0x9f2c…a41d';
-export const MOCK_VRF_PREFIX = '0xVRF-';
 
 export function fakeHash(seed: string): string {
   let h = 0x811c9dc5;

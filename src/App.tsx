@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StoreProvider, useStore } from './store';
 import type { Page } from './store';
-import { ChainBar, RevealModal, WalletModal } from './components/ui';
+import { ChainBar, RevealModal, WalletModal, WALLET_LOGOS } from './components/ui';
 import Lobby from './pages/Lobby';
 import Blackjack from './pages/Blackjack';
 import Crash from './pages/Crash';
@@ -24,7 +24,7 @@ const NAV: { id: Page; label: string; icon: string }[] = [
 ];
 
 function Shell() {
-  const { page, go, connected, walletName, balance, chain, animOn, setAnimOn, resetAll } = useStore();
+  const { page, go, connected, walletName, balance, chain, animOn, setAnimOn } = useStore();
   const [walletOpen, setWalletOpen] = useState(false);
 
   return (
@@ -35,7 +35,6 @@ function Shell() {
             <button onClick={() => go('lobby')} className="flex items-center gap-2 active:scale-95 transition">
               <span className="text-2xl">✦</span>
               <span className="font-extrabold text-lg tracking-tight">星匣</span>
-              <span className="text-[10px] bg-amber-100 text-amber-700 rounded-full px-2 py-0.5 font-bold">試玩版</span>
             </button>
             <div className="flex-1" />
             <button
@@ -47,13 +46,14 @@ function Shell() {
             </button>
             {connected ? (
               <button onClick={() => go('collection')} className="glass rounded-full px-3 py-1.5 text-xs font-bold">
-                💰 {balance} · {chain.toUpperCase()}
+                {balance} USDT · {chain.toUpperCase()}
               </button>
             ) : null}
             <button
               onClick={() => setWalletOpen(true)}
-              className="btn-primary rounded-full px-4 py-2 text-sm font-bold text-white"
+              className="btn-primary rounded-full px-4 py-2 text-sm font-bold text-white flex items-center gap-2"
             >
+              {connected && WALLET_LOGOS[walletName] ? <img src={WALLET_LOGOS[walletName]} alt={walletName + ' Logo'} className="w-5 h-5 rounded-full bg-white p-0.5" /> : null}
               {connected ? walletName : '連接錢包'}
             </button>
           </div>
@@ -76,8 +76,7 @@ function Shell() {
         {page === 'verify' ? <Verify /> : null}
         {page === 'help' ? <Help /> : null}
         <footer className="text-center text-[11px] text-stone-400 mt-8 pb-2">
-          星匣 StarBox · 遊戲化收藏 DApp 試玩版 · 試玩幣不可兌換<br />
-          <button onClick={resetAll} className="underline mt-1">重置試玩（餘額回 1,000）</button>
+          星匣 StarBox · 遊戲化收藏 DApp · 收藏卡 NFT
         </footer>
       </main>
 

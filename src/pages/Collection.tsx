@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { fmtCountdown, useStore } from '../store';
-import { Btn, CardArt, Glass, PageHeader, RarityBadge } from '../components/ui';
+import { CardArt, Glass, PageHeader, RarityBadge } from '../components/ui';
 
 type Tab = 'escrow' | 'kept' | 'sold' | 'redeeming';
 
 export default function Collection() {
-  const { collection, sellBack, keepCard, redeem, resetAll } = useStore();
+  const { collection, sellBack, keepCard, redeem } = useStore();
   const [tab, setTab] = useState<Tab>('escrow');
   const tabs: { id: Tab; label: string }[] = [
     { id: 'escrow', label: '託管中' },
@@ -39,7 +39,7 @@ export default function Collection() {
               <CardArt card={item.card} />
               <div className="flex items-center justify-between mt-1.5">
                 <RarityBadge rarity={item.card.rarity} size="sm" />
-                <span className="text-xs font-bold text-amber-600">回購 {item.buyback}</span>
+                <span className="text-xs font-bold text-amber-600">回購 {item.buyback} USDT</span>
               </div>
               <div className="text-[11px] text-stone-500 mt-0.5 px-0.5">
                 {item.game} · {new Date(item.obtainedAt).toLocaleString('zh-TW')}
@@ -48,7 +48,7 @@ export default function Collection() {
                 <div className="mt-1.5">
                   <div className="text-[11px] text-amber-700 font-bold mb-1">剩餘 {fmtCountdown(item.expiresAt)}</div>
                   <div className="flex gap-1.5">
-                    <button onClick={() => sellBack(item.uid)} className="flex-1 btn-primary rounded-xl py-2 text-xs font-bold text-white">賣回 +{item.buyback}</button>
+                    <button onClick={() => sellBack(item.uid)} className="flex-1 btn-primary rounded-xl py-2 text-xs font-bold text-white">賣回 +{item.buyback} USDT</button>
                     <button onClick={() => keepCard(item.uid)} className="flex-1 glass rounded-xl py-2 text-xs font-bold">保留</button>
                   </div>
                 </div>
@@ -64,7 +64,7 @@ export default function Collection() {
                 </div>
               ) : null}
               {item.status === 'redeeming' ? (
-                <div className="mt-1.5 text-[11px] text-stone-500">兌換申請已建立（試玩版）：運費約 20–50 美元，7–14 天寄達。正式版需填收件資料。</div>
+                <div className="mt-1.5 text-[11px] text-stone-500">兌換申請已建立：運費約 20–50 美元，7–14 天寄達，請填寫收件資料。</div>
               ) : null}
               {item.status === 'sold' ? (
                 <div className="mt-1.5 text-[11px] text-stone-500">已賣回，NFT 已燒毀，{item.buyback} 已回錢包。</div>
@@ -73,9 +73,6 @@ export default function Collection() {
           ))}
         </div>
       )}
-      <div className="mt-6 flex gap-2">
-        <Btn variant="ghost" className="flex-1" onClick={resetAll}>重置試玩（餘額回 1,000）</Btn>
-      </div>
       <p className="text-[11px] text-stone-500 mt-2">實體卡兌換：小卡運費可能高於卡價，不鼓勵兌換；$50 以上大獎卡再申請較划算。報關品名為收藏卡，稅金依收件國規定由收件人承擔。</p>
     </div>
   );

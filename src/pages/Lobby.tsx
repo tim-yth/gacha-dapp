@@ -25,7 +25,7 @@ export default function Lobby() {
   return (
     <div>
       <div className="glass-dark rounded-[28px] p-5 mb-4 relative overflow-hidden">
-        <div className="text-xs text-amber-300 font-bold">試玩版 · 1,000 試玩幣 · 不接真錢</div>
+        <div className="text-xs text-amber-300 font-bold">BSC 首發 · USDT 支付 · NFT 收藏</div>
         <h1 className="text-3xl font-extrabold mt-2 leading-tight">星匣開卡<br />玩遊戲，開收藏。</h1>
         <p className="text-sm text-white/75 mt-2">21 點、Crash、Dice、Mines、Plinko — 玩一局，抽一張收藏卡 NFT，72 小時內可賣回。</p>
         <div className="flex gap-2 mt-4">
@@ -45,9 +45,9 @@ export default function Lobby() {
       <div className="grid grid-cols-4 gap-2 mb-4 text-center">
         {[
           { label: '總開包', value: String(12840 + plays) },
-          { label: '已回購', value: String(9640 + earned) },
+          { label: '已回購', value: String(9640 + earned) + ' USDT' },
           { label: '我的開局', value: String(plays) },
-          { label: '我的餘額', value: String(balance) },
+          { label: '我的餘額', value: String(balance) + ' USDT' },
         ].map((s) => (
           <Glass key={s.label} className="py-3 px-1">
             <div className="font-extrabold text-base">{s.value}</div>
@@ -80,7 +80,7 @@ export default function Lobby() {
             <CardArt card={c} />
             <div className="flex items-center justify-between mt-1.5 px-0.5">
               <RarityBadge rarity={c.rarity} size="sm" />
-              <span className="text-xs font-bold text-amber-600">回購 {c.buyback}</span>
+              <span className="text-xs font-bold text-amber-600">回購 {c.buyback} USDT</span>
             </div>
           </button>
         ))}
@@ -89,23 +89,23 @@ export default function Lobby() {
       <Glass className="p-4 mb-4">
         <div className="font-bold mb-2">新手 3 步</div>
         <ol className="text-sm text-stone-600 space-y-1.5 list-decimal list-inside">
-          <li>點右上「連接錢包」（試玩版是模擬錢包）。</li>
+          <li>點右上「連接錢包」。</li>
           <li>選一款遊戲、選開局金額，玩一局。</li>
-          <li>開出卡片後 72 小時內決定：賣回換試玩幣，或保留進收藏。</li>
+          <li>開出卡片後 72 小時內決定：賣回換 USDT，或保留進收藏。</li>
         </ol>
       </Glass>
 
       <Glass className="p-4">
-        <div className="font-bold mb-2">一包 10 試玩幣</div>
+        <div className="font-bold mb-2">一包 10 USDT</div>
         <div className="grid grid-cols-3 gap-2">
           {PAYOUT_TABLE.map((p) => (
             <div key={p.label} className="bg-white/60 rounded-2xl p-2 text-center">
               <div className="text-xs text-stone-500">{p.label} · {p.prob}</div>
-              <div className="font-bold">回購 {p.buyback}</div>
+              <div className="font-bold">回購 {p.buyback} USDT</div>
             </div>
           ))}
         </div>
-        <p className="text-[11px] text-stone-500 mt-2">已花 {spent} · 已回購 {earned}。</p>
+        <p className="text-[11px] text-stone-500 mt-2">已花 {spent} USDT · 已回購 {earned} USDT。</p>
       </Glass>
 
       <div className="mt-4">

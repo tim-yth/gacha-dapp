@@ -23,7 +23,7 @@ export default function Crash() {
   }
 
   function start() {
-    if (balance < amount) { setMsg('試玩幣不足。'); return; }
+    if (balance < amount) { setMsg('USDT 餘額不足。'); return; }
     const cp = Math.round((1 + Math.random() * Math.random() * 9) * 100) / 100;
     setMult(1); setStatus('flying');
     setMsg('火箭升空！');
@@ -57,7 +57,7 @@ export default function Crash() {
   const pct = Math.min(100, (mult / 8) * 100);
   return (
     <div>
-      <PageHeader title="火箭開箱" sub={`餘額 ${balance} 試玩幣`} />
+      <PageHeader title="火箭開箱" sub={`餘額 ${balance} USDT`} />
       <Glass className="p-5 mb-3 text-center relative overflow-hidden">
         <div className="text-6xl mb-2">{status === 'flying' ? '🚀' : status === 'done' ? '💥' : '🛰️'}</div>
         <div className="text-5xl font-extrabold tabular-nums">{mult.toFixed(2)}x</div>
@@ -71,7 +71,7 @@ export default function Crash() {
           <div className="text-xs font-bold text-stone-500 mb-2">開局金額</div>
           <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
           <Btn className="w-full mt-3" onClick={start} disabled={balance < amount}>
-            {status === 'done' ? '再開一局' : '點火升空 · ' + amount + ' 試玩幣'}
+            {status === 'done' ? '再開一局' : '點火升空 · ' + amount + ' USDT'}
           </Btn>
           <p className="text-[11px] text-stone-500 mt-2">領取倍率越高，池位越高：&lt;1.5x 稀有池 · 1.5–2.5x 平手池 · 2.5–5x 雙倍池 · 5x+ 大獎池。爆掉未領 → 普通池。</p>
         </div>

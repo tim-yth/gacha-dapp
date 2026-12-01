@@ -57,12 +57,11 @@ interface Store {
   sellBack: (uidStr: string) => void;
   keepCard: (uidStr: string) => void;
   redeem: (uidStr: string) => void;
-  resetAll: () => void;
 }
 
 const Ctx = createContext<Store | null>(null);
 
-const LS_KEY = 'starbox-play-v1';
+const LS_KEY = 'starbox-v2';
 
 interface Persisted {
   balance: number;
@@ -80,7 +79,7 @@ function load(): Persisted {
   } catch {
     // ignore
   }
-  return { balance: 1000, spent: 0, earned: 0, plays: 0, collection: [], records: [] };
+  return { balance: 100, spent: 0, earned: 0, plays: 0, collection: [], records: [] };
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -185,10 +184,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ...s,
         collection: s.collection.map((c) => (c.uid === uidStr ? { ...c, status: 'redeeming' as const } : c)),
       }));
-    },
-    resetAll: () => {
-      setState({ balance: 1000, spent: 0, earned: 0, plays: 0, collection: [], records: [] });
-      setReveal(null);
     },
   }), [page, connected, walletName, chain, state, reveal, animOn]);
 

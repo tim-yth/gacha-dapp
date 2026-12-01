@@ -8,7 +8,7 @@ export default function Help() {
       <div className="space-y-3">
         <Glass className="p-4">
           <div className="font-bold mb-1">這是什麼？</div>
-          <p className="text-sm text-stone-600">星匣是遊戲化收藏 DApp 試玩版：你玩 21 點、Crash、Dice、Mines、Plinko，抽到收藏卡 NFT。卡在 72 小時內可按卡上寫的回購價賣回，逾期則 NFT 轉入你的錢包。</p>
+          <p className="text-sm text-stone-600">星匣是遊戲化收藏 DApp：你玩 21 點、Crash、Dice、Mines、Plinko，抽到收藏卡 NFT。卡在 72 小時內可按卡上寫的回購價賣回，逾期則 NFT 轉入你的錢包。</p>
         </Glass>
         <Glass className="p-4">
           <div className="font-bold mb-1">回購規則</div>
@@ -31,8 +31,8 @@ export default function Help() {
         <Glass className="p-4">
           <div className="font-bold mb-1">常見問題</div>
           <div className="text-sm text-stone-600 space-y-2">
-            <p><b>Q：試玩幣能換真錢嗎？</b><br />A：不能。試玩幣與正式模式完全隔離，輸光可一鍵重置回 1,000。</p>
-            <p><b>Q：贏到的卡真的能存進幣安錢包嗎？</b><br />A：正式版可以。保留滿 72 小時後，NFT（BSC 上 ERC-721）轉入你的錢包收藏品區；USDT 賣回則回到同一條鏈同一錢包。</p>
+            <p><b>Q：怎麼支付？</b><br />A：用錢包內的 USDT（BSC）支付開局金額，Gas 用 BNB。</p>
+            <p><b>Q：贏到的卡真的能存進幣安錢包嗎？</b><br />A：可以。保留滿 72 小時後，NFT（BSC 上 ERC-721）轉入你的錢包收藏品區；USDT 賣回則回到同一條鏈同一錢包。</p>
           </div>
         </Glass>
       </div>
