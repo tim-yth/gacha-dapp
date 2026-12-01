@@ -5,6 +5,7 @@ import { Btn, CardArt, Pnl } from '../components/ui';
 import { Icon } from '../components/icons';
 import type { IconName } from '../components/icons';
 import type { Page } from '../store';
+import { NEW_GAMES } from './NewGames';
 
 const GAMES: { id: Page; name: string; desc: string; icon: IconName; tag: string }[] = [
   { id: 'blackjack', name: '21 點開卡', desc: '標準 21 點，牌局決定回購倍率', icon: 'blackjack', tag: '首發主打' },
@@ -12,6 +13,7 @@ const GAMES: { id: Page; name: string; desc: string; icon: IconName; tag: string
   { id: 'dice', name: '骰子寶箱', desc: '滑桿選勝率，擲骰定寶箱', icon: 'dice', tag: '簡單明瞭' },
   { id: 'mines', name: '尋寶挖礦', desc: '5×5 棋盤，隨時收手', icon: 'pickaxe', tag: '策略' },
   { id: 'plinko', name: '彈珠掉落', desc: '選風險與排數，看球落哪格', icon: 'plinko', tag: '輕鬆' },
+  ...NEW_GAMES.map((g) => ({ id: g.id, name: g.name, desc: g.desc, icon: g.icon, tag: g.tag })),
 ];
 
 export default function Lobby() {
@@ -31,7 +33,7 @@ export default function Lobby() {
 
       <Pnl />
 
-      <div className="t-caption" style={{ color: 'var(--color-mist)', marginBottom: 10 }}>選一款遊戲</div>
+      <div className="t-caption" style={{ color: 'var(--color-mist)', marginBottom: 10 }}>選一款遊戲 · 25 款</div>
       <div className="surface" style={{ marginBottom: 20 }}>
         {GAMES.map((g) => (
           <button key={g.id} onClick={() => go(g.id)} className="list-row">

@@ -6,6 +6,8 @@ import type { GameCard, Rarity } from './data';
 
 export type Page =
   | 'lobby' | 'games' | 'blackjack' | 'crash' | 'dice' | 'mines' | 'plinko'
+  | 'flip' | 'limbo' | 'slide' | 'pump' | 'hilo' | 'chicken' | 'tower' | 'rps' | 'bars' | 'wheel'
+  | 'andarbahar' | 'dragontiger' | 'baccarat' | 'reddog' | 'sicbo' | 'keno' | 'diamonds' | 'roulette' | 'videopoker' | 'slot'
   | 'pool' | 'collection' | 'records' | 'verify' | 'help' | 'me';
 
 export interface CollectedCard {

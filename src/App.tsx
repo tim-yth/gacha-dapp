@@ -13,6 +13,7 @@ import Dice from './pages/Dice';
 import Mines from './pages/Mines';
 import Plinko from './pages/Plinko';
 import Pool from './pages/Pool';
+import NewGame, { NEW_GAME_IDS } from './pages/NewGames';
 import Collection from './pages/Collection';
 import Records from './pages/Records';
 import Verify from './pages/Verify';
@@ -27,8 +28,8 @@ const NAV: { id: Page; label: string; icon: IconName }[] = [
   { id: 'me', label: '我的', icon: 'me' },
 ];
 const NAV_IDS = NAV.map((n) => n.id);
-const ORDER: Page[] = ['lobby', 'games', 'blackjack', 'crash', 'dice', 'mines', 'plinko', 'pool', 'collection', 'records', 'verify', 'help', 'me'];
-const GAMES: Page[] = ['blackjack', 'crash', 'dice', 'mines', 'plinko'];
+const ORDER: Page[] = ['lobby', 'games', 'blackjack', 'crash', 'dice', 'mines', 'plinko', ...NEW_GAME_IDS, 'pool', 'collection', 'records', 'verify', 'help', 'me'];
+const GAMES: Page[] = ['blackjack', 'crash', 'dice', 'mines', 'plinko', ...NEW_GAME_IDS];
 
 function Shell() {
   const { page, go, connected, walletName, balance, animOn } = useStore();
@@ -114,6 +115,7 @@ function Shell() {
           {page === 'dice' ? <Dice /> : null}
           {page === 'mines' ? <Mines /> : null}
           {page === 'plinko' ? <Plinko /> : null}
+          {NEW_GAME_IDS.includes(page) ? <NewGame id={page} /> : null}
           {page === 'pool' ? <Pool /> : null}
           {page === 'collection' ? <Collection /> : null}
           {page === 'records' ? <Records /> : null}
