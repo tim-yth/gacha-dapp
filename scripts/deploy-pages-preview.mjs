@@ -11,7 +11,7 @@ const run = spawnSync(
   {
     cwd: '/home/hatch/workspace/gacha-dapp',
     encoding: 'utf8',
-    env: { ...process.env, CLOUDFLARE_API_TOKEN: token },
+    env: { ...process.env, CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: 'da5cbe9d289b3becd865413633f09b2f' },
     maxBuffer: 64 * 1024 * 1024,
   },
 );
