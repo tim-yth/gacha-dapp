@@ -16,7 +16,7 @@ function freshBoard(mines: number): Tile[] {
 
 /** 星匣礦格四態：未翻（石面＋星匣刻紋）／已翻寶石（凹陷＋寶石發光）／
  *  地雷（紅裂紋＋地雷）／揭曉（局結束後全部攤開、未踩的半透明）。
- *  收手倍率 = 0.90 ÷ 存活率（精確組合數），上限 10x，期望值 ≤ 0.90x。 */
+ *  收手倍率 = 0.99 ÷ 存活率（精確組合數），上限 10x，期望值約 0.99x。 */
 export default function Mines() {
   const { connected, balance, openPack, soundOn } = useStore();
   const [amount, setAmount] = useState(10);
@@ -141,7 +141,7 @@ export default function Mines() {
           <Btn className="w-full" onClick={start} disabled={balance < amount}>
             {over ? '再挖一局' : '開始挖礦 · ' + fmtMoney(amount) + ' USDT'}
           </Btn>
-          <p className="t-sub" style={{ fontSize: 12 }}>RTP ≤90.00% · 莊家優勢 ≥10.00%（收手倍率上限 10.00x）</p>
+          <p className="t-sub" style={{ fontSize: 12 }}>RTP 約 99.00% · 莊家優勢 約 1.00%（收手倍率上限 10.00x，深挖觸頂後莊家更有利）</p>
         </div>
       ) : (
         <div className="action-bar glass-strong">

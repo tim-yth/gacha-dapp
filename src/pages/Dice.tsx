@@ -5,7 +5,8 @@ import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
 import { sfx } from '../sound';
 
 /** 星匣骰子：六面點數骰（自畫點陣），不再顯示數字面。
- *  達標倍率 = 0.90 ÷ 勝率，期望值 0.90x；沒達標回購 0。 */
+ *  達標倍率 = 0.99 ÷ 勝率，期望值約 0.99x（勝率 10%–90% 實測 0.9860x–0.9944x，
+ *  倍率四捨五入到 2 位所致）；沒達標回購 0。 */
 const PIPS: Record<number, [number, number][]> = {
   1: [[50, 50]],
   2: [[30, 30], [70, 70]],
@@ -43,7 +44,7 @@ export default function Dice() {
     );
   }
 
-  const payout = Math.round((0.9 / (chance / 100)) * 100) / 100;
+  const payout = Math.round((0.99 / (chance / 100)) * 100) / 100;
   const play = (n: Parameters<typeof sfx>[0]) => { if (soundOn) sfx(n); };
 
   function playGame() {
@@ -119,7 +120,7 @@ export default function Dice() {
           {rolling ? '擲骰中…' : '擲骰 · ' + fmtMoney(amount) + ' USDT'}
         </Btn>
         <p className="t-sub" style={{ fontSize: 12 }}>達標回購 = 下注 × {fmtMult(payout)}，沒達標回購 0</p>
-        <p className="t-sub" style={{ fontSize: 12 }}>RTP 90.00% · 莊家優勢 10.00%</p>
+        <p className="t-sub" style={{ fontSize: 12 }}>RTP 約 99.00% · 莊家優勢 約 1.00%（依勝率 98.60%–99.44%）</p>
       </div>
     </div>
   );

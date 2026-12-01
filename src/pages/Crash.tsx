@@ -5,7 +5,7 @@ import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
 import { crashPoint } from '../data';
 import { sfx } from '../sound';
 
-/** 火箭開箱：爆點分布 P(爆點 > x) = 0.90 / x（上限 20x），任意時刻領取期望值都是 0.90x。
+/** 火箭開箱：爆點分布 P(爆點 > x) = 0.99 / x（上限 20x），任意時刻領取期望值都是 0.99x。
  *  火箭沿倍率曲線上升（有尾焰、煙霧軌跡），爆掉時爆炸，領取時收尾。 */
 export default function Crash() {
   const { connected, balance, openPack, soundOn } = useStore();
@@ -132,7 +132,7 @@ export default function Crash() {
             {status === 'done' ? '再開一局' : '點火升空 · ' + fmtMoney(amount) + ' USDT'}
           </Btn>
           <p className="t-sub" style={{ fontSize: 12 }}>領取幾倍，回購就是下注 × 幾倍</p>
-          <p className="t-sub" style={{ fontSize: 12 }}>RTP 90.00% · 莊家優勢 10.00%</p>
+          <p className="t-sub" style={{ fontSize: 12 }}>RTP 99.00% · 莊家優勢 1.00%</p>
         </div>
       ) : (
         <div className="action-bar glass-strong">

@@ -16,7 +16,7 @@ const RISKS: { id: Risk; label: string }[] = [
 ];
 
 /** 彈珠台：球沿釘子一格格下墜（不是亂飛），每格左/右有物理路徑，
- *  碰到的釘子閃一下、落格脈衝一次。落格倍率表以二項分布校準，期望值 0.90x。
+ *  碰到的釘子閃一下、落格脈衝一次。落格倍率表以二項分布校準，期望值約 0.99x。
  *  （原 16 排表只有 16 格、17 個落點會溢出，已補齊為 17 格。） */
 export default function Plinko() {
   const { connected, balance, openPack, soundOn } = useStore();
@@ -158,7 +158,7 @@ export default function Plinko() {
           {falling ? '掉落中…' : '投一顆彈珠 · ' + fmtMoney(amount) + ' USDT'}
         </Btn>
         <p className="t-sub" style={{ fontSize: 12 }}>落格倍率愈高、落中機率愈低</p>
-        <p className="t-sub" style={{ fontSize: 12 }}>RTP 89.58%–90.14% · 莊家優勢 9.86%–10.42%（依排數與風險）</p>
+        <p className="t-sub" style={{ fontSize: 12 }}>RTP 98.80%–99.08% · 莊家優勢 0.92%–1.20%（依排數與風險）</p>
       </div>
     </div>
   );

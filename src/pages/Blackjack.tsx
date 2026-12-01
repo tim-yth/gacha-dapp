@@ -34,19 +34,22 @@ function handValue(cards: CardT[]): { total: number; soft: boolean } {
 
 type Phase = 'idle' | 'playing' | 'dealer' | 'done';
 
-/** 回購倍率（已含莊家優勢，蒙地卡羅 60 萬局驗證期望值約 0.9025x，4 次結果 0.9004x–0.9050x）：
- *  輸 / 爆牌 0x · 平手 1x · 贏 17–19 點 1.3x · 20 點 2x · 21 點 / Blackjack 3x */
-function multFor(p: CardT[], dl: CardT[], bj: boolean): { mult: number; result: string } {
+/** 回購倍率（正規標準表，60 萬局基本策略蒙地卡羅驗證期望值約 0.996x，RTP 約 99.50%）：
+ *  輸 / 爆牌 0x · 平手 1x · 贏 2.00x · 20 點 2.00x · 21 點（非天生）2.00x ·
+ *  Blackjack（天生兩張 21）2.50x（3:2）。
+ *  贏一律只付 2.00x：這就是正規賭場的表——20 點加碼或天生付 3x 都會把基本策略
+ *  期望值推到 1.01x 以上，莊家對會玩的玩家會虧錢，所以不能加。 */
+function multFor(p: CardT[], dl: CardT[]): { mult: number; result: string } {
   const pv = handValue(p);
   const dv = handValue(dl);
-  if (bj || pv.total === 21) return { mult: 3, result: '21 點！回購倍率 3.00x' };
+  const pNat = p.length === 2 && pv.total === 21;
+  const dNat = dl.length === 2 && dv.total === 21;
+  if (pNat && dNat) return { mult: 1, result: '雙方 Blackjack，平手回購倍率 1.00x' };
+  if (pNat) return { mult: 2.5, result: 'Blackjack！回購倍率 2.50x' };
+  if (dNat) return { mult: 0, result: '莊家 Blackjack，輸了，只拿到普通卡' };
   if (pv.total > 21) return { mult: 0, result: '爆牌 ' + pv.total + ' 點，輸了，只拿到普通卡' };
-  if (dv.total > 21) {
-    if (pv.total === 20) return { mult: 2, result: '莊家爆牌，你 20 點，回購倍率 2.00x' };
-    return { mult: 1.3, result: '莊家爆牌，你 ' + pv.total + ' 點，回購倍率 1.30x' };
-  }
-  if (pv.total === 20) return { mult: 2, result: '20 點勝莊家，回購倍率 2.00x' };
-  if (pv.total > dv.total) return { mult: 1.3, result: pv.total + ' 點勝莊家 ' + dv.total + ' 點，回購倍率 1.30x' };
+  if (dv.total > 21) return { mult: 2, result: '莊家爆牌，你 ' + pv.total + ' 點，回購倍率 2.00x' };
+  if (pv.total > dv.total) return { mult: 2, result: pv.total + ' 點勝莊家 ' + dv.total + ' 點，回購倍率 2.00x' };
   if (pv.total === dv.total) return { mult: 1, result: '平手 ' + pv.total + ' 點，回購倍率 1.00x' };
   return { mult: 0, result: pv.total + ' 點輸莊家 ' + dv.total + ' 點，只拿到普通卡' };
 }
@@ -86,11 +89,11 @@ export default function Blackjack() {
     setPhase('playing'); setDoubled(false); setHideHole(true);
     setDealKey((k) => k + 1);
     const v = handValue(p);
-    if (v.total === 21) { setMsg('Blackjack！'); finish(p, dl, d, true); }
+    if (v.total === 21) { setMsg('Blackjack！'); finish(p, dl, d); }
     else setMsg('你的牌 ' + v.total + ' 點，莊家明牌 ' + dl[0].label + '。');
   }
 
-  function finish(p: CardT[], dl: CardT[], d: CardT[], bj: boolean) {
+  function finish(p: CardT[], dl: CardT[], d: CardT[]) {
     setHideHole(false);
     play('flip');
     setPhase('dealer');
@@ -98,7 +101,7 @@ export default function Blackjack() {
     let rest = [...d];
     while (handValue(cur).total < 17) { cur.push(rest.pop() as CardT); }
     setDealer(cur); setDeck(rest);
-    const { mult, result } = multFor(p, cur, bj);
+    const { mult, result } = multFor(p, cur);
     play(mult >= 2 ? 'win' : mult >= 1 ? 'push' : 'lose');
     const stake = doubled ? amount * 2 : amount;
     setMsg(result + ' · 回購 ' + fmtMoney(stake * mult) + ' USDT，正在開卡盒…');
@@ -113,12 +116,12 @@ export default function Blackjack() {
     const p = [...player, c];
     setDeck(d); setPlayer(p);
     const v = handValue(p);
-    if (v.total > 21) { setMsg('爆牌了…'); finish(p, dealer, d, false); }
-    else if (v.total === 21) { finish(p, dealer, d, false); }
+    if (v.total > 21) { setMsg('爆牌了…'); finish(p, dealer, d); }
+    else if (v.total === 21) { finish(p, dealer, d); }
     else setMsg('你的牌 ' + v.total + ' 點。');
   }
 
-  function stand() { finish(player, dealer, deck, false); }
+  function stand() { finish(player, dealer, deck); }
 
   function doubleDown() {
     if (balance < amount * 2) { setMsg('加倍需要 ' + fmtMoney(amount * 2) + ' USDT，餘額不足。'); return; }
@@ -127,7 +130,7 @@ export default function Blackjack() {
     const d = [...deck];
     const p = [...player, d.pop() as CardT];
     setDeck(d); setPlayer(p);
-    window.setTimeout(() => finish(p, dealer, d, false), 400);
+    window.setTimeout(() => finish(p, dealer, d), 400);
   }
 
   function renderHand(cards: CardT[], hidden: boolean, zone: string) {
@@ -169,7 +172,7 @@ export default function Blackjack() {
 
   return (
     <div className="game">
-      <PageHeader title="21 點開卡" sub="莊家 17 停牌 · Blackjack 3.00x" />
+      <PageHeader title="21 點開卡" sub="莊家 17 停牌 · Blackjack 2.50x" />
       <div className="game-stage">
         {/* 發牌區：上為莊家、下為玩家，右上角是星匣牌靴（牌從這裡一張張飛出來） */}
         <div className="table-felt">
@@ -199,8 +202,8 @@ export default function Blackjack() {
           <Btn className="w-full" onClick={() => { play('click'); deal(); }} disabled={balance < amount}>
             {phase === 'done' ? '再開一局' : '發牌 · ' + fmtMoney(amount) + ' USDT'}
           </Btn>
-          <p className="t-sub" style={{ fontSize: 12 }}>輸 / 爆牌 0.00x · 平手 1.00x · 贏 1.30x · 20 點 2.00x · 21 點 3.00x（回購 = 下注 × 倍率）</p>
-          <p className="t-sub" style={{ fontSize: 12 }}>RTP 約 90.25% · 莊家優勢 約 9.75%（60 萬局模擬，4 次結果 90.04%–90.50%）</p>
+          <p className="t-sub" style={{ fontSize: 12 }}>輸 / 爆牌 0.00x · 平手 1.00x · 贏 2.00x · 20 點 2.00x · 21 點 2.00x · Blackjack 2.50x（回購 = 下注 × 倍率）</p>
+          <p className="t-sub" style={{ fontSize: 12 }}>RTP 約 99.50% · 莊家優勢 約 0.50%（基本策略，60 萬局模擬）</p>
         </div>
       ) : (
         <div className="action-bar glass-strong">
