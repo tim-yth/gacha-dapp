@@ -10,7 +10,10 @@ database_name = "gacha-dapp-db"
 database_id = "f56272d0-23e0-479a-84e8-f0ec65bcfe88"
 migrations_dir = "migrations"
 
-# Secrets (wrangler pages secret put … --project-name gacha-dapp): ADMIN_KEY
+# Secrets (wrangler pages secret put … --project-name gacha-dapp): ADMIN_KEY (≥ 16 chars; /api/admin/*).
+# Local dev: put ADMIN_KEY=… in .dev.vars (gitignored) or pass --binding ADMIN_KEY=… to pages dev.
 [vars]
+# testnet: new accounts get 100.00 and the faucet is open; mainnet: no grant, no faucet.
 MODE = "testnet"
+# off | log (record each account's country) | enforce (451 on start/act/sell; list in server/geo-block.ts).
 GEO_BLOCK = "off"

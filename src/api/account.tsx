@@ -1,0 +1,164 @@
+// Account state for the whole app. Boot = GET /api/me; without a session it
+// creates a guest (POST /api/session). When the API is unreachable the state is
+// { status: 'error' } and it retries on its own (backoff, back online, tab shown).
+//
+// The state lives in a tiny module store so non-React code (the game kit) can
+// read it and push balance updates without refetching:
+//   accountStore.subscribe / accountStore.getSnapshot   (useSyncExternalStore-friendly)
+//   applyBalance(n)                                      (also done automatically for
+//                                                        every response that carries `balance`)
+import { useEffect, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
+import type { AccountDTO, ConfigDTO, MeResponse } from '../../shared/api-types';
+import { ApiFailure, bumpSessionEpoch, setApiHooks } from './client';
+import { createSession, getMe, logoutSession, verifySignIn } from './endpoints';
+
+export type AccountStatus = 'loading' | 'ready' | 'error';
+
+export interface AccountSnapshot {
+  status: AccountStatus;
+  account: AccountDTO | null;
+  config: ConfigDTO | null;
+  /** zh-TW reason while status is 'error'. */
+  error: string | null;
+}
+
+export interface AccountApi extends AccountSnapshot {
+  /** Reload account + config (also the retry after an error). Never rejects. */
+  refresh(): Promise<void>;
+  /** Set the balance from a server response without refetching. */
+  applyBalance(balance: number): void;
+  /** Finish wallet sign-in: message from requestSignInMessage(), signature from the wallet. Throws ApiFailure. */
+  signIn(message: string, signature: string): Promise<AccountDTO>;
+  /** Sign out; a fresh guest account is booted right after. Throws ApiFailure if the server can't be reached. */
+  logout(): Promise<void>;
+}
+
+// ---------- store ----------
+
+let snapshot: AccountSnapshot = { status: 'loading', account: null, config: null, error: null };
+const listeners = new Set<() => void>();
+
+function emit(patch: Partial<AccountSnapshot>): void {
+  snapshot = { ...snapshot, ...patch };
+  for (const listener of [...listeners]) listener();
+}
+
+export function applyBalance(balance: number): void {
+  const account = snapshot.account;
+  if (!account || !Number.isFinite(balance) || account.balance === balance) return;
+  emit({ account: { ...account, balance } });
+}
+
+export const accountStore = {
+  getSnapshot: (): AccountSnapshot => snapshot,
+  subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  applyBalance,
+};
+
+// ---------- boot / refresh ----------
+
+let inflight: Promise<void> | null = null;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retryDelay = 2000;
+let loadedAt = 0;
+
+function setFromMe(me: MeResponse): void {
+  if (snapshot.account && snapshot.account.id !== me.account.id) bumpSessionEpoch();
+  loadedAt = Date.now();
+  retryDelay = 2000;
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+  emit({ status: 'ready', account: me.account, config: me.config, error: null });
+}
+
+function scheduleRetry(): void {
+  if (retryTimer) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void refresh();
+  }, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, 30_000);
+}
+
+export function refresh(): Promise<void> {
+  if (inflight) return inflight;
+  inflight = (async () => {
+    if (snapshot.status === 'error') emit({ status: 'loading', error: null });
+    try {
+      let me: MeResponse;
+      try {
+        me = await getMe();
+      } catch (e) {
+        if (!(e instanceof ApiFailure) || e.code !== 'NO_SESSION') throw e;
+        me = await createSession();
+      }
+      setFromMe(me);
+    } catch (e) {
+      // Keep showing the last good account on a failed background refresh.
+      if (snapshot.status !== 'ready') {
+        emit({ status: 'error', error: e instanceof Error && e.message ? e.message : '連線不穩，請稍後再試。' });
+        scheduleRetry();
+      }
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
+}
+
+export async function signIn(message: string, signature: string): Promise<AccountDTO> {
+  const me = await verifySignIn({ message, signature });
+  bumpSessionEpoch();
+  setFromMe(me);
+  return me.account;
+}
+
+export async function logout(): Promise<void> {
+  await logoutSession();
+  bumpSessionEpoch();
+  emit({ status: 'loading', account: null, error: null });
+  await refresh();
+}
+
+setApiHooks({
+  onBalance: applyBalance,
+  onNoSession: () => {
+    void refresh();
+  },
+});
+
+// ---------- React ----------
+
+/** Boots the session on mount and keeps it fresh when the app comes back to the foreground. Always renders children. */
+export function AccountProvider({ children }: { children?: ReactNode }) {
+  useEffect(() => {
+    void refresh();
+    const onOnline = () => {
+      if (snapshot.status === 'error') void refresh();
+    };
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (snapshot.status === 'error' || Date.now() - loadedAt > 15_000) void refresh();
+    };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+  return <>{children}</>;
+}
+
+export function useAccount(): AccountApi {
+  const s = useSyncExternalStore(accountStore.subscribe, accountStore.getSnapshot, accountStore.getSnapshot);
+  return { ...s, refresh, applyBalance, signIn, logout };
+}

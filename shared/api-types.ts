@@ -28,7 +28,14 @@ export type ErrorCode =
 export interface ApiError {
   ok: false;
   error: { code: ErrorCode; message: string };
+  /** ROUND_ACTIVE / ROUND_OVER: the round in question (resume or show it). */
+  round?: RoundResponse;
+  /** COOLDOWN: when the faucet can be claimed again. */
+  nextClaimAt?: number;
 }
+
+/** Plain success (logout, admin pause). */
+export interface OkResponse { ok: true }
 
 // ---------- config & account ----------
 
@@ -76,6 +83,7 @@ export interface AccountDTO {
 }
 
 export interface MeResponse { ok: true; account: AccountDTO; config: ConfigDTO }
+export interface ConfigResponse { ok: true; config: ConfigDTO }
 
 // ---------- rounds ----------
 
@@ -144,13 +152,26 @@ export interface RoundResponse<V = unknown> {
 
 export interface StartRoundRequest { amount: number; params: unknown }
 export interface ActRequest { action: unknown }
+export interface ActiveRoundsResponse<V = unknown> { ok: true; rounds: RoundResponse<V>[] }
 
 // ---------- cards, history, fairness, wallet ----------
 
-export interface CardsResponse { ok: true; cards: CardDTO[] }
+export interface CardsResponse {
+  ok: true;
+  cards: CardDTO[];
+  /** GET /api/cards pages newest first (limit ≤ 500, default 200); pass it back as ?cursor=. */
+  nextCursor?: string | null;
+}
 export interface SellRequest { ids?: string[]; all?: boolean }
 export interface SellResponse { ok: true; sold: number; total: number; balance: number; cards: CardDTO[] }
 export interface KeepRequest { ids: string[] }
+export interface CardSummaryResponse {
+  ok: true;
+  /** Cards the player still holds (escrow + kept + expired), per card face id (c01…c20). */
+  owned: Record<string, number>;
+  /** Cards that can be sold back right now. */
+  escrow: { count: number; total: number; nextExpiresAt: number | null };
+}
 
 export interface PlaysResponse { ok: true; plays: PlayDTO[]; nextCursor: string | null }
 export interface PlayDetailResponse<V = unknown> { ok: true; play: PlayDTO; actions: unknown[]; view: V | null; card: CardDTO | null }
@@ -161,6 +182,8 @@ export interface FairnessDTO {
   revealed: { serverSeed: string; serverSeedHash: string; clientSeed: string; nonces: number; revealedAt: number }[];
 }
 export interface FairnessResponse { ok: true; fairness: FairnessDTO }
+/** 1–64 printable characters. */
+export interface ClientSeedRequest { clientSeed: string }
 
 export interface LedgerEntryDTO {
   id: string;
@@ -183,6 +206,46 @@ export interface NonceRequest { address: string; chainId: number }
 export interface NonceResponse { ok: true; message: string }
 export interface VerifyRequest { message: string; signature: string }
 
+// ---------- operator (header x-admin-key) ----------
+
+export interface PauseRequest { paused: boolean }
+export interface AdminPayouts {
+  /** Buyback value of every card minted (what the games paid out). */
+  minted: number;
+  /** Sold back for balance. */
+  realised: number;
+  /** Still sellable (open buyback liability). */
+  pending: number;
+  kept: number;
+  expired: number;
+}
+export interface AdminGameReport {
+  game: GameId;
+  rounds: number;
+  turnover: number;
+  payouts: AdminPayouts;
+  /** minted ÷ turnover (null without turnover). */
+  rtp: number | null;
+  /** realised ÷ turnover. */
+  realisedRtp: number | null;
+}
+export interface AdminReportResponse {
+  ok: true;
+  generatedAt: number;
+  mode: 'testnet' | 'mainnet';
+  paused: boolean;
+  players: { total: number; guests: number; wallets: number };
+  rounds: { settled: number; active: number };
+  /** Total staked (incl. doubles) on settled and active rounds. */
+  turnover: number;
+  payouts: AdminPayouts;
+  rtp: number | null;
+  realisedRtp: number | null;
+  /** = payouts.pending */
+  pendingLiability: number;
+  games: AdminGameReport[];
+}
+
 // ---------- routes ----------
 //
 // GET  /api/config                     → { ok, config }                (public)
@@ -197,7 +260,8 @@ export interface VerifyRequest { message: string; signature: string }
 // GET  /api/plays/active?game=         → { ok, rounds: RoundResponse[] }
 // GET  /api/plays?game=&cursor=&limit= → PlaysResponse
 // GET  /api/plays/:id                  → PlayDetailResponse
-// GET  /api/cards?status=              → CardsResponse
+// GET  /api/cards?status=&cursor=&limit= → CardsResponse
+// GET  /api/cards/summary              → CardSummaryResponse
 // POST /api/cards/sell   SellRequest   → SellResponse
 // POST /api/cards/keep   KeepRequest   → CardsResponse
 // GET  /api/fairness                   → FairnessResponse
@@ -206,5 +270,5 @@ export interface VerifyRequest { message: string; signature: string }
 // POST /api/wallet/faucet              → FaucetResponse
 // GET  /api/wallet/ledger?cursor=      → LedgerResponse
 // GET  /api/feed/wins                  → WinFeedResponse
-// GET  /api/admin/report               (header x-admin-key)
-// POST /api/admin/pause  {paused}      (header x-admin-key)
+// GET  /api/admin/report               → AdminReportResponse (header x-admin-key)
+// POST /api/admin/pause  PauseRequest  → { ok, paused }      (header x-admin-key)

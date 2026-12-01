@@ -1,0 +1,225 @@
+// Hono app for /api (Cloudflare Pages Functions, see functions/api/[[route]].ts).
+// createApp(overrides) lets tests inject engines, the crash timing and the clock.
+import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import type { GameId } from '../shared/catalog';
+import { isGameId } from '../shared/catalog';
+import * as crashModule from '../shared/games/crash';
+import { ENGINES } from '../shared/games/index';
+import { meResponse } from './accounts';
+import { adminReport, requireAdmin, setPaused } from './admin';
+import { logout, siweNonce, siweVerify } from './auth';
+import { cardSummary, keepCards, listCards, sellCards } from './cards';
+import { configDto, isPaused, LIMITS } from './config';
+import type { AppEnv, C, CrashTiming, Deps } from './env';
+import { ApiErr, fail, MSG } from './errors';
+import { fairnessDto, parseClientSeed, rotateSeeds } from './fairness';
+import { winFeed } from './feed';
+import { enforceGeo, recordCountry } from './geo';
+import { listPlays, playDetail } from './plays';
+import { enforce } from './ratelimit';
+import { activeRounds, advanceRound, settleDue, startRound, waitRound } from './rounds';
+import { createGuestSession, findSession, renewSession, requireAccount } from './session';
+import { claimFaucet, listLedger } from './wallet';
+
+/** crashMultAt / crashMsFor from the crash engine module, once it exports them. */
+export function crashTimingFrom(mod: unknown): CrashTiming | null {
+  const m = mod as { crashMultAt?: unknown; crashMsFor?: unknown } | null;
+  if (!m || typeof m.crashMultAt !== 'function' || typeof m.crashMsFor !== 'function') return null;
+  return { multAt: m.crashMultAt as (ms: number) => number, msFor: m.crashMsFor as (mult: number) => number };
+}
+
+export function defaultDeps(): Deps {
+  return {
+    engines: ENGINES,
+    crash: crashTimingFrom(crashModule),
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    waitMaxMs: 55_000,
+    waitPollMs: 1_000,
+  };
+}
+
+const MAX_BODY = 16_384;
+
+async function readBody(c: C): Promise<Record<string, unknown>> {
+  const text = await c.req.text();
+  if (text.length > MAX_BODY) fail(400, 'BAD_INPUT', MSG.badJson);
+  if (!text.trim()) return {};
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    fail(400, 'BAD_INPUT', MSG.badJson);
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) fail(400, 'BAD_INPUT', MSG.badJson);
+  return value as Record<string, unknown>;
+}
+
+function gameParam(c: C): GameId {
+  const game = c.req.param('game');
+  if (!isGameId(game)) fail(404, 'NOT_FOUND', MSG.gameNotFound);
+  return game;
+}
+
+function idParam(c: C): string {
+  const id = c.req.param('id') ?? '';
+  if (!id || id.length > 64) fail(404, 'NOT_FOUND', MSG.playNotFound);
+  return id;
+}
+
+async function limitRounds(c: C, accountId: string): Promise<void> {
+  await enforce(c.env.DB, 'round', accountId, LIMITS.roundRequests, c.var.deps.now(), MSG.rateLimited);
+}
+
+export function createApp(overrides: Partial<Deps> = {}) {
+  const deps: Deps = { ...defaultDeps(), ...overrides };
+  const app = new Hono<AppEnv>().basePath('/api');
+
+  app.use('*', async (c, next) => {
+    c.set('deps', deps);
+    c.header('cache-control', 'no-store');
+    await next();
+  });
+
+  app.onError((err, c) => {
+    if (err instanceof ApiErr) {
+      return c.json({ ...err.extra, ok: false, error: { code: err.code, message: err.message } }, err.status as ContentfulStatusCode);
+    }
+    if (err instanceof HTTPException && err.status < 500) {
+      return c.json({ ok: false, error: { code: 'BAD_INPUT', message: MSG.badJson } }, err.status as ContentfulStatusCode);
+    }
+    console.error('[api]', c.req.method, c.req.path, err);
+    return c.json({ ok: false, error: { code: 'INTERNAL', message: MSG.internal } }, 500);
+  });
+
+  app.notFound((c) => c.json({ ok: false, error: { code: 'NOT_FOUND', message: MSG.notFound } }, 404));
+
+  // ---------- config & session ----------
+
+  app.get('/config', async (c) => c.json({ ok: true, config: configDto(c.env, await isPaused(c.env.DB)) }));
+
+  app.get('/me', async (c) => {
+    const session = await findSession(c);
+    if (!session) fail(401, 'NO_SESSION', MSG.noSession);
+    await Promise.all([renewSession(c, session), recordCountry(c, session.account), settleDue(c, session.account.id)]);
+    return c.json(await meResponse(c, session.account.id));
+  });
+
+  app.post('/session', async (c) => {
+    const session = await findSession(c);
+    if (session) {
+      await Promise.all([renewSession(c, session), recordCountry(c, session.account), settleDue(c, session.account.id)]);
+      return c.json(await meResponse(c, session.account.id));
+    }
+    const account = await createGuestSession(c);
+    return c.json(await meResponse(c, account.id));
+  });
+
+  // ---------- rounds ----------
+
+  app.post('/games/:game/start', async (c) => {
+    const game = gameParam(c);
+    enforceGeo(c);
+    const account = await requireAccount(c);
+    const body = await readBody(c);
+    await limitRounds(c, account.id);
+    if (await isPaused(c.env.DB)) fail(503, 'PAUSED', MSG.paused);
+    return c.json(await startRound(c, account.id, game, body));
+  });
+
+  app.get('/plays/active', async (c) => {
+    const account = await requireAccount(c);
+    const game = c.req.query('game') || undefined;
+    if (game !== undefined && !isGameId(game)) fail(400, 'BAD_INPUT', MSG.gameNotFound);
+    return c.json({ ok: true, rounds: await activeRounds(c, account.id, game) });
+  });
+
+  app.get('/plays', async (c) => c.json(await listPlays(c, (await requireAccount(c)).id)));
+
+  app.post('/plays/:id/act', async (c) => {
+    const id = idParam(c);
+    enforceGeo(c);
+    const account = await requireAccount(c);
+    const body = await readBody(c);
+    await limitRounds(c, account.id);
+    return c.json(await advanceRound(c, account.id, id, body.action, 'player'));
+  });
+
+  app.get('/plays/:id/wait', async (c) => {
+    const id = idParam(c);
+    const account = await requireAccount(c);
+    await limitRounds(c, account.id);
+    return c.json(await waitRound(c, account.id, id));
+  });
+
+  app.get('/plays/:id', async (c) => c.json(await playDetail(c, (await requireAccount(c)).id, idParam(c))));
+
+  // ---------- cards ----------
+
+  app.get('/cards', async (c) => c.json(await listCards(c, (await requireAccount(c)).id)));
+
+  app.get('/cards/summary', async (c) => c.json(await cardSummary(c, (await requireAccount(c)).id)));
+
+  app.post('/cards/sell', async (c) => {
+    enforceGeo(c);
+    const account = await requireAccount(c);
+    return c.json(await sellCards(c, account.id, await readBody(c)));
+  });
+
+  app.post('/cards/keep', async (c) => {
+    const account = await requireAccount(c);
+    return c.json(await keepCards(c, account.id, await readBody(c)));
+  });
+
+  // ---------- wallet sign-in ----------
+
+  app.post('/auth/nonce', async (c) => c.json(await siweNonce(c, await readBody(c))));
+
+  app.post('/auth/verify', async (c) => c.json(await siweVerify(c, await readBody(c))));
+
+  app.post('/auth/logout', async (c) => {
+    await logout(c);
+    return c.json({ ok: true });
+  });
+
+  // ---------- fairness ----------
+
+  app.get('/fairness', async (c) => {
+    const account = await requireAccount(c);
+    return c.json({ ok: true, fairness: await fairnessDto(c, account.id) });
+  });
+
+  app.post('/fairness/client-seed', async (c) => {
+    const account = await requireAccount(c);
+    const clientSeed = parseClientSeed((await readBody(c)).clientSeed);
+    return c.json(await rotateSeeds(c, account.id, clientSeed));
+  });
+
+  app.post('/fairness/rotate', async (c) => c.json(await rotateSeeds(c, (await requireAccount(c)).id)));
+
+  // ---------- wallet (test credits) & feed ----------
+
+  app.post('/wallet/faucet', async (c) => c.json(await claimFaucet(c, (await requireAccount(c)).id)));
+
+  app.get('/wallet/ledger', async (c) => c.json(await listLedger(c, (await requireAccount(c)).id)));
+
+  app.get('/feed/wins', async (c) => c.json(await winFeed(c)));
+
+  // ---------- operator ----------
+
+  app.get('/admin/report', async (c) => {
+    requireAdmin(c);
+    return c.json(await adminReport(c));
+  });
+
+  app.post('/admin/pause', async (c) => {
+    requireAdmin(c);
+    return c.json(await setPaused(c, await readBody(c)));
+  });
+
+  return app;
+}
+
+export type App = ReturnType<typeof createApp>;

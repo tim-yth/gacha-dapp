@@ -1,4 +1,0 @@
-# 本地開發用假值（wrangler dev 會讀 .dev.vars；正式環境用 wrangler secret put）
-ADMIN_KEY=dev-admin-key-change-me
-INDEXER_KEY=dev-indexer-key-change-me
-BSC_RPC_URL=https://data-seed-prebsc-1-s1.binance.org:8545
