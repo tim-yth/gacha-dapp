@@ -1,0 +1,81 @@
+// 玩法說明: plain-language answers, one tap to expand each.
+import type { ReactNode } from 'react';
+import { Page } from '../app/Page';
+import { push } from '../app/nav';
+import { Icon } from '../ui/icons';
+import { List, Row, Section } from '../ui/List';
+import { useAccount } from '../api/account';
+import './account.css';
+
+function Q({ q, children, open }: { q: string; children: ReactNode; open?: boolean }) {
+  return (
+    <details className="help-q" open={open}>
+      <summary>
+        <span>{q}</span>
+        <Icon name="chevron.right" size={15} weight={2.4} className="help-chev" />
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+export default function Help() {
+  const { config } = useAccount();
+  const hours = config?.buybackHours ?? 72;
+  const testnet = config?.mode !== 'mainnet';
+
+  return (
+    <Page title="玩法說明">
+      <List>
+        <Section header="開始玩">
+          <Q q="一局是怎麼進行的？" open>
+            <p>選一款遊戲、設定金額，按「開始」。遊戲結果會給出一個倍率，例如贏了 2.00x、平手 1.00x、輸了 0x。</p>
+            <p>每一局結束都會開出一張收藏卡，卡的回購價 = 你的金額 × 這局的倍率。</p>
+          </Q>
+          <Q q="收藏卡可以做什麼？">
+            <p>卡在「收藏 › 可賣回」裡，{hours} 小時內可以照回購價賣回，錢會直接回到餘額。</p>
+            <p>也可以選「收藏」把卡留下來；留下來的卡不能再賣回。</p>
+          </Q>
+          <Q q={`超過 ${hours} 小時沒賣回會怎樣？`}>
+            <p>賣回的期限就過了，卡會留在你的收藏裡，但不能再換回餘額。快到期的卡會用橘色、紅色倒數提醒你。</p>
+          </Q>
+          <Q q="可以一次賣回全部嗎？">
+            <p>可以。在「收藏」或首頁的提醒卡按「全部賣回」。如果你希望每局結束就直接賣回，到「帳戶 › 開卡後自動賣回」打開。</p>
+          </Q>
+          <Q q="卡的稀有度代表什麼？">
+            <p>稀有度跟這局的倍率有關：倍率越高，開出的卡越稀有。真正的價值看卡上的回購價。</p>
+          </Q>
+        </Section>
+
+        <Section header="機率與公平">
+          <Q q="RTP 是什麼？">
+            <p>RTP 是長期平均下來，每投入 100 會回到你手上多少。例如 RTP 99.00%，代表長期平均每 100 會回來 99。</p>
+            <p>每款遊戲的 RTP 都寫在遊戲右上角的「i」裡。這是長期平均，單看幾局會有起伏。</p>
+          </Q>
+          <Q q="怎麼知道結果沒有被動手腳？">
+            <p>每一局的結果，在你按下開始之前就由「伺服器種子」和「你的種子」決定好了。開始前你看得到伺服器種子的指紋，換新種子時才公開原文。</p>
+            <p>公開後，在「紀錄」點任一局，按「驗算這一局」，就會用公開的種子在你的手機上重算一次，結果一致才會打勾。</p>
+          </Q>
+        </Section>
+
+        <Section header="帳號與錢包">
+          <Q q="不連錢包也能玩嗎？">
+            <p>可以。第一次打開就會幫你建立一個訪客帳號，直接開始玩。訪客的進度只存在這台裝置上。</p>
+          </Q>
+          <Q q="連接錢包要付費嗎？">
+            <p>不用。連接時錢包會請你簽一段文字，只用來確認你是錢包主人，不會送出交易，也不會產生任何費用。</p>
+          </Q>
+          {testnet ? (
+            <Q q="「測試網」是什麼意思？">
+              <p>現在是測試版本，餘額是測試額度，只能用來試玩，不能提領。用完了可以在「儲值」免費再領。</p>
+            </Q>
+          ) : null}
+        </Section>
+
+        <Section>
+          <Row icon="checkmark.shield" iconColor="var(--sys-green)" title="公平驗證" chevron onClick={() => push('/fairness')} />
+        </Section>
+      </List>
+    </Page>
+  );
+}

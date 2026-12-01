@@ -1,0 +1,411 @@
+/*
+ * 星匣 global styles: tokens, reset, text styles, glass utilities.
+ * Layers: theme < base < components < utilities. Component CSS lives in
+ * @layer components so Tailwind utilities (optional for game screens) can
+ * override it; tokens stay unlayered.
+ */
+@layer theme, base, components, utilities;
+
+@import "./styles/tokens.css";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./games";
+@source "./pages";
+@source "./app";
+@source "./game-kit";
+
+/* Token aliases for Tailwind utilities (text-label-2, bg-fill-3, text-win, …). */
+@theme inline {
+  --color-tint: var(--tint);
+  --color-on-tint: var(--on-tint);
+  --color-win: var(--win);
+  --color-loss: var(--loss);
+  --color-warning: var(--warning);
+  --color-label: var(--label);
+  --color-label-2: var(--label-2);
+  --color-label-3: var(--label-3);
+  --color-label-4: var(--label-4);
+  --color-fill: var(--fill);
+  --color-fill-2: var(--fill-2);
+  --color-fill-3: var(--fill-3);
+  --color-fill-4: var(--fill-4);
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-bg-3: var(--bg-3);
+  --color-bg-grouped: var(--bg-grouped);
+  --color-bg-grouped-2: var(--bg-grouped-2);
+  --color-bg-grouped-3: var(--bg-grouped-3);
+  --color-separator: var(--separator);
+  --color-rarity-n: var(--rarity-n);
+  --color-rarity-r: var(--rarity-r);
+  --color-rarity-sr: var(--rarity-sr);
+  --color-rarity-ssr: var(--rarity-ssr);
+  --color-rarity-ur: var(--rarity-ur);
+}
+
+/* ---- Additive tokens (ui) ---- */
+:root {
+  /* Large title nav: inline bar + large title row */
+  --large-title-h: 52px;
+  /* Bottom space a tab root reserves so the floating tab bar never covers content */
+  --tabbar-space: calc(var(--tabbar-h) + var(--tabbar-gap) + max(var(--safe-bottom), 8px) + 16px);
+  /* Keyboard height (visualViewport), set by src/app/viewport.ts */
+  --keyboard-inset: 0px;
+  /* Apple-Intelligence glow with an animatable start angle */
+  --glow-gradient-spin: conic-gradient(from var(--glow-angle, 180deg), #ff8d28, #ff2d55, #cb30e0, #6155f5, #00c0e8, #34c759, #ff8d28);
+  /* iOS continuous-corner (squircle) mask for app icons, 22.37% radius, 60% smoothing */
+  --squircle-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M64.208 0c12.528 0 18.793 0 23.578 2.438a22.37 22.37 0 0 1 9.776 9.776c2.438 4.785 2.438 11.049 2.438 23.578L100 64.208c0 12.528 0 18.793 -2.438 23.578a22.37 22.37 0 0 1 -9.776 9.776c-4.785 2.438 -11.049 2.438 -23.578 2.438L35.792 100c-12.528 0 -18.793 0 -23.578 -2.438a22.37 22.37 0 0 1 -9.776 -9.776c-2.438 -4.785 -2.438 -11.049 -2.438 -23.578L0 35.792c0 -12.528 0 -18.793 2.438 -23.578a22.37 22.37 0 0 1 9.776 -9.776c4.785 -2.438 11.049 -2.438 23.578 -2.438Z'/%3E%3C/svg%3E");
+}
+
+@property --glow-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 180deg;
+}
+
+/* ---- Reset ---- */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  * {
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+    min-width: 0;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    background: var(--bg-grouped);
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  html[data-pushed] {
+    background: #000;
+  }
+  body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    color: var(--label);
+    background: var(--bg-grouped);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+  }
+  #root {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+  }
+  img,
+  svg,
+  video,
+  canvas {
+    display: block;
+    max-width: 100%;
+  }
+  img {
+    -webkit-user-drag: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    background: none;
+    border-radius: 0;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  button,
+  [role="button"],
+  [role="switch"],
+  [role="tab"],
+  [role="slider"],
+  a,
+  label {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  ul,
+  ol {
+    list-style: none;
+  }
+  input,
+  textarea {
+    /* ≥ 16px avoids iOS zoom on focus */
+    font-size: max(16px, 1em);
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--label-3);
+  }
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--tint);
+    outline-offset: 2px;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--tint) 30%, transparent);
+  }
+}
+
+/* ---- Text styles (Dynamic Type, Large) ---- */
+@layer components {
+  .t-large-title {
+    font-size: var(--text-large-title);
+    line-height: var(--leading-large-title);
+    font-weight: 700;
+  }
+  .t-title1 {
+    font-size: var(--text-title1);
+    line-height: var(--leading-title1);
+    font-weight: 700;
+  }
+  .t-title2 {
+    font-size: var(--text-title2);
+    line-height: var(--leading-title2);
+    font-weight: 700;
+  }
+  .t-title3 {
+    font-size: var(--text-title3);
+    line-height: var(--leading-title3);
+    font-weight: 600;
+  }
+  .t-headline {
+    font-size: var(--text-headline);
+    line-height: var(--leading-body);
+    font-weight: 600;
+  }
+  .t-body {
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    font-weight: 400;
+  }
+  .t-callout {
+    font-size: var(--text-callout);
+    line-height: var(--leading-callout);
+    font-weight: 400;
+  }
+  .t-subhead {
+    font-size: var(--text-subhead);
+    line-height: var(--leading-subhead);
+    font-weight: 400;
+  }
+  .t-footnote {
+    font-size: var(--text-footnote);
+    line-height: var(--leading-footnote);
+    font-weight: 400;
+  }
+  .t-caption1 {
+    font-size: var(--text-caption1);
+    line-height: var(--leading-caption1);
+    font-weight: 400;
+  }
+  .t-caption2 {
+    font-size: var(--text-caption2);
+    line-height: var(--leading-caption2);
+    font-weight: 400;
+  }
+  /* modifiers */
+  .t-emph {
+    font-weight: 600;
+  }
+  .t-bold {
+    font-weight: 700;
+  }
+  .t-2 {
+    color: var(--label-2);
+  }
+  .t-3 {
+    color: var(--label-3);
+  }
+  .t-tint {
+    color: var(--tint);
+  }
+  .t-win {
+    color: var(--win);
+  }
+  .t-loss {
+    color: var(--loss);
+  }
+  .t-warn {
+    color: var(--warning);
+  }
+  /* Numbers: SF Rounded, tabular figures, SF tracking for numerals */
+  .t-num {
+    font-family: var(--font-rounded);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--track-footnote);
+  }
+  .t-mono {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    letter-spacing: 0;
+    word-break: break-all;
+  }
+  .t-center {
+    text-align: center;
+  }
+  .t-clip {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .t-balance {
+    text-wrap: balance;
+  }
+  .t-pretty {
+    text-wrap: pretty;
+  }
+
+  /* ---- Liquid Glass (functional layer only) ---- */
+  .glass {
+    background-color: var(--glass-fill);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    box-shadow:
+      inset 0 0 0 0.5px var(--glass-rim),
+      inset 0 1px 0.5px -0.5px var(--glass-specular),
+      0 0 0 0.5px var(--glass-rim-outer),
+      var(--glass-shadow);
+  }
+  .glass-strong {
+    background-color: var(--glass-fill-strong);
+  }
+  .glass-flat {
+    /* glass without the drop shadow, for elements that sit on other glass */
+    box-shadow:
+      inset 0 0 0 0.5px var(--glass-rim),
+      inset 0 1px 0.5px -0.5px var(--glass-specular),
+      0 0 0 0.5px var(--glass-rim-outer);
+  }
+  .glass-tint {
+    background-color: var(--glass-tint-fill);
+    color: var(--on-tint);
+    box-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.28),
+      inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.55),
+      0 0 0 0.5px var(--glass-rim-outer),
+      var(--glass-shadow);
+  }
+
+  /* Content-layer surfaces */
+  .surface {
+    background: var(--bg-grouped-2);
+    border-radius: var(--r-xl);
+  }
+
+  /* Hide scrollbars on horizontal shelves */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Screen-reader only */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* Press feedback (see src/lib/press.ts): any element with data-press */
+  [data-press] {
+    transition:
+      transform var(--spring-snappy-ms) var(--spring-snappy),
+      background-color 260ms ease,
+      filter 200ms ease,
+      opacity 200ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  [data-press][data-pressed] {
+    transform: scale(0.97);
+    transition:
+      transform 140ms var(--ease-out),
+      background-color 0ms,
+      filter 80ms ease,
+      opacity 80ms ease;
+  }
+  [data-press="soft"][data-pressed] {
+    transform: scale(0.985);
+  }
+  [data-press="strong"][data-pressed] {
+    transform: scale(0.94);
+  }
+  [data-press="glass"][data-pressed] {
+    transform: scale(0.96);
+    filter: brightness(1.08);
+  }
+  [data-press="fill"][data-pressed] {
+    transform: none;
+    background-color: var(--fill-4);
+  }
+  [data-press="dim"][data-pressed] {
+    transform: none;
+    opacity: 0.5;
+  }
+  [data-press="none"][data-pressed] {
+    transform: none;
+  }
+}
+
+/* Reduced motion: no scaling or spatial movement, fades stay */
+:root[data-motion="reduced"] [data-press]:not([data-press="fill"])[data-pressed] {
+  transform: none;
+  opacity: 0.7;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-press]:not([data-press="fill"])[data-pressed] {
+    transform: none;
+    opacity: 0.7;
+  }
+}

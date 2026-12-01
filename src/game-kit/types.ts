@@ -35,6 +35,9 @@ export interface GameScreenProps {
   rules?: ReactNode;
   /** Optional CSS background for the stage (games with their own scenery, e.g. a felt table). */
   stageBackground?: string;
+  /** Brightness of that scenery, so the floating title and buttons stay legible.
+   *  Defaults to 'dark' when stageBackground is set, otherwise follows the theme. */
+  stageTone?: 'light' | 'dark';
 }
 
 export interface BetState {

@@ -1,0 +1,118 @@
+/* Game screen: floating glass nav over the stage, docked glass bet panel. */
+@layer components {
+  .gs {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg-grouped);
+    isolation: isolate;
+  }
+  .gs-nav {
+    position: absolute;
+    z-index: var(--z-bars);
+    top: 0;
+    left: 0;
+    right: 0;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 8px;
+    padding: calc(var(--safe-top) + 6px) max(16px, var(--safe-right)) 6px max(16px, var(--safe-left));
+    pointer-events: none;
+  }
+  .gs-nav > * {
+    pointer-events: auto;
+  }
+  .gs-nav[data-tone="dark"] {
+    color-scheme: dark;
+    color: #fff;
+  }
+  .gs-nav[data-tone="light"] {
+    color-scheme: light;
+    color: #000;
+  }
+  .gs-title {
+    text-align: center;
+    font-size: var(--text-headline);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  .gs-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: calc(var(--safe-top) + 56px);
+    container-type: size;
+    overflow: hidden;
+  }
+  .gs-panel {
+    position: relative;
+    z-index: 2;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px max(16px, var(--safe-right)) calc(max(var(--safe-bottom), 10px) + 8px) max(16px, var(--safe-left));
+    border-radius: var(--r-2xl) var(--r-2xl) 0 0;
+  }
+  .gs-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0 4px -4px;
+    font-size: var(--text-footnote);
+    line-height: var(--leading-footnote);
+    color: var(--label-2);
+    white-space: nowrap;
+  }
+  .gs-line .t-num {
+    color: var(--label);
+    font-weight: 600;
+  }
+  .gs-err {
+    color: var(--loss);
+    font-weight: 600;
+  }
+  .gs-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .gs-actions {
+    display: flex;
+    gap: 10px;
+  }
+  .gs-actions > .btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .gs-fallback {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  /* info sheet */
+  .gi-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 20px 22px;
+  }
+  .gi-rules {
+    padding: 14px 16px;
+    font-size: var(--text-subhead);
+    line-height: 1.5;
+    color: var(--label);
+  }
+  .gi-rules p + p {
+    margin-top: 8px;
+  }
+}

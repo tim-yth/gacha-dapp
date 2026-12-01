@@ -15,8 +15,8 @@ export const CATEGORIES: { id: GameCategory; name: string; blurb: string }[] = [
   { id: 'originals', name: '快玩', blurb: '一按就開，幾秒一局' },
   { id: 'ladder', name: '闖關', blurb: '越走越高，隨時收手' },
   { id: 'cards', name: '紙牌', blurb: '經典牌桌，看牌比大小' },
-  { id: 'table', name: '轉盤與骰子', blurb: '押一個號碼，看它停在哪' },
-  { id: 'machines', name: '機台', blurb: '拉霸、彩球與寶石' },
+  { id: 'table', name: '轉盤', blurb: '押一格，看指針停在哪' },
+  { id: 'machines', name: '機台', blurb: '拉霸、彩球、寶石與骰盅' },
 ];
 
 export interface GameMeta {
@@ -66,7 +66,7 @@ export const GAMES: GameMeta[] = [
   g('dragontiger', '龍虎鬥', '龍虎各一張牌比大小，押和 16.83x', 'cards', 0.9906, 'RTP 約 99.06% · 莊家優勢 約 0.94%', false),
   g('baccarat', '百家樂', '閒 2.00x · 莊 1.95x · 和 9.00x', 'cards', 0.9894, 'RTP 閒 98.76% · 莊 98.94%（8 副牌標準）', false, true),
   g('reddog', '紅狗', '第三張落在兩張牌之間就贏', 'cards', 0.99, 'RTP 約 99.00% · 莊家優勢 約 1.00%', false),
-  g('sicbo', '骰寶', '押大小、總和或圍骰', 'table', 0.99, 'RTP 99.00%–99.17%（依押法）', false),
+  g('sicbo', '骰寶', '押大小、總和或圍骰', 'machines', 0.99, 'RTP 99.00%–99.17%（依押法）', false),
   g('keno', '基諾', '1–40 選號，開出越多中越多', 'machines', 0.9904, 'RTP 約 99.04% · 莊家優勢 約 0.96%', false),
   g('diamonds', '鑽石連線', '發 7 顆寶石，同種越多倍率越高', 'machines', 0.9893, 'RTP 約 98.93% · 莊家優勢 約 1.07%', false),
   g('roulette', '輪盤', '歐式單零，紅黑 2.00x · 單號 36.00x', 'table', 0.973, 'RTP 97.30% · 莊家優勢 2.70%（歐式單零標準）', false),

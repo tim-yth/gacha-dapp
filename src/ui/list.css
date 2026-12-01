@@ -1,0 +1,189 @@
+/* Inset grouped lists (Settings style) with swipe actions. */
+@layer components {
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding: 0 var(--gutter);
+  }
+  .section {
+    display: flex;
+    flex-direction: column;
+  }
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 var(--gutter) 7px;
+    font-size: var(--text-footnote);
+    line-height: var(--leading-footnote);
+    color: var(--label-2);
+  }
+  .section-header[data-prominent] {
+    padding: 0 4px 9px;
+    font-size: var(--text-title3);
+    line-height: var(--leading-title3);
+    font-weight: 700;
+    color: var(--label);
+  }
+  .section-footer {
+    padding: 7px var(--gutter) 0;
+    font-size: var(--text-footnote);
+    line-height: var(--leading-footnote);
+    color: var(--label-2);
+    text-wrap: pretty;
+  }
+  .section-body {
+    position: relative;
+    background: var(--bg-grouped-2);
+    border-radius: var(--r-xl);
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .section-body[data-plain] {
+    background: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .row-wrap {
+    position: relative;
+    overflow: hidden;
+    touch-action: pan-y;
+  }
+  .row {
+    --row-pad: 16px;
+    --row-inset: var(--row-pad);
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 50px;
+    padding: 9px var(--row-pad);
+    text-align: left;
+    color: var(--label);
+    background-color: var(--bg-grouped-2);
+    z-index: 1;
+    will-change: transform;
+  }
+  .row[data-compact] {
+    min-height: 44px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .row[data-has-leading] {
+    --row-inset: calc(var(--row-pad) + var(--row-leading, 30px) + 12px);
+  }
+  /* hairline separator starting at the text */
+  .row-wrap:not(:last-child) > .row::after,
+  .section-body > .row:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: var(--row-inset);
+    right: 0;
+    bottom: 0;
+    height: 0;
+    border-top: 0.5px solid var(--separator);
+    pointer-events: none;
+  }
+  .row-leading {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+  }
+  .row-tile {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: var(--tile, var(--sys-gray));
+  }
+  .row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .row-title {
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    color: var(--label);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row[data-wrap] .row-title {
+    white-space: normal;
+  }
+  .row-title[data-tone="tint"] {
+    color: var(--tint);
+  }
+  .row-title[data-tone="destructive"] {
+    color: var(--loss);
+  }
+  .row-subtitle {
+    font-size: var(--text-subhead);
+    line-height: var(--leading-subhead);
+    color: var(--label-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row[data-wrap] .row-subtitle {
+    white-space: normal;
+  }
+  .row-detail {
+    flex-shrink: 0;
+    max-width: 55%;
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    color: var(--label-2);
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row-trailing {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .row-chevron {
+    color: var(--label-3);
+    flex-shrink: 0;
+    margin-right: -4px;
+  }
+
+  /* swipe actions */
+  .row-actions {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    display: flex;
+    z-index: 0;
+  }
+  .row-action {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 76px;
+    height: 100%;
+    color: #fff;
+    font-size: var(--text-footnote);
+    font-weight: 600;
+    background: var(--action-bg, var(--sys-gray));
+    transition: width 220ms var(--ease-out);
+  }
+  .row-action > svg {
+    flex-shrink: 0;
+  }
+}

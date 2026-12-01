@@ -1,0 +1,329 @@
+/* Segmented control, switch, slider, stepper, amount field. */
+@layer components {
+  /* ---- Segmented: capsule track + sliding glass thumb ---- */
+  .seg {
+    --seg-h: 36px;
+    --seg-pad: 2px;
+    position: relative;
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    height: var(--seg-h);
+    padding: var(--seg-pad);
+    border-radius: var(--r-capsule);
+    background: var(--fill-3);
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    isolation: isolate;
+  }
+  .seg[data-size="small"] {
+    --seg-h: 32px;
+  }
+  .seg[data-size="large"] {
+    --seg-h: 44px;
+  }
+  .seg[data-full] {
+    width: 100%;
+  }
+  .seg-thumb {
+    position: absolute;
+    z-index: 0;
+    top: var(--seg-pad);
+    bottom: var(--seg-pad);
+    left: var(--seg-pad);
+    width: calc((100% - 2 * var(--seg-pad)) / var(--seg-n));
+    border-radius: var(--r-capsule);
+    background: light-dark(var(--bg-3), var(--sys-gray2));
+    box-shadow:
+      inset 0 0 0 0.5px var(--glass-rim),
+      inset 0 1px 0.5px -0.5px var(--glass-specular),
+      0 3px 8px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.3)),
+      0 1px 1px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.2));
+    transform: translateX(calc(var(--seg-x) * 100%)) scale(var(--seg-scale, 1));
+    transition: transform var(--spring-snappy-ms) var(--spring-snappy);
+    will-change: transform;
+  }
+  .seg[data-fit] {
+    grid-auto-columns: auto;
+    justify-content: space-between;
+  }
+  .seg[data-fit] .seg-thumb {
+    left: 0;
+    width: var(--seg-w, 0px);
+    transform: translateX(var(--seg-l, 0px)) scale(var(--seg-scale, 1));
+    transition:
+      transform var(--spring-snappy-ms) var(--spring-snappy),
+      width var(--spring-snappy-ms) var(--spring-snappy);
+  }
+  .seg[data-fit] .seg-item {
+    padding: 0 12px;
+  }
+  .seg[data-dragging] .seg-thumb {
+    transition: transform 90ms linear;
+  }
+  .seg-item {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 0 10px;
+    border-radius: var(--r-capsule);
+    font-size: 0.875rem;
+    line-height: 1.1;
+    font-weight: 500;
+    color: var(--label);
+    white-space: nowrap;
+    transition: opacity 200ms ease;
+  }
+  .seg-item > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .seg-item[aria-selected="true"] {
+    font-weight: 600;
+  }
+  .seg-item:disabled {
+    opacity: 0.35;
+  }
+  .seg[data-size="large"] .seg-item {
+    font-size: var(--text-subhead);
+  }
+
+  /* ---- Switch (iOS 26: wide track, capsule knob that stretches on press) ---- */
+  .switch {
+    --sw-w: 62px;
+    --sw-h: 28px;
+    --knob-w: 38px;
+    --knob-h: 24px;
+    position: relative;
+    display: inline-block;
+    width: var(--sw-w);
+    height: var(--sw-h);
+    border-radius: var(--r-capsule);
+    background: var(--fill);
+    flex-shrink: 0;
+    transition: background-color 250ms ease;
+    touch-action: pan-y;
+  }
+  .switch[aria-checked="true"] {
+    background: var(--win);
+  }
+  .switch:disabled {
+    opacity: 0.4;
+  }
+  .switch-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: var(--knob-w);
+    height: var(--knob-h);
+    border-radius: var(--r-capsule);
+    background: #fff;
+    box-shadow:
+      0 3px 8px rgba(0, 0, 0, 0.15),
+      0 1px 1px rgba(0, 0, 0, 0.06),
+      inset 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+    transform: translateX(var(--sw-x, 0px));
+    transition:
+      transform var(--spring-snappy-ms) var(--spring-snappy),
+      width var(--spring-snappy-ms) var(--spring-snappy);
+  }
+  .switch[aria-checked="true"] .switch-knob {
+    --sw-x: calc(var(--sw-w) - var(--knob-w) - 4px);
+  }
+  .switch[data-held] .switch-knob {
+    --knob-w: 46px;
+  }
+  .switch[data-dragging] .switch-knob {
+    transition: width var(--spring-snappy-ms) var(--spring-snappy);
+  }
+
+  /* ---- Slider ---- */
+  .slider {
+    --thumb-w: 38px;
+    --thumb-h: 24px;
+    --track-h: 6px;
+    position: relative;
+    height: 44px;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: pointer;
+  }
+  .slider[aria-disabled="true"] {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+  .slider-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: var(--track-h);
+    margin-top: calc(var(--track-h) / -2);
+    border-radius: var(--r-capsule);
+    background: var(--fill);
+    overflow: hidden;
+  }
+  .slider-fill {
+    position: absolute;
+    inset: 0;
+    background: var(--slider-color, var(--tint));
+    border-radius: inherit;
+    transform-origin: left center;
+    transform: scaleX(var(--p));
+  }
+  .slider-thumb {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: var(--thumb-w);
+    height: var(--thumb-h);
+    margin-top: calc(var(--thumb-h) / -2);
+    border-radius: var(--r-capsule);
+    background: #fff;
+    box-shadow:
+      0 3px 8px rgba(0, 0, 0, 0.16),
+      0 1px 1px rgba(0, 0, 0, 0.06),
+      inset 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+    transform: translateX(calc(var(--p) * (var(--slider-w, 0px) - var(--thumb-w)))) scale(var(--ts, 1));
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 200ms ease;
+    will-change: transform;
+  }
+  .slider[data-dragging] .slider-thumb {
+    --ts: 1.18;
+    transition: transform 0ms, background-color 200ms ease;
+    background-color: light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.4));
+    -webkit-backdrop-filter: blur(2px) saturate(160%);
+    backdrop-filter: blur(2px) saturate(160%);
+    box-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.9),
+      inset 0 1px 1px rgba(255, 255, 255, 0.9),
+      0 4px 14px rgba(0, 0, 0, 0.18);
+  }
+
+  /* ---- Stepper: glass capsule with − | + ---- */
+  .stepper {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    border-radius: var(--r-capsule);
+    flex-shrink: 0;
+  }
+  .stepper-btn {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 100%;
+    color: var(--label);
+    border-radius: var(--r-capsule);
+  }
+  .stepper-btn:disabled {
+    color: var(--label-3);
+  }
+  .stepper-div {
+    width: 1px;
+    height: 18px;
+    background: var(--separator);
+  }
+
+  /* ---- Amount field: − [ 10.00 USDT ] + ½ 2× ---- */
+  .amount {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .amount-field {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border-radius: var(--r-capsule);
+    background: var(--fill-3);
+    box-shadow: inset 0 0 0 0.5px var(--glass-rim-outer);
+    cursor: text;
+    transition: box-shadow 200ms ease;
+  }
+  .amount-field:focus-within {
+    box-shadow: inset 0 0 0 1.5px var(--tint);
+  }
+  .amount-field[data-invalid] {
+    box-shadow: inset 0 0 0 1.5px var(--loss);
+  }
+  .amount-field[data-locked] {
+    opacity: 0.55;
+  }
+  .amount-input {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding: 0 52px 0 14px;
+    text-align: center;
+    font-family: var(--font-rounded);
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--track-footnote);
+    color: var(--label);
+    caret-color: var(--tint);
+    border-radius: inherit;
+  }
+  .amount-unit {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: var(--text-footnote);
+    font-weight: 600;
+    color: var(--label-2);
+    pointer-events: none;
+  }
+  .amount-chip {
+    height: 44px;
+    min-width: 44px;
+    padding: 0 12px;
+    border-radius: var(--r-capsule);
+    font-family: var(--font-rounded);
+    font-size: var(--text-subhead);
+    font-weight: 600;
+    color: var(--label);
+    flex-shrink: 0;
+  }
+  .amount-chip:disabled,
+  .amount .icon-btn:disabled {
+    color: var(--label-3);
+  }
+
+  /* ---- Text field (search, seeds) ---- */
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: var(--r-sm);
+    background: var(--fill-3);
+    color: var(--label);
+  }
+  .field input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    font-size: var(--text-body);
+  }
+  .field > svg {
+    color: var(--label-2);
+    flex-shrink: 0;
+  }
+}

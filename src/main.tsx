@@ -1,10 +1,18 @@
-// Placeholder entry; the frontend platform agent replaces this with the app shell.
+// App entry: global styles, preferences, press feedback, then the shell.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import './styles/tokens.css';
+import './index.css';
+import { applySettings } from './lib/settings';
+import { installPressFeedback } from './lib/press';
+import { installKeyboardInset } from './lib/viewport';
+import App from './app/App';
+
+applySettings();
+installPressFeedback();
+installKeyboardInset();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <main style={{ padding: 24, fontFamily: 'var(--font-sans)' }}>星匣</main>
+    <App />
   </StrictMode>,
 );

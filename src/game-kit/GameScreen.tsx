@@ -1,0 +1,125 @@
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { GameId, GameMeta } from '../../shared/catalog';
+import { GAME_BY_ID } from '../../shared/catalog';
+import { useAccount } from '../api/account';
+import { AmountField } from '../ui/controls';
+import { Button, IconButton } from '../ui/Button';
+import { AppIcon, NumberTicker, Skeleton } from '../ui/display';
+import { List, Row, Section } from '../ui/List';
+import { Sheet } from '../ui/Sheet';
+import { Switch } from '../ui/controls';
+import { fmtMoney } from '../lib/format';
+import { setSetting, useSettings } from '../lib/settings';
+import { back, push } from '../app/nav';
+import { betLimits, useBet } from './bet';
+import { RevealHost } from './reveal';
+import type { GameScreenProps } from './types';
+import './game.css';
+
+export function GameScreen({ gameId, stage, controls, actions, roundActive, rules, stageBackground, stageTone }: GameScreenProps) {
+  const meta = GAME_BY_ID[gameId];
+  const bet = useBet(gameId);
+  const { status, account, config } = useAccount();
+  const [info, setInfo] = useState(false);
+  const { min, max } = betLimits(config);
+  const tone = stageTone ?? (stageBackground ? 'dark' : undefined);
+  const showError = !!bet.error && !roundActive;
+
+  useEffect(() => {
+    const prev = document.title;
+    document.title = `${meta?.name ?? '遊戲'} · 星匣`;
+    return () => {
+      document.title = prev;
+    };
+  }, [meta]);
+
+  return (
+    <div className="gs" style={stageBackground ? { background: stageBackground } : undefined} data-game={gameId}>
+      <header className="gs-nav" data-tone={tone}>
+        <IconButton icon="chevron.left" label="返回" onClick={() => back()} />
+        <h1 className="gs-title">{meta?.name}</h1>
+        <IconButton icon="info" label="玩法說明" onClick={() => setInfo(true)} />
+      </header>
+
+      <main className="gs-stage">{stage}</main>
+
+      <section className="gs-panel glass glass-strong in-glass" aria-label="下注">
+        <div className="gs-line">
+          <span>金額</span>
+          {showError ? (
+            <span className="gs-err" role="status">
+              {bet.error}
+            </span>
+          ) : status === 'ready' && account ? (
+            <span>
+              餘額 <NumberTicker className="t-num" value={account.balance} format={fmtMoney} /> USDT
+            </span>
+          ) : (
+            <Skeleton width={120} height={12} radius={6} />
+          )}
+        </div>
+        <AmountField value={bet.amount} onChange={bet.setAmount} min={min} max={max} disabled={!!roundActive || status !== 'ready'} invalid={showError} />
+        {controls ? <div className="gs-controls">{controls}</div> : null}
+        <div className="gs-actions">
+          {actions.slice(0, 3).map((a, i) => (
+            <Button key={`${i}-${a.label}`} tone={a.tone ?? 'primary'} size="large" detail={a.detail} loading={a.loading} disabled={a.disabled} onClick={a.onPress}>
+              {a.label}
+            </Button>
+          ))}
+        </div>
+      </section>
+
+      <GameInfoSheet open={info} onClose={() => setInfo(false)} meta={meta} rules={rules} />
+      <RevealHost />
+    </div>
+  );
+}
+
+function GameInfoSheet({ open, onClose, meta, rules }: { open: boolean; onClose: () => void; meta: GameMeta; rules?: ReactNode }) {
+  const s = useSettings();
+  return (
+    <Sheet open={open} onClose={onClose} detents={['medium', 'large']} title="玩法說明">
+      <div className="gi-head">
+        <AppIcon src={meta.coverSmall} srcLarge={meta.cover} size={64} alt="" />
+        <div style={{ minWidth: 0 }}>
+          <div className="t-title3">{meta.name}</div>
+          <div className="t-subhead t-2" style={{ marginTop: 2 }}>
+            {meta.pitch}
+          </div>
+        </div>
+      </div>
+      <List>
+        {rules ? (
+          <Section header="怎麼玩">
+            <div className="gi-rules">{rules}</div>
+          </Section>
+        ) : null}
+        <Section header="回報率" footer="長期平均下來，每下注 100 USDT 約有這個比例回到玩家手上；每一局仍有輸有贏。">
+          <Row title={meta.rtpLabel} wrap />
+        </Section>
+        <Section header="公平" footer="每一局的結果在你下注前就已決定，結束後可以自己重算驗證。">
+          <Row
+            icon="checkmark.shield"
+            iconColor="var(--sys-green)"
+            title="公平驗證"
+            chevron
+            onClick={() => {
+              onClose();
+              push('/fairness');
+            }}
+          />
+        </Section>
+        <Section header="聲音與觸感">
+          <Row icon="speaker.wave" iconColor="var(--sys-pink)" title="音效" trailing={<Switch checked={s.sound} onChange={(v) => setSetting('sound', v)} label="音效" />} />
+          <Row icon="haptics" iconColor="var(--sys-orange)" title="觸感回饋" trailing={<Switch checked={s.haptics} onChange={(v) => setSetting('haptics', v)} label="觸感回饋" />} />
+        </Section>
+      </List>
+    </Sheet>
+  );
+}
+
+/** Thin wrapper some games use to show a primary action quickly. */
+export function useGameMeta(gameId: GameId): GameMeta {
+  return GAME_BY_ID[gameId];
+}

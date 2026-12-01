@@ -1,0 +1,187 @@
+/* Buttons: capsule Liquid Glass. Sizes 52 / 44 / 32. */
+@layer components {
+  .btn {
+    --btn-h: 44px;
+    --btn-px: 20px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: var(--btn-h);
+    min-width: var(--btn-h);
+    padding: 0 var(--btn-px);
+    border-radius: var(--r-capsule);
+    font-size: var(--text-body);
+    line-height: 1.2;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--label);
+    isolation: isolate;
+    flex-shrink: 0;
+  }
+  .btn[data-size="large"] {
+    --btn-h: 52px;
+    --btn-px: 24px;
+  }
+  .btn[data-size="small"] {
+    --btn-h: 32px;
+    --btn-px: 14px;
+    font-size: var(--text-subhead);
+    gap: 4px;
+  }
+  .btn[data-full] {
+    width: 100%;
+    flex-shrink: 1;
+  }
+
+  /* tones */
+  .btn[data-tone="primary"] {
+    color: var(--on-tint);
+  }
+  .btn[data-tone="success"] {
+    color: #fff;
+    background-color: color-mix(in srgb, var(--win) 90%, transparent);
+    box-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.3),
+      inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.55),
+      0 0 0 0.5px var(--glass-rim-outer),
+      var(--glass-shadow);
+  }
+  .btn[data-tone="destructive"] {
+    color: #fff;
+    background-color: color-mix(in srgb, var(--loss) 90%, transparent);
+    box-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.3),
+      inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.55),
+      0 0 0 0.5px var(--glass-rim-outer),
+      var(--glass-shadow);
+  }
+  .btn[data-tone="gray"] {
+    color: var(--tint);
+    background-color: var(--fill-3);
+    font-weight: 700;
+  }
+  .btn[data-tone="plain"] {
+    color: var(--tint);
+    background: none;
+    padding: 0 8px;
+  }
+  .btn[data-tone="plain-destructive"] {
+    color: var(--loss);
+    background: none;
+    padding: 0 8px;
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    color: var(--label-3);
+    background-color: var(--fill-3);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .btn[data-tone="plain"]:disabled,
+  .btn[data-tone="plain-destructive"]:disabled {
+    background: none;
+  }
+  .btn[data-busy] > .btn-label {
+    visibility: hidden;
+  }
+  .btn-spinner {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+  .btn-label {
+    display: inline-flex;
+    align-items: center;
+    gap: inherit;
+    min-width: 0;
+  }
+  .btn-label > span:not(.btn-two) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .btn-two {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.15;
+    gap: 1px;
+  }
+  .btn-detail {
+    font-size: var(--text-caption1);
+    font-weight: 500;
+    opacity: 0.82;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Glass inside glass (bet panel, sheets): no second backdrop blur */
+  .in-glass .btn,
+  .in-glass .icon-btn,
+  .in-glass .amount-chip,
+  .in-glass .stepper {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .in-glass .btn.glass[data-tone="secondary"],
+  .in-glass .icon-btn.glass[data-tone="glass"],
+  .in-glass .amount-chip.glass,
+  .in-glass .stepper.glass {
+    background-color: var(--fill-3);
+    box-shadow:
+      inset 0 0 0 0.5px var(--glass-rim),
+      inset 0 1px 0.5px -0.5px var(--glass-specular);
+  }
+
+  /* Icon buttons: glass circles */
+  .icon-btn {
+    --ib: 44px;
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: var(--ib);
+    height: var(--ib);
+    border-radius: 50%;
+    color: var(--label);
+    flex-shrink: 0;
+  }
+  .icon-btn[data-size="small"] {
+    --ib: 32px;
+  }
+  .icon-btn[data-size="large"] {
+    --ib: 52px;
+  }
+  .icon-btn[data-tone="primary"] {
+    color: var(--on-tint);
+  }
+  .icon-btn[data-tone="plain"] {
+    color: var(--tint);
+  }
+  .icon-btn:disabled {
+    color: var(--label-3);
+  }
+  /* Expand the hit area of small icon buttons to 44px */
+  .icon-btn[data-size="small"]::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+
+  /* iOS activity indicator (8 spokes) */
+  .spinner {
+    display: inline-block;
+    color: var(--label-2);
+    animation: spinner-steps 0.8s steps(8, end) infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spinner-steps {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+:root[data-motion="reduced"] .spinner {
+  animation-duration: 1.6s;
+}

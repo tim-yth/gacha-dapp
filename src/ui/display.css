@@ -1,0 +1,225 @@
+/* App icons, badges, tickers, empty states, skeletons, Dynamic Island banner. */
+@layer components {
+  /* ---- App icon tile: iOS continuous corners ---- */
+  .app-icon {
+    position: relative;
+    flex-shrink: 0;
+    display: block;
+    background: var(--fill-3);
+    -webkit-mask: var(--squircle-mask) center / 100% 100% no-repeat;
+    mask: var(--squircle-mask) center / 100% 100% no-repeat;
+  }
+  .app-icon > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .app-icon > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    color: var(--label-4);
+  }
+
+  /* ---- Badges ---- */
+  .badge {
+    --badge-c: var(--label-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--r-capsule);
+    font-size: var(--text-caption1);
+    line-height: 1;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--badge-c);
+    background: color-mix(in srgb, var(--badge-c) 14%, transparent);
+    flex-shrink: 0;
+  }
+  .badge[data-variant="filled"] {
+    color: #fff;
+    background: var(--badge-c);
+  }
+  .badge[data-size="small"] {
+    height: 18px;
+    padding: 0 6px;
+    font-size: var(--text-caption2);
+  }
+  .badge[data-variant="ur"] {
+    color: #fff;
+    background: var(--rarity-ur-gradient);
+  }
+  .badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* ---- Number ticker (numericText-like) ---- */
+  .ticker {
+    display: inline-flex;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .ticker-slot {
+    position: relative;
+    display: inline-block;
+    overflow: visible;
+  }
+  .ticker-ch {
+    display: inline-block;
+  }
+
+  /* ---- Empty state (ContentUnavailableView) ---- */
+  .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 48px 32px;
+    gap: 6px;
+  }
+  .empty-icon {
+    color: var(--label-3);
+    margin-bottom: 10px;
+  }
+  .empty-title {
+    font-size: var(--text-title3);
+    line-height: var(--leading-title3);
+    font-weight: 700;
+    color: var(--label);
+    text-wrap: balance;
+  }
+  .empty-message {
+    max-width: 300px;
+    font-size: var(--text-subhead);
+    line-height: var(--leading-subhead);
+    color: var(--label-2);
+    text-wrap: pretty;
+  }
+  .empty-action {
+    margin-top: 14px;
+  }
+
+  /* ---- Skeleton (redacted placeholder) ---- */
+  .skeleton {
+    display: block;
+    background: var(--fill-3);
+    border-radius: var(--r-xs);
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes skeleton-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.5;
+    }
+  }
+
+  /* ---- Dynamic Island banner ---- */
+  .island-layer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: var(--z-banner);
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .island {
+    position: relative;
+    margin-top: var(--island-top, calc(var(--safe-top) + 8px));
+    background: #000;
+    color: #fff;
+    overflow: hidden;
+    pointer-events: auto;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+    color-scheme: dark;
+    touch-action: none;
+    cursor: pointer;
+  }
+  :root[data-theme="dark"] .island,
+  .island[data-dark] {
+    box-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.12),
+      0 10px 30px rgba(0, 0, 0, 0.5);
+  }
+  .island-content {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 18px 0 12px;
+  }
+  .island-lead {
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: var(--fill-2);
+  }
+  .island-lead > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .island-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .island-title {
+    font-size: var(--text-callout);
+    line-height: 1.25;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* color-scheme: dark on .island makes the tokens resolve to their dark values */
+  .island-title[data-tone="win"] {
+    color: var(--win);
+  }
+  .island-title[data-tone="loss"],
+  .island-title[data-tone="error"] {
+    color: var(--loss);
+  }
+  .island-sub {
+    font-size: var(--text-footnote);
+    line-height: 1.25;
+    color: var(--label-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .island-trail {
+    flex-shrink: 0;
+    font-family: var(--font-rounded);
+    font-size: var(--text-callout);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+:root[data-motion="reduced"] .skeleton {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

@@ -39,3 +39,48 @@ export function fmtTime(t: number): string {
 export function shortHash(h: string, head = 6, tail = 4): string {
   return h.length > head + tail + 1 ? h.slice(0, head) + '…' + h.slice(-tail) : h;
 }
+
+/** Remaining time for countdown chips: '2 天 4 小時' / '5 小時 12 分' / '42:08' / '0:09'. */
+export function fmtCountdown(ms: number): string {
+  if (ms <= 0) return '已到期';
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (d > 0) return `${d} 天 ${h} 小時`;
+  if (h > 0) return `${h} 小時 ${m} 分`;
+  return `${m}:${String(sec).padStart(2, '0')}`;
+}
+
+const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+
+/** '12月2日 星期三' */
+export function fmtLongDate(t: number): string {
+  const d = new Date(t);
+  return `${d.getMonth() + 1}月${d.getDate()}日 星期${WEEK[d.getDay()]}`;
+}
+
+/** Section title for a day: 今天 / 昨天 / 12月2日 星期三. */
+export function fmtDay(t: number, now = Date.now()): string {
+  const a = new Date(t);
+  const b = new Date(now);
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(b) - day(a)) / 86400000);
+  if (diff === 0) return '今天';
+  if (diff === 1) return '昨天';
+  if (a.getFullYear() !== b.getFullYear()) return `${a.getFullYear()}年${a.getMonth() + 1}月${a.getDate()}日`;
+  return fmtLongDate(t);
+}
+
+/** '14:05' */
+export function fmtClock(t: number): string {
+  const d = new Date(t);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Day key for grouping (local date). */
+export function dayKey(t: number): string {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
