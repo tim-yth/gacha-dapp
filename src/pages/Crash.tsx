@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { AmountPicker, Btn, Glass, NeedWallet, PageHeader } from '../components/ui';
 import type { Rarity } from '../data';
-import { fakeHash } from '../data';
 
 export default function Crash() {
   const { connected, balance, openPack } = useStore();
@@ -10,7 +9,6 @@ export default function Crash() {
   const [mult, setMult] = useState(1);
   const [status, setStatus] = useState<'idle' | 'flying' | 'done'>('idle');
   const [msg, setMsg] = useState('');
-  const [seed, setSeed] = useState('');
   const timer = useRef<number | null>(null);
 
   useEffect(() => () => { if (timer.current) window.clearInterval(timer.current); }, []);
@@ -27,9 +25,8 @@ export default function Crash() {
   function start() {
     if (balance < amount) { setMsg('試玩幣不足。'); return; }
     const cp = Math.round((1 + Math.random() * Math.random() * 9) * 100) / 100;
-    const s = fakeHash('crash' + Date.now()).slice(0, 18);
-    setSeed(s); setMult(1); setStatus('flying');
-    setMsg('火箭升空！爆點由種子預先決定，可驗證。種子 ' + s);
+    setMult(1); setStatus('flying');
+    setMsg('火箭升空！');
     timer.current = window.setInterval(() => {
       setMult((m) => {
         const next = Math.round((m * 1.05 + 0.01) * 100) / 100;
@@ -60,14 +57,13 @@ export default function Crash() {
   const pct = Math.min(100, (mult / 8) * 100);
   return (
     <div>
-      <PageHeader title="火箭開箱" sub={`餘額 ${balance} 試玩幣 · 爆點預先由種子決定`} />
+      <PageHeader title="火箭開箱" sub={`餘額 ${balance} 試玩幣`} />
       <Glass className="p-5 mb-3 text-center relative overflow-hidden">
         <div className="text-6xl mb-2">{status === 'flying' ? '🚀' : status === 'done' ? '💥' : '🛰️'}</div>
         <div className="text-5xl font-extrabold tabular-nums">{mult.toFixed(2)}x</div>
         <div className="h-3 bg-white/60 rounded-full mt-4 overflow-hidden">
           <div className="h-full bg-gradient-to-r from-amber-400 to-rose-500 rounded-full transition-all" style={{ width: pct + '%' }} />
         </div>
-        <div className="text-xs text-stone-500 mt-2">種子 {seed || '—'} · 正式版爆點由 VRF 種子預先決定並可驗證</div>
       </Glass>
       {msg ? <div className="glass rounded-2xl px-4 py-3 text-sm mb-3">{msg}</div> : null}
       {status === 'idle' || status === 'done' ? (

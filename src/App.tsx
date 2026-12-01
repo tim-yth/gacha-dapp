@@ -76,7 +76,7 @@ function Shell() {
         {page === 'verify' ? <Verify /> : null}
         {page === 'help' ? <Help /> : null}
         <footer className="text-center text-[11px] text-stone-400 mt-8 pb-2">
-          星匣 StarBox · 遊戲化收藏 DApp 試玩版 · 試玩幣不可兌換 · 正式版須經審計與法律意見書<br />
+          星匣 StarBox · 遊戲化收藏 DApp 試玩版 · 試玩幣不可兌換<br />
           <button onClick={resetAll} className="underline mt-1">重置試玩（餘額回 1,000）</button>
         </footer>
       </main>

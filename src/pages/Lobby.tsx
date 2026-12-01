@@ -27,7 +27,7 @@ export default function Lobby() {
       <div className="glass-dark rounded-[28px] p-5 mb-4 relative overflow-hidden">
         <div className="text-xs text-amber-300 font-bold">試玩版 · 1,000 試玩幣 · 不接真錢</div>
         <h1 className="text-3xl font-extrabold mt-2 leading-tight">星匣開卡<br />玩遊戲，開收藏。</h1>
-        <p className="text-sm text-white/75 mt-2">21 點、Crash、Dice、Mines、Plinko — 輸贏不賠 USDT，改抽收藏卡 NFT，72 小時內可賣回。</p>
+        <p className="text-sm text-white/75 mt-2">21 點、Crash、Dice、Mines、Plinko — 玩一局，抽一張收藏卡 NFT，72 小時內可賣回。</p>
         <div className="flex gap-2 mt-4">
           <Btn onClick={() => go('blackjack')}>開始玩 21 點 →</Btn>
           <Btn variant="dark" onClick={() => go('pool')}>看本期卡池</Btn>
@@ -96,7 +96,7 @@ export default function Lobby() {
       </Glass>
 
       <Glass className="p-4">
-        <div className="font-bold mb-2">一包 10 試玩幣，期望值 9（莊家優勢 10%）</div>
+        <div className="font-bold mb-2">一包 10 試玩幣</div>
         <div className="grid grid-cols-3 gap-2">
           {PAYOUT_TABLE.map((p) => (
             <div key={p.label} className="bg-white/60 rounded-2xl p-2 text-center">
@@ -105,7 +105,7 @@ export default function Lobby() {
             </div>
           ))}
         </div>
-        <p className="text-[11px] text-stone-500 mt-2">保證的是回購價，不是市價。回購價開賣前鎖進合約，事後改不了。已花 {spent} · 已回購 {earned}。</p>
+        <p className="text-[11px] text-stone-500 mt-2">已花 {spent} · 已回購 {earned}。</p>
       </Glass>
 
       <div className="mt-4">

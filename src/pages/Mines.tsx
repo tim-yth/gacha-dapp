@@ -70,7 +70,7 @@ export default function Mines() {
 
   return (
     <div>
-      <PageHeader title="尋寶挖礦" sub={`餘額 ${balance} 試玩幣 · 地雷位置由種子預定`} />
+      <PageHeader title="尋寶挖礦" sub={`餘額 ${balance} 試玩幣`} />
       {!started || board.length === 0 ? (
         <Glass className="p-5 mb-3 text-center">
           <div className="text-5xl mb-2">⛏️</div>

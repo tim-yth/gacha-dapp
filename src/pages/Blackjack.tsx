@@ -159,9 +159,6 @@ export default function Blackjack() {
         </div>
       )}
 
-      <div className="mt-4">
-        <p className="text-[11px] text-stone-500">試玩版隨機為前端模擬；正式版發牌用 commit-reveal、抽卡用 Chainlink VRF，兩份證明都會列在紀錄裡。</p>
-      </div>
     </div>
   );
 }

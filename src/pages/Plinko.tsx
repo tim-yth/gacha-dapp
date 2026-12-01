@@ -78,7 +78,6 @@ export default function Plinko() {
             </div>
           ))}
         </div>
-        <div className="text-center text-xs text-stone-500 mt-2">球路徑由種子決定；正式版用 VRF 種子，落格倍率開局前公開。</div>
       </Glass>
       {msg ? <div className="glass rounded-2xl px-4 py-3 text-sm mb-3">{msg}</div> : null}
       <div className="grid grid-cols-2 gap-3 mb-3">

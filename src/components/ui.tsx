@@ -94,7 +94,7 @@ export function WalletModal({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 backdrop-blur-sm" onClick={onClose}>
       <div className="glass rounded-t-[28px] sm:rounded-[28px] w-full max-w-sm p-5 anim-pop" onClick={(e) => e.stopPropagation()}>
         <h3 className="text-lg font-bold mb-1">連接錢包（試玩版）</h3>
-        <p className="text-xs text-stone-500 mb-4">試玩版使用模擬錢包，不連真錢包、不簽真交易。正式版接 Binance Web3 Wallet SDK / WalletConnect。</p>
+        <p className="text-xs text-stone-500 mb-4">試玩版使用模擬錢包，不連真錢包、不簽真交易。</p>
         {wallets.map((w) => (
           <button
             key={w.name}
