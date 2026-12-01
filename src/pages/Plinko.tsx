@@ -121,9 +121,9 @@ export default function Plinko() {
                 key={i}
                 className="plinko-slot"
                 data-active={lastSlot === i}
-                style={{ fontSize: rows === 16 ? 10 : 11 }}
+                style={{ fontSize: rows === 16 ? 8 : rows === 12 ? 9 : 11 }}
               >
-                {m}x
+                {m >= 10 ? m.toFixed(1) : m}x
               </span>
             ))}
           </div>
