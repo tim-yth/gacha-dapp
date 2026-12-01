@@ -120,6 +120,7 @@ backend/                舊 Worker（後端負責人移植後刪除）
 - `outcome.payoutMult` 以基本下注為基準；`stakeUnits` 是目前總下注（21 點加倍後 = 2，伺服器會扣差額）。
 - 參數驗證用 `bad('白話中文原因')`。
 - 測試：`shared/games/<id>.test.ts`（決定性、參數驗證、賠付表、進行中不洩漏、期望值 ≤ 1：能精確枚舉就枚舉，否則模擬，單一測試檔 < 10 秒）。
+- 另外匯出 `export const rtpCases: RtpCase[]`（`shared/engine.ts`）：代表性參數＋（多步驟遊戲的）玩法策略＋文件上的 RTP；`npm run simulate` 會逐款跑並列表，任一款 > 1.00 即失敗。
 - **火箭（crash）時間規則**（後端與火箭負責人共同遵守）：引擎匯出 `crashMultAt(ms): number`（起飛後 ms 毫秒的倍率，取到小數 2 位、無條件捨去）與 `crashMsFor(mult): number`。參數 `{ target?: number }`（自動領取，1.01–20.00）。`start` 回傳 `done: false`，view 只含 `{ target }`。動作：`{ type: 'cashout', at: number }`（`at` 由伺服器依時間算出，引擎只比對 `at < crashPoint`）與 `{ type: 'end' }`（伺服器在爆點或自動領取時間到時呼叫）。結束 view 揭露 `crashPoint`。
 
 ## 7. 協作規則（重要）

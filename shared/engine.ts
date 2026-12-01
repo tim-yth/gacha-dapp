@@ -55,6 +55,18 @@ export interface GameEngine<P = any, S = any, A = any, V = any> {
   maxPayoutMult(params: P): number;
 }
 
+/** Optional RTP check cases a game module exports as `rtpCases` (run by scripts/simulate.ts). */
+export interface RtpCase {
+  label: string;
+  params: unknown;
+  /** Multi-step games: next action from the current view. Single-step games omit it. */
+  policy?: (view: any, stepIndex: number) => unknown;
+  /** Documented RTP for comparison, e.g. 0.99. */
+  expected?: number;
+  /** Rounds to simulate (default 200_000). */
+  rounds?: number;
+}
+
 /** Re-run a finished round from its revealed seeds (used by the fairness checker and tests). */
 export function replay<P, S, A, V>(engine: GameEngine<P, S, A, V>, seeds: SeedTriple, rawParams: unknown, rawActions: unknown[] = []): Step<S, V> {
   const rng = rngFromSeeds(seeds);
