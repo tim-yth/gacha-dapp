@@ -5,6 +5,7 @@ import { RevealModal, WalletModal, WALLET_LOGOS } from './components/ui';
 import { BrandMark, Icon } from './components/icons';
 import type { IconName } from './components/icons';
 import Lobby from './pages/Lobby';
+import Games from './pages/Games';
 import Blackjack from './pages/Blackjack';
 import Crash from './pages/Crash';
 import Dice from './pages/Dice';
@@ -19,17 +20,17 @@ import Me from './pages/Me';
 
 const NAV: { id: Page; label: string; icon: IconName }[] = [
   { id: 'lobby', label: '大廳', icon: 'home' },
-  { id: 'blackjack', label: '遊戲', icon: 'games' },
+  { id: 'games', label: '遊戲', icon: 'games' },
   { id: 'pool', label: '卡池', icon: 'pool' },
   { id: 'collection', label: '收藏', icon: 'collection' },
   { id: 'me', label: '我的', icon: 'me' },
 ];
 const NAV_IDS = NAV.map((n) => n.id);
-const ORDER: Page[] = ['lobby', 'blackjack', 'crash', 'dice', 'mines', 'plinko', 'pool', 'collection', 'records', 'verify', 'help', 'me'];
+const ORDER: Page[] = ['lobby', 'games', 'blackjack', 'crash', 'dice', 'mines', 'plinko', 'pool', 'collection', 'records', 'verify', 'help', 'me'];
 const GAMES: Page[] = ['blackjack', 'crash', 'dice', 'mines', 'plinko'];
 
 function Shell() {
-  const { page, go, connected, walletName, balance, animOn, setAnimOn } = useStore();
+  const { page, go, connected, walletName, balance, animOn } = useStore();
   const [walletOpen, setWalletOpen] = useState(false);
   const [dir, setDir] = useState<'fwd' | 'back'>('fwd');
   const prevRef = useRef<Page>('lobby');
@@ -42,7 +43,8 @@ function Shell() {
     prevRef.current = page;
   }, [page]);
 
-  const activeIdx = Math.max(0, NAV_IDS.indexOf(page));
+  // 導覽高亮：遊戲內頁也算「遊戲」
+  const activeIdx = GAMES.includes(page) ? 1 : Math.max(0, NAV_IDS.indexOf(page));
   const focus = GAMES.includes(page);
 
   function navTo(p: Page) {
@@ -50,8 +52,11 @@ function Shell() {
   }
 
   function onTouchStart(e: React.TouchEvent) {
-    const t = e.touches[0];
-    touchRef.current = { x: t.clientX, y: t.clientY };
+    // 手指落在橫向卡排 / 卡片 / 拉桿上時，不攔截：讓它自己橫滑或縱向滾動
+    const t = e.target as HTMLElement;
+    if (t.closest('.snap-x, .cc-tilt, input[type="range"], .pool-row, .seg')) { touchRef.current = null; return; }
+    const tt = e.touches[0];
+    touchRef.current = { x: tt.clientX, y: tt.clientY };
   }
   function onTouchEnd(e: React.TouchEvent) {
     const s = touchRef.current;
@@ -62,7 +67,7 @@ function Shell() {
     const dy = t.clientY - s.y;
     if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     if (GAMES.includes(page)) {
-      if (dx > 0) navTo('lobby');
+      if (dx > 0) navTo('games');
       return;
     }
     const i = NAV_IDS.indexOf(page);
@@ -75,30 +80,21 @@ function Shell() {
     <div className="app" data-focus={focus} data-motion={animOn ? 'on' : 'off'}>
       <div className="sky" />
       <header className="topbar">
-        <button onClick={() => navTo('lobby')} className="flex items-center gap-2 active:scale-95 transition" aria-label="回大廳">
-          <BrandMark size={30} />
+        <button onClick={() => navTo('lobby')} className="topbar-brand" aria-label="回大廳">
+          <BrandMark size={28} />
           <span className="t-title">星匣</span>
         </button>
         <div className="flex-1" />
-        <button
-          onClick={() => setAnimOn(!animOn)}
-          className="icon-btn"
-          aria-label={animOn ? '關閉動畫' : '開啟動畫'}
-          aria-pressed={animOn}
-          title={animOn ? '動畫開' : '動畫關'}
-        >
-          <Icon name="motion" size={20} />
-        </button>
         {connected ? (
-          <button onClick={() => navTo('collection')} className="glass rounded-full px-3 py-1.5 t-num" style={{ fontSize: 13, fontWeight: 600 }}>
+          <button onClick={() => navTo('collection')} className="balance-pill glass rounded-full px-3 py-1.5 t-num">
             {balance} USDT
           </button>
         ) : null}
-        <button onClick={() => setWalletOpen(true)} className="btn btn-gold btn-sm">
+        <button onClick={() => setWalletOpen(true)} className="btn btn-gold btn-sm wallet-btn">
           {connected && WALLET_LOGOS[walletName] ? (
-            <img src={WALLET_LOGOS[walletName]} alt={walletName + ' Logo'} style={{ width: 18, height: 18, borderRadius: '50%', background: '#fff', padding: 1 }} />
+            <img src={WALLET_LOGOS[walletName]} alt={walletName + ' Logo'} style={{ width: 18, height: 18, borderRadius: '50%', background: '#fff', padding: 1, flexShrink: 0 }} />
           ) : null}
-          {connected ? walletName : '連接錢包'}
+          <span className="ellipsis">{connected ? walletName : '連接錢包'}</span>
         </button>
       </header>
 
@@ -111,6 +107,7 @@ function Shell() {
         >
           <div className="screen-sheen" />
           {page === 'lobby' ? <Lobby /> : null}
+          {page === 'games' ? <Games /> : null}
           {page === 'blackjack' ? <Blackjack /> : null}
           {page === 'crash' ? <Crash /> : null}
           {page === 'dice' ? <Dice /> : null}
@@ -138,7 +135,7 @@ function Shell() {
             key={n.id}
             onClick={() => navTo(n.id)}
             className="nav-item"
-            aria-current={page === n.id || (n.id === 'blackjack' && GAMES.includes(page)) ? 'page' : undefined}
+            aria-current={page === n.id || (n.id === 'games' && GAMES.includes(page)) ? 'page' : undefined}
           >
             <Icon name={n.icon} size={22} />
             <span className="nav-label">{n.label}</span>

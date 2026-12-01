@@ -1,5 +1,5 @@
 // 星匣自繪線性 icon 集：24 viewBox、1.5px 描邊、currentColor、圓角端點。
-// 只做功能 icon；錢包品牌 Logo 用官方原始 SVG（public/assets/logos/），不在這裡重繪。
+// 只做功能 icon；錢包 Logo 見 public/assets/logos/，不在這裡重繪。
 import type { ReactNode, SVGProps } from 'react';
 
 const STROKE = {
@@ -92,6 +92,12 @@ const STROKE = {
     <>
       <circle cx="12" cy="12" r="8.5" />
       <path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5z" />
+    </>
+  ),
+  sound: (
+    <>
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+      <path d="M15.5 9.2a4.2 4.2 0 0 1 0 5.6M18 6.8a7.6 7.6 0 0 1 0 10.4" />
     </>
   ),
   motion: (

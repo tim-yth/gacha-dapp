@@ -1094,3 +1094,90 @@ img, svg { display: block; }
 [data-motion="off"] .navbar,
 [data-motion="off"] .action-bar,
 [data-motion="off"] .screen { transition-property: opacity, background-color, color !important; }
+
+/* ── 8 點重做追加（2026-12-01） ──────────────────────────────────── */
+
+/* 頂欄防換行（截圖問題）：品牌不縮、單行；餘額單行；錢包按鈕不擠 */
+.topbar-brand { flex-shrink: 0; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+.balance-pill { white-space: nowrap; flex-shrink: 0; }
+.wallet-btn { flex-shrink: 0; max-width: 148px; }
+.wallet-btn .ellipsis { flex: 1; min-width: 0; }
+
+/* 卡池橫滑不攔截縱向滾動（第 7 點）：橫向列、卡片傾斜都放行 pan-y */
+.snap-x { touch-action: pan-x pan-y; }
+.pool-row { touch-action: pan-y; }
+.cc-tilt { touch-action: pan-y; }
+.cc-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* 21 點發牌區：毛氈桌、莊家/玩家區、牌靴（牌從這裡飛出來） */
+.table-felt {
+  position: relative;
+  border-radius: 20px;
+  padding: 16px 12px 14px;
+  background: radial-gradient(120% 100% at 50% 0%, #1c2b4a 0%, #121a30 60%, #0d1224 100%);
+  box-shadow: inset 0 0 0 0.5px rgba(232, 200, 120, 0.25), inset 0 2px 18px rgba(0, 0, 0, 0.5);
+}
+.deal-zone { display: flex; justify-content: center; min-height: 92px; }
+.shoe { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.shoe-card { display: block; width: 34px; height: 46px; border-radius: 5px; background: linear-gradient(160deg, #1c2244, #0f1229); box-shadow: inset 0 0 0 1px rgba(232, 200, 120, 0.5), 0 2px 4px rgba(0, 0, 0, 0.5); }
+.shoe-card + .shoe-card { margin-top: -42px; }
+.shoe-card + .shoe-card + .shoe-card { margin-top: -42px; }
+.shoe-label { font-size: 10px; color: var(--color-dusk); margin-top: 4px; }
+/* 星匣牌背：深藍底 + 金色星 + 星匣字（翻牌時也好看） */
+.pcard-back-starbox { flex-direction: column; gap: 4px; }
+.pcard-back-word { font-size: 13px; font-weight: 700; color: #F6E9C6; letter-spacing: 0.2em; }
+.pcard-back-en { font-size: 7px; letter-spacing: 0.28em; color: rgba(232, 200, 120, 0.7); }
+
+/* Crash 火箭：船身沿曲線上升，尾焰閃爍、煙霧拖尾、爆炸星芒 */
+.crash-sky { position: relative; border-radius: 20px; background: radial-gradient(120% 100% at 50% 0%, #1a2140 0%, #0d1022 70%); padding: 12px 8px 10px; overflow: hidden; }
+.rocket { position: absolute; width: 34px; height: 48px; z-index: 2; transition: left 120ms linear, top 120ms linear, transform 200ms var(--ease); pointer-events: none; }
+.rocket-flame { transform-origin: 20px 38px; animation: flame-flicker 120ms ease-in-out infinite alternate; }
+.rocket-flame-core { transform-origin: 20px 38px; animation: flame-flicker 90ms ease-in-out infinite alternate-reverse; }
+@keyframes flame-flicker { from { transform: scaleY(0.85); opacity: 0.85; } to { transform: scaleY(1.15); opacity: 1; } }
+.rocket-smoke { position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: rgba(242, 240, 232, 0.35); filter: blur(3px); animation: smoke-puff 500ms ease-out infinite; }
+@keyframes smoke-puff { from { transform: translateY(0) scale(1); opacity: 0.5; } to { transform: translateY(14px) scale(2.2); opacity: 0; } }
+.rocket-boom { display: block; width: 52px; height: 52px; margin: -2px 0 0 -9px; background: radial-gradient(circle, #F6E9C6 0%, #E0806F 35%, transparent 70%); border-radius: 50%; animation: boom-pop 420ms var(--ease) both; }
+@keyframes boom-pop { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.6); opacity: 0.85; } }
+[data-motion="off"] .rocket-flame, [data-motion="off"] .rocket-flame-core, [data-motion="off"] .rocket-smoke { animation: none !important; }
+
+/* 骰子點數面 */
+.die-pips { width: 100%; height: 100%; }
+.die-face { display: grid; place-items: center; }
+.die-face .die-pips { width: 78%; height: 78%; }
+
+/* Mines 星匣礦格四態 */
+.tile-starbox[data-state="closed"] {
+  background:
+    repeating-linear-gradient(45deg, rgba(232, 200, 120, 0.05) 0 1px, transparent 1px 9px),
+    linear-gradient(170deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.035));
+}
+.tile-starbox[data-state="closed"] .tile-mark { color: rgba(232, 200, 120, 0.55); display: grid; place-items: center; }
+.tile-starbox[data-state="gem"] {
+  background: rgba(7, 9, 18, 0.65);
+  box-shadow: inset 0 0 0 0.5px rgba(232, 200, 120, 0.45), inset 0 3px 10px rgba(0, 0, 0, 0.65), 0 0 14px rgba(232, 200, 120, 0.18);
+}
+.tile-starbox[data-state="gem"] .tile-gem { color: var(--color-gold-300); animation: gem-rise 320ms var(--spring) 60ms both; }
+.tile-starbox[data-state="mine"] {
+  background: rgba(224, 128, 111, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(224, 128, 111, 0.7), inset 0 2px 10px rgba(0, 0, 0, 0.5);
+  animation: tile-flip 250ms var(--ease) both;
+}
+.tile-starbox[data-state="mine"] .tile-mine { color: #E0806F; }
+.tile-starbox[data-state="ghost-gem"], .tile-starbox[data-state="ghost-mine"] {
+  background: rgba(7, 9, 18, 0.35);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  opacity: 0.55;
+}
+.tile-starbox[data-state="ghost-gem"] .tile-ghost { color: rgba(232, 200, 120, 0.6); }
+.tile-starbox[data-state="ghost-mine"] .tile-ghost { color: rgba(224, 128, 111, 0.7); }
+
+/* Plinko 物理軌道：釘子、星匣彈珠、落格 */
+.plinko-board { position: relative; border-radius: 20px; background: radial-gradient(120% 100% at 50% 0%, #1a2140 0%, #0d1022 70%); padding: 6px 0 10px; overflow: hidden; }
+.plinko-svg { display: block; width: 100%; height: 190px; }
+.plinko-peg { transition: fill 150ms ease; }
+.plinko-ball { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F6E9C6, #E8C878 55%, #B98A2E); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 10px rgba(232, 200, 120, 0.4); transition: left 110ms cubic-bezier(0.3, 1.4, 0.5, 1), top 110ms cubic-bezier(0.55, 0.06, 0.68, 0.19); z-index: 2; }
+.plinko-ball-star { position: absolute; inset: 3px; background: radial-gradient(circle, rgba(16, 20, 42, 0.9) 0 1px, transparent 1.5px), radial-gradient(circle, #F6E9C6 0 1px, transparent 1.5px); }
+.plinko-slots { display: flex; gap: 3px; padding: 8px 8px 0; }
+.plinko-slot { flex: 1; text-align: center; padding: 5px 0; border-radius: 7px; background: rgba(255, 255, 255, 0.05); color: var(--color-mist); font-weight: 700; font-variant-numeric: tabular-nums; }
+.plinko-slot[data-active="true"] { background: rgba(232, 200, 120, 0.25); color: #F6E9C6; transform: scale(1.1); box-shadow: 0 0 12px rgba(232, 200, 120, 0.35); }
+[data-motion="off"] .plinko-ball { transition: none !important; }

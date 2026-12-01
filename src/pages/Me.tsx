@@ -1,12 +1,18 @@
+import { useEffect } from 'react';
 import { useStore } from '../store';
 import { Icon } from '../components/icons';
+import { setMuted } from '../sound';
+import { Pnl } from '../components/ui';
 
 /** 我的：戰績、錢包、紀錄 / 驗證 / 說明入口，全部收在這裡。 */
 export default function Me() {
-  const { go, plays, spent, earned, balance, connected, walletName, address, disconnect, animOn, setAnimOn, chain } = useStore();
+  const { go, plays, spent, earned, balance, connected, walletName, address, disconnect, animOn, setAnimOn, soundOn, setSoundOn, chain } = useStore();
+  useEffect(() => { setMuted(!soundOn); }, [soundOn]);
   return (
     <div>
       <h1 className="t-display mb-4">我的</h1>
+
+      <Pnl />
 
       <div className="surface" style={{ padding: 16, marginBottom: 16 }}>
         <div className="t-caption" style={{ color: 'var(--color-mist)', marginBottom: 10 }}>我的戰績</div>
@@ -54,6 +60,20 @@ export default function Me() {
 
       <div className="surface" style={{ padding: 4 }}>
         <div className="list-row">
+          <span className="icon-tile"><Icon name="sound" size={20} /></span>
+          <span style={{ flex: 1 }}>
+            <span className="t-body" style={{ fontWeight: 600, display: 'block' }}>音效</span>
+            <span className="t-sub">發牌、開包、贏輸提示音</span>
+          </span>
+          <button
+            className="switch"
+            role="switch"
+            aria-checked={soundOn}
+            aria-label="音效開關"
+            onClick={() => setSoundOn(!soundOn)}
+          />
+        </div>
+        <div className="list-row">
           <span className="icon-tile"><Icon name="motion" size={20} /></span>
           <span style={{ flex: 1 }}>
             <span className="t-body" style={{ fontWeight: 600, display: 'block' }}>動效</span>
@@ -68,7 +88,6 @@ export default function Me() {
           />
         </div>
       </div>
-      <p className="t-sub mt-4" style={{ textAlign: 'center' }}>錢包品牌 Logo 為各品牌官方原始 SVG。</p>
     </div>
   );
 }

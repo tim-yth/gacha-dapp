@@ -1,5 +1,8 @@
 // 星匣 Gacha DApp — 共用資料與設定（前端唯一設定檔，機率 / 回購價只寫在這裡）
-// 隨機抽選以 Chainlink VRF + Merkle Root 鎖池為準。
+// 賠付模型（2026-12-01 重設，見 README-DESIGN.md「賠付重設」）：
+//   每一局遊戲先算出一個「遊戲倍率 m」，買回價 = 下注金額 × m，
+//   卡片只是這個金額的收藏容器：依 m 選最接近的卡面，實際賣回金額
+//   以 m 為準，不再分開隨機。所有遊戲期望值 m 均值 = 0.90x（莊家優勢 10%）。
 
 export type Rarity = 'N' | 'R' | 'SR' | 'SSR' | 'UR';
 export type Backing = 'virtual' | 'physical';
@@ -9,9 +12,9 @@ export interface GameCard {
   name: string;
   series: string;
   rarity: Rarity;
-  /** 回購價（以 10 USDT一包計），開局金額按比例縮放 */
+  /** 參考回購價（以 10 USDT 一包計，僅供卡池展示；實際賣回以該局倍率計） */
   buyback: number;
-  /** 卡面徽章 key（見 components/card/emblems.ts） */
+  /** 卡面插畫 key（見 components/card/CardArt.tsx） */
   symbol: string;
   /** 卡面插畫窗的低飽和色調（CSS background） */
   gradient: string;
@@ -29,14 +32,26 @@ export const RARITY_META: Record<Rarity, { label: string; color: string; ring: s
   UR: { label: '大獎', color: '#F4E4B4', ring: 'rgba(244,228,180,0.8)', glow: '0 0 28px rgba(244,228,180,0.45)' },
 };
 
-/** 計劃書第 4 章：10 元包、目標期望值 9（莊家優勢 10%） */
+/** 倍率 → 檔位（只決定卡面稀有度，不決定金額；金額 = 下注 × 倍率） */
+export function tierForMult(m: number): Rarity {
+  if (m >= 3) return 'UR';
+  if (m >= 2) return 'SSR';
+  if (m >= 1) return 'SR';
+  if (m >= 0.5) return 'R';
+  return 'N';
+}
+
+/** 賠付說明（10 元包，期望值 9 USDT）：倍率已含莊家優勢，見 README-DESIGN.md */
 export const PAYOUT_TABLE = [
-  { label: '歸零', prob: '40%', buyback: 0 },
-  { label: '半價', prob: '20%', buyback: 5 },
-  { label: '平手', prob: '20%', buyback: 10 },
-  { label: '雙倍', prob: '15%', buyback: 20 },
-  { label: '5 倍', prob: '4%', buyback: 50 },
-  { label: '10 倍大獎', prob: '1%', buyback: 100 },
+  { label: '21 點 · 輸 / 爆牌', prob: '約 49%', buyback: 0 },
+  { label: '21 點 · 平手', prob: '約 11%', buyback: 10 },
+  { label: '21 點 · 贏 17–19 點', prob: '約 18%', buyback: 13 },
+  { label: '21 點 · 20 點', prob: '約 13%', buyback: 20 },
+  { label: '21 點 · 21 點 / Blackjack', prob: '約 11%', buyback: 30 },
+  { label: '火箭 · 領取倍率', prob: '即領即得', buyback: -1 },
+  { label: '骰子 · 達標', prob: '0.90 ÷ 勝率', buyback: -1 },
+  { label: '挖礦 · 收手', prob: '0.90 ÷ 存活率', buyback: -1 },
+  { label: '彈珠 · 落格倍率', prob: '已校準', buyback: -1 },
 ];
 
 export const AMOUNTS = [5, 10, 25, 50, 100];
@@ -57,7 +72,6 @@ export const CHAINS: ChainInfo[] = [
   { id: 'solana', name: 'Solana', symbol: 'SOL', gas: 'SOL', payToken: 'USDT (SPL)', live: false, note: 'Phase 3 · 獨立 Anchor 實作' },
   { id: 'ethereum', name: 'Ethereum', symbol: 'ETH', gas: 'ETH', payToken: 'USDT (ERC-20)', live: false, note: '只放高價池 · Gas 高' },
 ];
-
 
 export function fakeHash(seed: string): string {
   let h = 0x811c9dc5;
@@ -96,6 +110,21 @@ export const CARDS: GameCard[] = [
   { id: 'c20', name: '珊瑚魚', series: '極光系列', rarity: 'N', buyback: 2, symbol: 'coral-fish', gradient: 'radial-gradient(120% 90% at 50% 28%, rgba(230,140,100,0.26), rgba(230,140,100,0) 68%)', backing: 'physical', cert: 'XJ-N-056', remaining: 300 },
 ];
 
+/** 依倍率選卡：取該檔位內、參考回購價最接近「目標金額（以 10 USDT 計）」的卡。
+ *  卡只是容器，實際賣回金額 = 下注 × 倍率，不等於卡的參考價。 */
+export function drawCardForMult(mult: number, amount: number): GameCard {
+  const tier = tierForMult(mult);
+  const target = (mult * amount) / (amount / 10); // = mult*10，以 10 USDT 計的目標參考價
+  const pool = CARDS.filter((c) => c.rarity === tier);
+  let best = pool[0];
+  let bestD = Infinity;
+  for (const c of pool) {
+    const d = Math.abs(c.buyback - target);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  return best;
+}
+
 export function drawCardFromTier(rarity: Rarity): GameCard {
   const pool = CARDS.filter((c) => c.rarity === rarity);
   return pool[Math.floor(Math.random() * pool.length)];
@@ -107,4 +136,48 @@ export function tierForBuyback(buyback: number): Rarity {
   if (buyback >= 9) return 'SR';
   if (buyback >= 5) return 'R';
   return 'N';
+}
+
+// ---- 彈珠：落格倍率表（以二項分布校準，期望值 0.90x） ----
+// 基礎表 → 風險塑形（低：向 1 收斂；高：向兩端拉開）→ 夾在 [0.1, 20] →
+// 以二項分布算期望 → 等比縮放到期望 0.90。最終期望 ≤ 0.90（夾取只會降低期望）。
+const PLINKO_BASE: Record<number, number[]> = {
+  8: [5.5, 2, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 2, 5.5],
+  12: [10, 3, 1.6, 1.2, 1, 0.5, 0.3, 0.5, 1, 1.2, 1.6, 3, 10],
+  16: [16, 5, 2, 1.4, 1.1, 1, 0.5, 0.3, 0.3, 0.3, 0.5, 1, 1.1, 1.4, 2, 5, 16],
+};
+function binom(n: number, k: number): number {
+  if (k < 0 || k > n) return 0;
+  let r = 1;
+  for (let i = 0; i < k; i++) r = (r * (n - i)) / (i + 1);
+  return r * Math.pow(0.5, n);
+}
+export function plinkoTable(rows: 8 | 12 | 16, risk: 'low' | 'med' | 'high'): number[] {
+  const base = PLINKO_BASE[rows];
+  const f = risk === 'low' ? 0.5 : risk === 'high' ? 1.3 : 1;
+  const shaped = base.map((v) => Math.min(20, Math.max(0.1, 1 + (v - 1) * f)));
+  let e = 0;
+  for (let k = 0; k <= rows; k++) e += binom(rows, k) * shaped[k];
+  const s = 0.9 / e;
+  return shaped.map((v) => Math.round(Math.min(20, v * s) * 100) / 100);
+}
+
+// ---- 挖礦：存活率精確組合數，倍率 = 0.90 / 存活率，上限 10x ----
+export function minesMult(mines: number, cleared: number): number {
+  const comb = (n: number, k: number): number => {
+    if (k < 0 || k > n) return 0;
+    let r = 1;
+    for (let i = 0; i < k; i++) r = (r * (n - i)) / (i + 1);
+    return r;
+  };
+  const p = comb(25 - mines, cleared) / comb(25, cleared);
+  return Math.min(10, Math.round((0.9 / p) * 100) / 100);
+}
+
+// ---- Crash 爆點：P(爆點 > x) = 0.90 / x（x≥1），上限 20x ----
+// 任意時刻領取的期望值都是 0.90x，與領取時機無關。
+export function crashPoint(): number {
+  const u = Math.random();
+  const c = 0.9 / Math.max(u, 0.0001);
+  return Math.min(20, Math.round(c * 100) / 100);
 }

@@ -4,7 +4,8 @@ import { AMOUNTS, CHAINS, RARITY_META } from '../data';
 import type { GameCard, Rarity } from '../data';
 import { fmtCountdown, useStore } from '../store';
 import { BrandMark, Icon } from './icons';
-import { EmblemArt, emblemEn, emblemMono } from './card/EmblemArt';
+import { emblemEn, emblemMono } from './card/EmblemArt';
+import { sfx } from '../sound';
 
 /** 分組表面（iOS inset grouped）：淡底 + 髮絲線，不用玻璃模糊。 */
 export function Glass({ children, className = '' }: { children: ReactNode; className?: string }) {
@@ -54,7 +55,8 @@ export function CardArt({ card, size = 'md' }: { card: GameCard; size?: 'sm' | '
   const holo = card.rarity === 'SSR' || card.rarity === 'UR';
 
   function onMove(e: React.PointerEvent) {
-    if (!animOn || !ref.current) return;
+    // 只跟滑鼠：手指觸控不傾斜，否則會攔截縱向滾動（第 7 點）
+    if (e.pointerType !== 'mouse' || !animOn || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width;
     const py = (e.clientY - r.top) / r.height;
@@ -90,7 +92,7 @@ export function CardArt({ card, size = 'md' }: { card: GameCard; size?: 'sm' | '
           <span className="cc-cert">{card.cert}</span>
         </div>
         <div className="cc-art" style={{ background: card.gradient }}>
-          <EmblemArt cardId={card.id} className="cc-emblem" />
+          <img src={'/assets/cards/' + card.id + '.svg'} alt={card.name + ' 卡面'} className="cc-emblem" draggable={false} />
         </div>
         <div className="cc-mono">{emblemMono(card.id)}</div>
         <div className="cc-foot">
@@ -104,6 +106,32 @@ export function CardArt({ card, size = 'md' }: { card: GameCard; size?: 'sm' | '
         <div className="cc-glare" />
         {holo ? <div className="cc-holo" /> : null}
       </div>
+    </div>
+  );
+}
+
+/** 盈虧：已實現淨盈虧（綠正 / 紅負）＋持有卡未實現價值＋勝率，數字全取自 store，不寫死。 */
+export function Pnl() {
+  const { pnl, spent, earned, plays } = useStore();
+  const up = pnl.net >= 0;
+  return (
+    <div className="surface" style={{ padding: 16, marginBottom: 16 }}>
+      <div className="t-caption" style={{ color: 'var(--color-mist)', marginBottom: 10 }}>盈虧</div>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+        <span className="t-hero-num t-num" style={{ fontSize: 32, color: up ? '#7CC4A4' : '#E0806F' }}>
+          {up ? '+' : ''}{pnl.net} USDT
+        </span>
+        <span className="t-sub">已實現</span>
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center mt-3">
+        <div><div className="t-body t-num" style={{ fontWeight: 700 }}>{spent} USDT</div><div className="t-sub">總投入</div></div>
+        <div><div className="t-body t-num" style={{ fontWeight: 700 }}>{earned} USDT</div><div className="t-sub">總回購</div></div>
+        <div><div className="t-body t-num" style={{ fontWeight: 700 }}>{pnl.winRate}%</div><div className="t-sub">勝率 · {plays} 局</div></div>
+      </div>
+      <p className="t-sub mt-3" style={{ textAlign: 'center' }}>
+        持有卡未實現價值 <span className="t-num" style={{ color: 'var(--color-gold-300)', fontWeight: 700 }}>{pnl.unrealized} USDT</span>
+        （賣回後才計入盈虧）
+      </p>
     </div>
   );
 }
@@ -135,7 +163,7 @@ export function PageHeader({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-/** 錢包品牌 Logo：官方原始 SVG（public/assets/logos/，不改色、不重繪）。功能 icon 才用自畫 SVG。 */
+/** 錢包 Logo 見 public/assets/logos/。功能 icon 才用自畫 SVG。 */
 export const WALLET_LOGOS: Record<string, string> = {
   'Binance Wallet': '/assets/logos/binance.svg',
   MetaMask: '/assets/logos/metamask.svg',
@@ -197,9 +225,11 @@ export function RevealModal() {
 
   function tear() {
     if (stage !== 'pack') return;
+    sfx('tear');
     setStage('torn');
     window.setTimeout(() => {
       setStage('flipped');
+      sfx(big ? 'rare' : 'reveal');
       if (big && animOn && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         try { navigator.vibrate(30); } catch { /* ignore */ }
       }
@@ -303,7 +333,7 @@ export function RevealModal() {
           <p className="t-sub mt-3" style={{ textAlign: 'center' }}>72 小時內可按回購價賣回；逾期 NFT 自動轉入你的錢包。</p>
         </div>
         <div className="flex gap-2">
-          <Btn className="flex-1" onClick={() => sellBack(reveal.uid)}>賣回 +{buyback} USDT</Btn>
+          <Btn className="flex-1" onClick={() => { sfx('coin'); sellBack(reveal.uid); }}>賣回 +{buyback} USDT</Btn>
           <Btn variant="ghost" className="flex-1" onClick={() => keepCard(reveal.uid)}>保留收藏</Btn>
         </div>
         <button onClick={close} className="btn btn-quiet w-full mt-1">稍後在「我的收藏」決定</button>

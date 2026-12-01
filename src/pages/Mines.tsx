@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useStore } from '../store';
 import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
 import { Icon } from '../components/icons';
-import type { Rarity } from '../data';
+import { minesMult } from '../data';
+import { sfx } from '../sound';
 
 interface Tile { mine: boolean; opened: boolean }
 
@@ -12,8 +13,11 @@ function freshBoard(mines: number): Tile[] {
   return Array.from({ length: 25 }, (_, i) => ({ mine: idx.has(i), opened: false }));
 }
 
+/** 星匣礦格四態：未翻（石面＋星匣刻紋）／已翻寶石（凹陷＋寶石發光）／
+ *  地雷（紅裂紋＋地雷）／揭曉（局結束後全部攤開、未踩的半透明）。
+ *  收手倍率 = 0.90 ÷ 存活率（精確組合數），上限 10x，期望值 ≤ 0.90x。 */
 export default function Mines() {
-  const { connected, balance, openPack } = useStore();
+  const { connected, balance, openPack, soundOn } = useStore();
   const [amount, setAmount] = useState(10);
   const [mineCount, setMineCount] = useState(3);
   const [board, setBoard] = useState<Tile[]>([]);
@@ -32,21 +36,15 @@ export default function Mines() {
   }
 
   const opened = board.filter((t) => t.opened).length;
-  const mult = opened === 0 ? 1 : Math.round(Math.pow(25 / (25 - mineCount), opened) * 100) / 100;
+  const mult = opened === 0 ? 1 : minesMult(mineCount, opened);
+  const play = (n: Parameters<typeof sfx>[0]) => { if (soundOn) sfx(n); };
 
   function start() {
     if (balance < amount) { setMsg('USDT 餘額不足。'); return; }
+    play('click');
     setBoard(freshBoard(mineCount));
     setStarted(true); setOver(false); setHitMine(false);
-    setMsg('開始挖！每挖一格都可收手，踩雷就進普通池。');
-  }
-
-  function tierFor(cleared: number): Rarity {
-    if (cleared >= 8) return 'UR';
-    if (cleared >= 5) return 'SSR';
-    if (cleared >= 3) return 'SR';
-    if (cleared >= 1) return 'R';
-    return 'N';
+    setMsg('開始挖！每挖一格都可收手，踩雷回購 0。');
   }
 
   function clickTile(i: number) {
@@ -55,20 +53,30 @@ export default function Mines() {
     setBoard(nb);
     if (nb[i].mine) {
       setOver(true); setHitMine(true);
-      setMsg('踩到地雷！→ 普通池。');
-      window.setTimeout(() => openPack('尋寶挖礦', amount, 'N', '踩雷 → 普通池'), 500);
+      play('mine');
+      setMsg('踩到地雷！回購 0 USDT。');
+      window.setTimeout(() => openPack('尋寶挖礦', amount, 0, '踩雷'), 600);
     } else {
+      play('gem');
       const c = nb.filter((t) => t.opened).length;
-      setMsg('安全！已挖 ' + c + ' 格，目前倍率約 ' + Math.round(Math.pow(25 / (25 - mineCount), c) * 100) / 100 + 'x，可繼續或收手。');
+      const m = minesMult(mineCount, c);
+      setMsg('安全！已挖 ' + c + ' 格，收手倍率 ' + m + 'x，可繼續或收手。');
     }
   }
 
   function cashOut() {
     setOver(true);
-    const tier = tierFor(opened);
-    const result = '安全挖出 ' + opened + ' 格，倍率約 ' + mult + 'x → ' + tier + ' 池';
+    play('cashout');
+    const back = Math.round(amount * mult * 100) / 100;
+    const result = '安全挖出 ' + opened + ' 格，收手倍率 ' + mult + 'x，回購 ' + back + ' USDT';
     setMsg(result);
-    window.setTimeout(() => openPack('尋寶挖礦', amount, tier, result), 500);
+    window.setTimeout(() => openPack('尋寶挖礦', amount, mult, result), 500);
+  }
+
+  function tileState(t: Tile): 'closed' | 'gem' | 'mine' | 'ghost-gem' | 'ghost-mine' {
+    if (t.opened) return t.mine ? 'mine' : 'gem';
+    if (over) return t.mine ? 'ghost-mine' : 'ghost-gem';
+    return 'closed';
   }
 
   return (
@@ -77,34 +85,42 @@ export default function Mines() {
       <div className="game-stage" style={{ justifyContent: 'flex-start', paddingTop: 4 }}>
         {started && board.length > 0 ? (
           <div className="mines-grid" data-shake={hitMine}>
-            {board.map((t, i) => (
-              <button
-                key={i}
-                onClick={() => clickTile(i)}
-                disabled={over}
-                className="tile"
-                data-open={t.opened}
-                data-mine={t.mine && t.opened}
-                aria-label={t.opened ? (t.mine ? '地雷' : '寶石') : '未挖開 ' + (i + 1)}
-              >
-                {t.opened ? (
-                  t.mine ? <Icon name="mine" size={22} /> : <span className="tile-gem"><Icon name="gem" size={22} /></span>
-                ) : (
-                  <span className="tile-dot" />
-                )}
-              </button>
-            ))}
+            {board.map((t, i) => {
+              const st = tileState(t);
+              return (
+                <button
+                  key={i}
+                  onClick={() => clickTile(i)}
+                  disabled={over}
+                  className="tile tile-starbox"
+                  data-state={st}
+                  aria-label={st === 'gem' ? '寶石' : st === 'mine' ? '地雷' : st === 'ghost-mine' ? '地雷（揭曉）' : st === 'ghost-gem' ? '寶石（揭曉）' : '未挖開 ' + (i + 1)}
+                >
+                  {st === 'closed' ? (
+                    <span className="tile-mark"><Icon name="sparkle" size={14} /></span>
+                  ) : st === 'gem' ? (
+                    <span className="tile-gem"><Icon name="gem" size={22} /></span>
+                  ) : st === 'mine' ? (
+                    <span className="tile-mine"><Icon name="mine" size={22} /></span>
+                  ) : st === 'ghost-gem' ? (
+                    <span className="tile-ghost"><Icon name="gem" size={18} /></span>
+                  ) : (
+                    <span className="tile-ghost"><Icon name="mine" size={18} /></span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         ) : (
           <div className="surface p-6 text-center" style={{ margin: '32px 0' }}>
             <span className="icon-tile" style={{ margin: '0 auto 12px' }}><Icon name="pickaxe" size={22} /></span>
-            <p className="t-sub">選地雷數，開始挖寶。安全格越多，池位越高。</p>
+            <p className="t-sub">選地雷數，開始挖寶。安全格越多，收手倍率越高。</p>
           </div>
         )}
         {started ? (
           <div className="flex justify-between mt-4">
             <span className="t-sub">已挖 {opened} 格</span>
-            <span className="t-body t-num" style={{ fontWeight: 700, color: 'var(--color-gold-300)' }}>約 {mult}x</span>
+            <span className="t-body t-num" style={{ fontWeight: 700, color: 'var(--color-gold-300)' }}>收手約 {mult}x</span>
           </div>
         ) : null}
       </div>
@@ -116,7 +132,7 @@ export default function Mines() {
           <div className="t-caption" style={{ color: 'var(--color-mist)' }}>地雷數</div>
           <div className="flex gap-2">
             {[3, 5, 10].map((n) => (
-              <button key={n} onClick={() => setMineCount(n)} aria-pressed={mineCount === n} className="chip flex-1 t-num">{n} 顆雷</button>
+              <button key={n} onClick={() => { play('click'); setMineCount(n); }} aria-pressed={mineCount === n} className="chip flex-1 t-num">{n} 顆雷</button>
             ))}
           </div>
           <div className="t-caption" style={{ color: 'var(--color-mist)' }}>開局金額</div>
@@ -127,7 +143,7 @@ export default function Mines() {
         </div>
       ) : (
         <div className="action-bar glass-strong">
-          <Btn className="w-full" onClick={cashOut} disabled={opened === 0}>收手開箱（{opened} 格）</Btn>
+          <Btn className="w-full" onClick={cashOut} disabled={opened === 0}>收手開箱（{opened} 格 · 約 {mult}x）</Btn>
         </div>
       )}
     </div>

@@ -1,24 +1,37 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
-import type { Rarity } from '../data';
+import { plinkoTable } from '../data';
+import { sfx } from '../sound';
 
-const ROWS_OPTS = [8, 12, 16];
-const MULTS: Record<number, number[]> = {
-  8: [5.5, 2, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 2, 5.5],
-  12: [10, 3, 1.6, 1.2, 1, 0.5, 0.3, 0.5, 1, 1.2, 1.6, 3, 10],
-  16: [16, 5, 2, 1.4, 1.1, 1, 0.5, 0.3, 0.3, 0.5, 1, 1.1, 1.4, 2, 5, 16],
-};
+type Risk = 'low' | 'med' | 'high';
+type Rows = 8 | 12 | 16;
 
+const ROWS: Rows[] = [8, 12, 16];
+const RISKS: { id: Risk; label: string }[] = [
+  { id: 'low', label: '低' },
+  { id: 'med', label: '中' },
+  { id: 'high', label: '高' },
+];
+
+/** 彈珠台：球沿釘子一格格下墜（不是亂飛），每格左/右有物理路徑，
+ *  碰到的釘子閃一下、落格脈衝一次。落格倍率表以二項分布校準，期望值 0.90x。
+ *  （原 16 排表只有 16 格、17 個落點會溢出，已補齊為 17 格。） */
 export default function Plinko() {
-  const { connected, balance, openPack } = useStore();
+  const { connected, balance, openPack, soundOn } = useStore();
   const [amount, setAmount] = useState(10);
-  const [rows, setRows] = useState(12);
-  const [risk, setRisk] = useState<'low' | 'med' | 'high'>('med');
-  const [slot, setSlot] = useState<number | null>(null);
-  const [step, setStep] = useState(0);
-  const [dropping, setDropping] = useState(false);
+  const [rows, setRows] = useState<Rows>(12);
+  const [risk, setRisk] = useState<Risk>('med');
+  const [falling, setFalling] = useState(false);
+  const [ball, setBall] = useState<{ row: number; pos: number } | null>(null);
+  const [hitPeg, setHitPeg] = useState<{ row: number; idx: number } | null>(null);
+  const [lastSlot, setLastSlot] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
+
+  const table = plinkoTable(rows, risk);
+  const dropTimer = useRef<number | null>(null);
+
+  useEffect(() => () => { if (dropTimer.current) window.clearInterval(dropTimer.current); }, []);
 
   if (!connected) {
     return (
@@ -28,112 +41,122 @@ export default function Plinko() {
       </div>
     );
   }
-
-  const slots = MULTS[rows];
-  const riskScale = risk === 'low' ? 0.7 : risk === 'high' ? 1.4 : 1;
+  const play = (n: Parameters<typeof sfx>[0]) => { if (soundOn) sfx(n); };
 
   function drop() {
-    if (balance < amount || dropping) return;
-    setDropping(true);
-    setSlot(null);
-    setStep(0);
+    if (balance < amount) { setMsg('USDT 餘額不足。'); return; }
+    if (falling) return;
+    play('click');
+    // 預先算整條路徑：每排向左或向右一格，pos = 右移次數
+    const p: number[] = [0];
     let pos = 0;
-    let s = 0;
-    const t = window.setInterval(() => {
-      pos += Math.random() < 0.5 ? 0 : 1;
-      s++;
-      setSlot(Math.min(pos, slots.length - 1));
-      setStep(s);
-      if (s >= rows) {
-        window.clearInterval(t);
-        setDropping(false);
-        const fin = Math.min(pos, slots.length - 1);
-        const m = Math.round(slots[fin] * riskScale * 100) / 100;
-        let tier: Rarity;
-        let result: string;
-        if (m >= 10) { tier = 'UR'; result = '落格 ' + m + 'x → 大獎池'; }
-        else if (m >= 3) { tier = 'SSR'; result = '落格 ' + m + 'x → 雙倍池'; }
-        else if (m >= 1.5) { tier = 'SR'; result = '落格 ' + m + 'x → 平手池'; }
-        else if (m >= 1) { tier = 'R'; result = '落格 ' + m + 'x → 稀有池'; }
-        else { tier = 'N'; result = '落格 ' + m + 'x → 普通池'; }
-        setMsg('球落在第 ' + (fin + 1) + ' 格，' + result);
-        window.setTimeout(() => openPack('彈珠掉落', amount, tier, result), 500);
+    for (let r = 0; r < rows; r++) {
+      if (Math.random() < 0.5) pos++;
+      p.push(pos);
+    }
+    setBall({ row: 0, pos: 0 });
+    setFalling(true);
+    setLastSlot(null);
+    let step = 0;
+    dropTimer.current = window.setInterval(() => {
+      step++;
+      if (step > rows) {
+        if (dropTimer.current) window.clearInterval(dropTimer.current);
+        setFalling(false);
+        const slot = p[rows];
+        const m = table[slot];
+        setLastSlot(slot);
+        const back = Math.round(amount * m * 100) / 100;
+        const win = m >= 1;
+        play(win ? 'win' : 'lose');
+        setMsg('球落在 ' + m + 'x 格，回購 ' + back + ' USDT，正在開卡盒…');
+        window.setTimeout(() => openPack('彈珠掉落', amount, m, '落格 ' + m + 'x'), 600);
+        return;
       }
-    }, 90);
+      setBall({ row: step, pos: p[step] });
+      // 命中釘子：該排第 pos 顆釘子閃一下 + 彈珠音
+      setHitPeg({ row: step - 1, idx: p[step] });
+      play('ping');
+      window.setTimeout(() => setHitPeg(null), 140);
+    }, 110);
   }
 
-  const ballLeft = slot === null ? 50 : (slot / (slots.length - 1)) * 100;
-  const ballTop = dropping || slot !== null ? Math.min(100, (step / rows) * 100) : 0;
+  // 釘子座標：row r 有 r+3 顆釘，間距隨排數縮小；球 x 由路徑決定
+  const gap = rows === 8 ? 34 : rows === 12 ? 26 : 20;
+  const rowGap = rows === 8 ? 15 : rows === 12 ? 10.5 : 8.5;
+  const ballX = (r: number, pos: number) => 160 + (pos - r / 2) * gap;
+  const ballY = (r: number) => 18 + r * rowGap;
 
   return (
     <div className="game">
-      <PageHeader title="彈珠掉落" sub={`餘額 ${balance} USDT · 中央低、兩側高`} />
-      <div className="game-stage" style={{ justifyContent: 'flex-start' }}>
-        <div style={{ position: 'relative', height: 150 }}>
-          {Array.from({ length: rows }, (_, r) => (
-            <div key={r} style={{ display: 'flex', justifyContent: 'center', gap: 14, height: 150 / rows }}>
-              {Array.from({ length: r + 3 }, (_, i) => (
-                <span key={i} className="peg" style={{ width: 4, height: 4, borderRadius: '50%', background: 'rgba(242,240,232,0.25)', alignSelf: 'center' }} />
-              ))}
-            </div>
-          ))}
-          <div
-            className="plinko-ball-x"
-            style={{ position: 'absolute', top: 0, left: ballLeft + '%', transform: 'translateX(-50%)' }}
-          >
-            <div className="plinko-ball-y" style={{ transform: `translateY(${(ballTop / 100) * 138}px)` }}>
-              <span style={{ display: 'block', width: 14, height: 14, borderRadius: '50%', background: 'var(--color-gold-300)', boxShadow: '0 0 12px rgba(232,200,120,0.7)' }} />
-            </div>
-          </div>
-        </div>
-        <div className="flex gap-1 mt-2">
-          {slots.map((m, i) => (
+      <PageHeader title="彈珠掉落" sub={`餘額 ${balance} USDT · 落格幾倍，回購就是下注 × 幾倍`} />
+      <div className="game-stage">
+        <div className="plinko-board">
+          <svg viewBox="0 0 320 190" className="plinko-svg" aria-hidden="true">
+            {Array.from({ length: rows }).map((_, r) =>
+              Array.from({ length: r + 3 }).map((_, i) => (
+                <circle
+                  key={r + '-' + i}
+                  cx={160 + (i - (r + 2) / 2) * gap}
+                  cy={18 + r * rowGap}
+                  r="3"
+                  fill={hitPeg && hitPeg.row === r && hitPeg.idx === i ? '#F6E9C6' : 'rgba(232,200,120,0.45)'}
+                  className="plinko-peg"
+                />
+              )),
+            )}
+          </svg>
+          {/* 星匣彈珠：金色珠 + 星紋 */}
+          {ball ? (
             <div
-              key={i}
-              className="plinko-slot flex-1 text-center py-2 t-num"
-              data-hit={slot === i && !dropping}
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                borderRadius: 8,
-                background: slot === i && !dropping ? 'var(--color-gold-500)' : m >= 3 ? 'rgba(232,200,120,0.14)' : m >= 1 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.03)',
-                color: slot === i && !dropping ? '#17120a' : m >= 3 ? 'var(--color-gold-300)' : 'var(--color-mist)',
-              }}
+              className="plinko-ball"
+              style={{ left: ballX(ball.row, ball.pos) + 'px', top: ballY(ball.row) + 'px' }}
             >
-              {Math.round(m * riskScale * 100) / 100}x
+              <span className="plinko-ball-star" />
             </div>
-          ))}
+          ) : null}
+          <div className="plinko-slots">
+            {table.map((m, i) => (
+              <span
+                key={i}
+                className="plinko-slot"
+                data-active={lastSlot === i}
+                style={{ fontSize: rows === 16 ? 10 : 11 }}
+              >
+                {m}x
+              </span>
+            ))}
+          </div>
         </div>
       </div>
       <div className="status-line">
         {msg ? <><i style={{ background: 'var(--color-gold-300)' }} /><span>{msg}</span></> : <span>　</span>}
       </div>
       <div className="action-bar glass-strong">
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <div className="t-caption" style={{ color: 'var(--color-mist)', marginBottom: 6 }}>排數</div>
-            <div className="flex gap-2">
-              {ROWS_OPTS.map((r) => (
-                <button key={r} onClick={() => setRows(r)} aria-pressed={rows === r} className="chip flex-1 t-num">{r} 排</button>
+        <div className="flex justify-between gap-2">
+          <div style={{ flex: 1 }}>
+            <div className="t-caption" style={{ color: 'var(--color-mist)' }}>排數</div>
+            <div className="seg" role="tablist" aria-label="排數">
+              {ROWS.map((r) => (
+                <button key={r} role="tab" aria-selected={rows === r} onClick={() => { play('click'); setRows(r); }}>{r}</button>
               ))}
             </div>
           </div>
-          <div>
-            <div className="t-caption" style={{ color: 'var(--color-mist)', marginBottom: 6 }}>風險</div>
-            <div className="flex gap-2">
-              {(['low', 'med', 'high'] as const).map((r) => (
-                <button key={r} onClick={() => setRisk(r)} aria-pressed={risk === r} className="chip flex-1">
-                  {r === 'low' ? '低' : r === 'med' ? '中' : '高'}
-                </button>
+          <div style={{ flex: 1 }}>
+            <div className="t-caption" style={{ color: 'var(--color-mist)' }}>風險</div>
+            <div className="seg" role="tablist" aria-label="風險">
+              {RISKS.map((r) => (
+                <button key={r.id} role="tab" aria-selected={risk === r.id} onClick={() => { play('click'); setRisk(r.id); }}>{r.label}</button>
               ))}
             </div>
           </div>
         </div>
         <div className="t-caption" style={{ color: 'var(--color-mist)' }}>開局金額</div>
         <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
-        <Btn className="w-full" onClick={drop} disabled={dropping || balance < amount}>
-          {dropping ? '彈珠掉落中…' : '投球 · ' + amount + ' USDT'}
+        <Btn className="w-full" onClick={drop} disabled={falling || balance < amount}>
+          {falling ? '掉落中…' : '投一顆彈珠 · ' + amount + ' USDT'}
         </Btn>
+        <p className="t-sub" style={{ fontSize: 12 }}>落格倍率愈高、落中機率愈低</p>
       </div>
     </div>
   );

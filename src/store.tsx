@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { drawCardFromTier, fakeHash, uid } from './data';
+import { drawCardForMult, fakeHash, tierForMult, uid } from './data';
 import type { GameCard, Rarity } from './data';
 
 export type Page =
-  | 'lobby' | 'blackjack' | 'crash' | 'dice' | 'mines' | 'plinko'
+  | 'lobby' | 'games' | 'blackjack' | 'crash' | 'dice' | 'mines' | 'plinko'
   | 'pool' | 'collection' | 'records' | 'verify' | 'help' | 'me';
 
 export interface CollectedCard {
@@ -15,7 +15,10 @@ export interface CollectedCard {
   expiresAt: number;
   playId: string;
   amount: number;
+  /** 實際賣回金額 = 下注 × 該局遊戲倍率（見 data.ts 賠付模型） */
   buyback: number;
+  /** 該局遊戲倍率（買回價 ÷ 下注） */
+  mult: number;
   game: string;
 }
 
@@ -24,6 +27,7 @@ export interface PlayRecord {
   game: string;
   amount: number;
   tier: Rarity;
+  mult: number;
   cardName: string;
   buyback: number;
   txHash: string;
@@ -31,6 +35,15 @@ export interface PlayRecord {
   seed: string;
   time: number;
   result: string;
+}
+
+export interface Pnl {
+  /** 已實現淨盈虧 = 已回購 − 已投入（綠正 / 紅負） */
+  net: number;
+  /** 勝率 = 回購 > 下注的局數 ÷ 總局數 */
+  winRate: number;
+  /** 持有卡未實現價值（託管中 + 已保留的回購價合計） */
+  unrealized: number;
 }
 
 interface Store {
@@ -47,13 +60,17 @@ interface Store {
   spent: number;
   earned: number;
   plays: number;
+  pnl: Pnl;
   collection: CollectedCard[];
   records: PlayRecord[];
   reveal: CollectedCard | null;
   setReveal: (c: CollectedCard | null) => void;
   animOn: boolean;
   setAnimOn: (v: boolean) => void;
-  openPack: (game: string, amount: number, tier: Rarity, result: string) => CollectedCard | null;
+  soundOn: boolean;
+  setSoundOn: (v: boolean) => void;
+  /** 開包：mult = 該局遊戲倍率，買回價 = 下注 × mult；卡面依 mult 選最接近的卡 */
+  openPack: (game: string, amount: number, mult: number, result: string) => CollectedCard | null;
   sellBack: (uidStr: string) => void;
   keepCard: (uidStr: string) => void;
   redeem: (uidStr: string) => void;
@@ -88,6 +105,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [walletName, setWalletName] = useState('');
   const [chain, setChain] = useState('bsc');
   const [animOn, setAnimOn] = useState(true);
+  const [soundOn, setSoundOn] = useState(true);
   const [reveal, setReveal] = useState<CollectedCard | null>(null);
   const [state, setState] = useState<Persisted>(load);
 
@@ -97,6 +115,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore
     }
+  }, [state]);
+
+  const pnl: Pnl = useMemo(() => {
+    const wins = state.records.filter((r) => r.buyback > r.amount).length;
+    const unrealized = state.collection
+      .filter((c) => c.status === 'escrow' || c.status === 'kept')
+      .reduce((s, c) => s + c.buyback, 0);
+    return {
+      net: Math.round((state.earned - state.spent) * 100) / 100,
+      winRate: state.plays > 0 ? Math.round((wins / state.plays) * 1000) / 10 : 0,
+      unrealized: Math.round(unrealized * 100) / 100,
+    };
   }, [state]);
 
   const store = useMemo<Store>(() => ({
@@ -113,16 +143,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     spent: state.spent,
     earned: state.earned,
     plays: state.plays,
+    pnl,
     collection: state.collection,
     records: state.records,
     reveal,
     setReveal,
     animOn,
     setAnimOn,
-    openPack: (game, amount, tier, result) => {
+    soundOn,
+    setSoundOn: (v: boolean) => { setSoundOn(v); },
+    openPack: (game, amount, mult, result) => {
       if (state.balance < amount) return null;
-      const card = drawCardFromTier(tier);
-      const buyback = Math.round(card.buyback * (amount / 10) * 100) / 100;
+      const buyback = Math.round(amount * mult * 100) / 100;
+      const tier = tierForMult(mult);
+      const card = drawCardForMult(mult, amount);
       const playId = uid('PLAY');
       const item: CollectedCard = {
         uid: uid('CARD'),
@@ -133,6 +167,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         playId,
         amount,
         buyback,
+        mult,
         game,
       };
       const rec: PlayRecord = {
@@ -140,6 +175,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         game,
         amount,
         tier,
+        mult,
         cardName: card.name,
         buyback,
         txHash: fakeHash(playId),
@@ -185,7 +221,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         collection: s.collection.map((c) => (c.uid === uidStr ? { ...c, status: 'redeeming' as const } : c)),
       }));
     },
-  }), [page, connected, walletName, chain, state, reveal, animOn]);
+  }), [page, connected, walletName, chain, state, reveal, animOn, soundOn, pnl]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }
