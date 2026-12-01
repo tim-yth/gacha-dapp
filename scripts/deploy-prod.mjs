@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 const token = fs.readFileSync('/home/hatch/workspace/.secrets/cloudflare-pages-token', 'utf8').trim();
-const run = spawnSync('npx', ['wrangler', 'pages', 'deploy', 'dist', '--project-name', 'gacha-dapp', '--commit-dirty=true', '--commit-message', 'deploy: 81ade50 max-finish'], {
+const run = spawnSync('npx', ['wrangler', 'pages', 'deploy', 'dist', '--project-name', 'gacha-dapp', '--commit-dirty=true', '--commit-message', 'deploy: d912a48 25-games-port'], {
   cwd: '/home/hatch/workspace/gacha-dapp',
   encoding: 'utf8',
   env: { ...process.env, CLOUDFLARE_API_TOKEN: token },
