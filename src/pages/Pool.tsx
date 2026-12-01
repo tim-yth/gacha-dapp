@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fmtMoney } from '../format';
 import { CARDS, PAYOUT_TABLE } from '../data';
 import type { Rarity } from '../data';
 import { CardArt, Glass, PageHeader, RarityBadge } from '../components/ui';
@@ -23,7 +24,7 @@ export default function Pool() {
             <CardArt card={c} />
             <div className="flex items-center justify-between mt-1.5">
               <RarityBadge rarity={c.rarity} size="sm" />
-              <span className="text-xs font-bold text-gold-300">參考回購 {c.buyback} USDT</span>
+              <span className="text-xs font-bold text-gold-300">參考回購 {fmtMoney(c.buyback)} USDT</span>
             </div>
             <div className="text-[11px] text-mist mt-0.5 px-0.5">
               {c.backing === 'physical' ? '實體 RWA · ' : '自製 NFT · '}剩餘 {c.remaining} 張 · {c.cert}
@@ -37,7 +38,7 @@ export default function Pool() {
         {PAYOUT_TABLE.map((p) => (
           <div key={p.label} className="flex justify-between text-sm py-1 border-b border-white/10 last:border-0">
             <span>{p.label} · {p.prob}</span>
-            {p.buyback < 0 ? <span className="font-bold">按倍率計</span> : <span className="font-bold">回購 {p.buyback} USDT</span>}
+            {p.buyback < 0 ? <span className="font-bold">按倍率計</span> : <span className="font-bold">回購 {fmtMoney(p.buyback)} USDT</span>}
           </div>
         ))}
       </Glass>

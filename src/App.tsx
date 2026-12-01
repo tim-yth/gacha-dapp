@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { fmtMoney } from './format';
 import { StoreProvider, useStore } from './store';
 import type { Page } from './store';
 import { RevealModal, WalletModal, WALLET_LOGOS } from './components/ui';
@@ -87,7 +88,7 @@ function Shell() {
         <div className="flex-1" />
         {connected ? (
           <button onClick={() => navTo('collection')} className="balance-pill glass rounded-full px-3 py-1.5 t-num">
-            {balance} USDT
+            {fmtMoney(balance)} USDT
           </button>
         ) : null}
         <button onClick={() => setWalletOpen(true)} className="btn btn-gold btn-sm wallet-btn">

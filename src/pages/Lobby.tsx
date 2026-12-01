@@ -1,4 +1,5 @@
 import { CARDS } from '../data';
+import { fmtMoney } from '../format';
 import { useStore } from '../store';
 import { Btn, CardArt, Pnl } from '../components/ui';
 import { Icon } from '../components/icons';
@@ -56,7 +57,7 @@ export default function Lobby() {
           <button key={c.id} onClick={() => go('pool')} className="snap-slide" data-active={i === 0} style={{ width: 168, textAlign: 'left' }}>
             <CardArt card={c} size="sm" />
             <div className="flex items-center justify-between mt-2">
-              <span className="t-sub t-num" style={{ color: 'var(--color-gold-300)', fontWeight: 700 }}>參考回購 {c.buyback} USDT</span>
+              <span className="t-sub t-num" style={{ color: 'var(--color-gold-300)', fontWeight: 700 }}>參考回購 {fmtMoney(c.buyback)} USDT</span>
               <span className="t-sub">{c.rarity}</span>
             </div>
           </button>
@@ -64,7 +65,7 @@ export default function Lobby() {
       </div>
 
       <p className="t-sub mt-5" style={{ textAlign: 'center' }}>
-        餘額 {balance} USDT · 已開局 {plays} 次
+        餘額 {fmtMoney(balance)} USDT · 已開局 {plays} 次
       </p>
     </div>
   );

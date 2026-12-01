@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fmtMoney } from '../format';
 import { fmtCountdown, useStore } from '../store';
 import { CardArt, Glass, PageHeader, RarityBadge } from '../components/ui';
 import { Icon } from '../components/icons';
@@ -40,7 +41,7 @@ export default function Collection() {
               <CardArt card={item.card} />
               <div className="flex items-center justify-between mt-1.5">
                 <RarityBadge rarity={item.card.rarity} size="sm" />
-                <span className="text-xs font-bold text-gold-300">回購 {item.buyback} USDT</span>
+                <span className="text-xs font-bold text-gold-300">回購 {fmtMoney(item.buyback)} USDT</span>
               </div>
               <div className="text-[11px] text-mist mt-0.5 px-0.5">
                 {item.game} · {new Date(item.obtainedAt).toLocaleString('zh-TW')}
@@ -49,7 +50,7 @@ export default function Collection() {
                 <div className="mt-1.5">
                   <div className="text-[11px] text-gold-600 font-bold mb-1">剩餘 {fmtCountdown(item.expiresAt)}</div>
                   <div className="flex gap-1.5">
-                    <button onClick={() => sellBack(item.uid)} className="flex-1 btn-gold rounded-xl py-2 text-xs font-bold text-white">賣回 +{item.buyback} USDT</button>
+                    <button onClick={() => sellBack(item.uid)} className="flex-1 btn-gold rounded-xl py-2 text-xs font-bold text-white">賣回 +{fmtMoney(item.buyback)} USDT</button>
                     <button onClick={() => keepCard(item.uid)} className="flex-1 glass rounded-xl py-2 text-xs font-bold">保留</button>
                   </div>
                 </div>
@@ -68,7 +69,7 @@ export default function Collection() {
                 <div className="mt-1.5 text-[11px] text-mist">兌換申請已建立：運費約 20–50 美元，7–14 天寄達，請填寫收件資料。</div>
               ) : null}
               {item.status === 'sold' ? (
-                <div className="mt-1.5 text-[11px] text-mist">已賣回，NFT 已燒毀，{item.buyback} 已回錢包。</div>
+                <div className="mt-1.5 text-[11px] text-mist">已賣回，NFT 已燒毀，{fmtMoney(item.buyback)} 已回錢包。</div>
               ) : null}
             </div>
           ))}

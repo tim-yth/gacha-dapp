@@ -1,4 +1,5 @@
 import { useStore } from '../store';
+import { fmtMoney } from '../format';
 import { Glass, PageHeader } from '../components/ui';
 import { Icon } from '../components/icons';
 
@@ -23,7 +24,7 @@ export default function Records() {
                   <span className="text-xs text-mist">{new Date(r.time).toLocaleString('zh-TW')}</span>
                 </div>
                 <div className="text-xs text-mist mt-1">
-                  {r.result} · 開局 {r.amount} USDT · 回購 {r.buyback} USDT
+                  {r.result} · 開局 {fmtMoney(r.amount)} USDT · 回購 {fmtMoney(r.buyback)} USDT
                 </div>
               </div>
             </Glass>

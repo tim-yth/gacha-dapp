@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fmtMoney, fmtMult } from '../format';
 import { useStore } from '../store';
 import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
 import { sfx } from '../sound';
@@ -69,7 +70,7 @@ export default function Dice() {
         } else {
           play('win');
           const back = Math.round(amount * payout * 100) / 100;
-          setMsg('擲出 ' + r + '，達標！回購倍率 ' + payout + 'x，回購 ' + back + ' USDT。');
+          setMsg('擲出 ' + r + '，達標！回購倍率 ' + fmtMult(payout) + '，回購 ' + fmtMoney(back) + ' USDT。');
           window.setTimeout(() => openPack('骰子寶箱', amount, payout, '擲出 ' + r + '，達標 ' + payout + 'x'), 500);
         }
       }
@@ -78,7 +79,7 @@ export default function Dice() {
 
   return (
     <div className="game">
-      <PageHeader title="骰子寶箱" sub={`餘額 ${balance} USDT · 擲出小於目標點數即達標`} />
+      <PageHeader title="骰子寶箱" sub="擲出小於目標點數即達標" />
       <div className="game-stage">
         <div className="die-scene">
           <div className="die" data-rolling={rolling}>
@@ -102,7 +103,7 @@ export default function Dice() {
       <div className="action-bar glass-strong">
         <div className="flex justify-between text-sm" style={{ fontWeight: 600 }}>
           <span>勝率 {chance}%</span>
-          <span style={{ color: 'var(--color-gold-300)' }}>達標倍率 {payout}x</span>
+          <span style={{ color: 'var(--color-gold-300)' }}>達標倍率 {fmtMult(payout)}</span>
         </div>
         <input
           type="range" min={10} max={90} value={chance}
@@ -115,9 +116,10 @@ export default function Dice() {
         <div className="t-caption" style={{ color: 'var(--color-mist)' }}>開局金額</div>
         <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
         <Btn className="w-full" onClick={playGame} disabled={rolling || balance < amount}>
-          {rolling ? '擲骰中…' : '擲骰 · ' + amount + ' USDT'}
+          {rolling ? '擲骰中…' : '擲骰 · ' + fmtMoney(amount) + ' USDT'}
         </Btn>
-        <p className="t-sub" style={{ fontSize: 12 }}>達標回購 = 下注 × {payout}x，沒達標回購 0</p>
+        <p className="t-sub" style={{ fontSize: 12 }}>達標回購 = 下注 × {fmtMult(payout)}，沒達標回購 0</p>
+        <p className="t-sub" style={{ fontSize: 12 }}>RTP 90.00% · 莊家優勢 10.00%</p>
       </div>
     </div>
   );

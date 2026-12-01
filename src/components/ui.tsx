@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { fmtMoney } from '../format';
 import type { ReactNode } from 'react';
 import { AMOUNTS, CHAINS, RARITY_META } from '../data';
 import type { GameCard, Rarity } from '../data';
@@ -124,8 +125,8 @@ export function Pnl() {
         <span className="t-sub">已實現</span>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center mt-3">
-        <div><div className="t-body t-num" style={{ fontWeight: 700 }}>{spent} USDT</div><div className="t-sub">總投入</div></div>
-        <div><div className="t-body t-num" style={{ fontWeight: 700 }}>{earned} USDT</div><div className="t-sub">總回購</div></div>
+        <div><div className="t-body t-num" style={{ fontWeight: 700 }}>{fmtMoney(spent)} USDT</div><div className="t-sub">總投入</div></div>
+        <div><div className="t-body t-num" style={{ fontWeight: 700 }}>{fmtMoney(earned)} USDT</div><div className="t-sub">總回購</div></div>
         <div><div className="t-body t-num" style={{ fontWeight: 700 }}>{pnl.winRate}%</div><div className="t-sub">勝率 · {plays} 局</div></div>
       </div>
       <p className="t-sub mt-3" style={{ textAlign: 'center' }}>
@@ -327,13 +328,13 @@ export function RevealModal() {
           </div>
           <div className="grid grid-cols-3 gap-2 mt-3 text-center">
             <div><div className="t-sub">開局金額</div><div className="t-body t-num" style={{ fontWeight: 600 }}>{amount} USDT</div></div>
-            <div><div className="t-sub">回購價</div><div className="t-body t-num" style={{ fontWeight: 600, color: 'var(--color-gold-300)' }}>{buyback} USDT</div></div>
+            <div><div className="t-sub">回購價</div><div className="t-body t-num" style={{ fontWeight: 600, color: 'var(--color-gold-300)' }}>{fmtMoney(buyback)} USDT</div></div>
             <div><div className="t-sub">剩餘時間</div><div className="t-body t-num" style={{ fontWeight: 600 }}>{fmtCountdown(reveal.expiresAt)}</div></div>
           </div>
           <p className="t-sub mt-3" style={{ textAlign: 'center' }}>72 小時內可按回購價賣回；逾期 NFT 自動轉入你的錢包。</p>
         </div>
         <div className="flex gap-2">
-          <Btn className="flex-1" onClick={() => { sfx('coin'); sellBack(reveal.uid); }}>賣回 +{buyback} USDT</Btn>
+          <Btn className="flex-1" onClick={() => { sfx('coin'); sellBack(reveal.uid); }}>賣回 +{fmtMoney(buyback)} USDT</Btn>
           <Btn variant="ghost" className="flex-1" onClick={() => keepCard(reveal.uid)}>保留收藏</Btn>
         </div>
         <button onClick={close} className="btn btn-quiet w-full mt-1">稍後在「我的收藏」決定</button>

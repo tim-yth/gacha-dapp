@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { fmtMoney, fmtMult } from '../format';
 import { useStore } from '../store';
 import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
 import { crashPoint } from '../data';
@@ -53,7 +54,7 @@ export default function Crash() {
         setMsg('火箭在 ' + cpRef.current.toFixed(2) + 'x 爆掉了，沒領取，回購 0 USDT。');
         window.setTimeout(() => openPack('火箭開箱', amount, 0, '爆點 ' + cpRef.current.toFixed(2) + 'x，未領取'), 600);
       }
-    }, 120);
+    }, 100);
   }
 
   function cashOut() {
@@ -62,7 +63,7 @@ export default function Crash() {
     play('cashout');
     const m = mult;
     const back = Math.round(amount * m * 100) / 100;
-    setMsg('在 ' + m.toFixed(2) + 'x 領取！回購 ' + back + ' USDT，正在開卡盒…');
+    setMsg('在 ' + fmtMult(m) + ' 領取！回購 ' + fmtMoney(back) + ' USDT，正在開卡盒…');
     window.setTimeout(() => openPack('火箭開箱', amount, m, m.toFixed(2) + 'x 領取'), 500);
   }
 
@@ -73,13 +74,13 @@ export default function Crash() {
     return (i === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1);
   }).join(' ');
   // 火箭位置：沿曲線走，x 由局數推進，y 由倍率決定
-  const rx = Math.min(300, 20 + (pts.length - 1) * 2.4);
+  const rx = Math.min(280, 20 + (pts.length - 1) * 2.4);
   const ry = 150 - (Math.min(mult, 8) / 8) * 140;
-  const tilt = status === 'flying' ? -32 : 0;
+  const tilt = status === 'flying' ? -24 - Math.min(36, mult * 2) : 0;
 
   return (
     <div className="game">
-      <PageHeader title="火箭開箱" sub={`餘額 ${balance} USDT`} />
+      <PageHeader title="火箭開箱" sub="倍率上升，隨時領取 · 爆點隨機" />
       <div className="game-stage">
         <div className="t-hero-num t-num text-center" style={{ color: status === 'flying' ? 'var(--color-gold-300)' : exploded ? '#E0806F' : undefined }}>
           {mult.toFixed(2)}x
@@ -128,13 +129,14 @@ export default function Crash() {
           <div className="t-caption" style={{ color: 'var(--color-mist)' }}>開局金額</div>
           <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
           <Btn className="w-full" onClick={() => { play('click'); start(); }} disabled={balance < amount}>
-            {status === 'done' ? '再開一局' : '點火升空 · ' + amount + ' USDT'}
+            {status === 'done' ? '再開一局' : '點火升空 · ' + fmtMoney(amount) + ' USDT'}
           </Btn>
           <p className="t-sub" style={{ fontSize: 12 }}>領取幾倍，回購就是下注 × 幾倍</p>
+          <p className="t-sub" style={{ fontSize: 12 }}>RTP 90.00% · 莊家優勢 10.00%</p>
         </div>
       ) : (
         <div className="action-bar glass-strong">
-          <Btn className="w-full" onClick={cashOut}>領取 {mult.toFixed(2)}x 開箱</Btn>
+          <Btn className="w-full" onClick={cashOut}>領取 {fmtMult(mult)} 開箱</Btn>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { fmtMoney, fmtMult } from '../format';
 import { useStore } from '../store';
 import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
 import { plinkoTable } from '../data';
@@ -69,7 +70,7 @@ export default function Plinko() {
         const back = Math.round(amount * m * 100) / 100;
         const win = m >= 1;
         play(win ? 'win' : 'lose');
-        setMsg('球落在 ' + m + 'x 格，回購 ' + back + ' USDT，正在開卡盒…');
+        setMsg('球落在 ' + fmtMult(m) + ' 格，回購 ' + fmtMoney(back) + ' USDT，正在開卡盒…');
         window.setTimeout(() => openPack('彈珠掉落', amount, m, '落格 ' + m + 'x'), 600);
         return;
       }
@@ -89,7 +90,7 @@ export default function Plinko() {
 
   return (
     <div className="game">
-      <PageHeader title="彈珠掉落" sub={`餘額 ${balance} USDT · 落格幾倍，回購就是下注 × 幾倍`} />
+      <PageHeader title="彈珠掉落" sub="落格幾倍，回購就是下注 × 幾倍" />
       <div className="game-stage">
         <div className="plinko-board">
           <svg viewBox="0 0 320 190" className="plinko-svg" aria-hidden="true">
@@ -154,9 +155,10 @@ export default function Plinko() {
         <div className="t-caption" style={{ color: 'var(--color-mist)' }}>開局金額</div>
         <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
         <Btn className="w-full" onClick={drop} disabled={falling || balance < amount}>
-          {falling ? '掉落中…' : '投一顆彈珠 · ' + amount + ' USDT'}
+          {falling ? '掉落中…' : '投一顆彈珠 · ' + fmtMoney(amount) + ' USDT'}
         </Btn>
         <p className="t-sub" style={{ fontSize: 12 }}>落格倍率愈高、落中機率愈低</p>
+        <p className="t-sub" style={{ fontSize: 12 }}>RTP 89.58%–90.14% · 莊家優勢 9.86%–10.42%（依排數與風險）</p>
       </div>
     </div>
   );

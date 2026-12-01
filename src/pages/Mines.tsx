@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fmtMoney, fmtMult } from '../format';
 import { useStore } from '../store';
 import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
 import { Icon } from '../components/icons';
@@ -60,7 +61,7 @@ export default function Mines() {
       play('gem');
       const c = nb.filter((t) => t.opened).length;
       const m = minesMult(mineCount, c);
-      setMsg('安全！已挖 ' + c + ' 格，收手倍率 ' + m + 'x，可繼續或收手。');
+      setMsg('安全！已挖 ' + c + ' 格，收手倍率 ' + fmtMult(m) + '，可繼續或收手。');
     }
   }
 
@@ -68,7 +69,7 @@ export default function Mines() {
     setOver(true);
     play('cashout');
     const back = Math.round(amount * mult * 100) / 100;
-    const result = '安全挖出 ' + opened + ' 格，收手倍率 ' + mult + 'x，回購 ' + back + ' USDT';
+    const result = '安全挖出 ' + opened + ' 格，收手倍率 ' + fmtMult(mult) + '，回購 ' + fmtMoney(back) + ' USDT';
     setMsg(result);
     window.setTimeout(() => openPack('尋寶挖礦', amount, mult, result), 500);
   }
@@ -81,7 +82,7 @@ export default function Mines() {
 
   return (
     <div className="game">
-      <PageHeader title="尋寶挖礦" sub={`餘額 ${balance} USDT`} />
+      <PageHeader title="尋寶挖礦" sub="5×5 棋盤，隨時收手" />
       <div className="game-stage" style={{ justifyContent: 'flex-start', paddingTop: 4 }}>
         {started && board.length > 0 ? (
           <div className="mines-grid" data-shake={hitMine}>
@@ -120,7 +121,7 @@ export default function Mines() {
         {started ? (
           <div className="flex justify-between mt-4">
             <span className="t-sub">已挖 {opened} 格</span>
-            <span className="t-body t-num" style={{ fontWeight: 700, color: 'var(--color-gold-300)' }}>收手約 {mult}x</span>
+            <span className="t-body t-num" style={{ fontWeight: 700, color: 'var(--color-gold-300)' }}>收手約 {fmtMult(mult)}</span>
           </div>
         ) : null}
       </div>
@@ -138,12 +139,13 @@ export default function Mines() {
           <div className="t-caption" style={{ color: 'var(--color-mist)' }}>開局金額</div>
           <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
           <Btn className="w-full" onClick={start} disabled={balance < amount}>
-            {over ? '再挖一局' : '開始挖礦 · ' + amount + ' USDT'}
+            {over ? '再挖一局' : '開始挖礦 · ' + fmtMoney(amount) + ' USDT'}
           </Btn>
+          <p className="t-sub" style={{ fontSize: 12 }}>RTP ≤90.00% · 莊家優勢 ≥10.00%（收手倍率上限 10.00x）</p>
         </div>
       ) : (
         <div className="action-bar glass-strong">
-          <Btn className="w-full" onClick={cashOut} disabled={opened === 0}>收手開箱（{opened} 格 · 約 {mult}x）</Btn>
+          <Btn className="w-full" onClick={cashOut} disabled={opened === 0}>收手開箱（{opened} 格 · 約 {fmtMult(mult)}）</Btn>
         </div>
       )}
     </div>

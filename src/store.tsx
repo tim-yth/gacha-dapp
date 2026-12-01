@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { cents } from './format';
 import type { ReactNode } from 'react';
 import { drawCardForMult, fakeHash, tierForMult, uid } from './data';
 import type { GameCard, Rarity } from './data';
@@ -186,7 +187,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       };
       setState((s) => ({
         ...s,
-        balance: s.balance - amount,
+        balance: cents(s.balance - amount),
         spent: s.spent + amount,
         plays: s.plays + 1,
         collection: [item, ...s.collection],
@@ -201,8 +202,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!item || item.status !== 'escrow') return s;
         return {
           ...s,
-          balance: s.balance + item.buyback,
-          earned: s.earned + item.buyback,
+          balance: cents(s.balance + item.buyback),
+          earned: cents(s.earned + item.buyback),
           collection: s.collection.map((c) => (c.uid === uidStr ? { ...c, status: 'sold' as const } : c)),
         };
       });

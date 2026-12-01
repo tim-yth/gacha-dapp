@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { fmtMoney } from '../format';
 import { useStore } from '../store';
 import { Icon } from '../components/icons';
 import { setMuted } from '../sound';
@@ -18,8 +19,8 @@ export default function Me() {
         <div className="t-caption" style={{ color: 'var(--color-mist)', marginBottom: 10 }}>我的戰績</div>
         <div className="grid grid-cols-3 gap-2 text-center">
           <div><div className="t-hero-num t-num" style={{ fontSize: 26 }}>{plays}</div><div className="t-sub">開局</div></div>
-          <div><div className="t-hero-num t-num" style={{ fontSize: 26 }}>{spent}</div><div className="t-sub">已花 USDT</div></div>
-          <div><div className="t-hero-num t-num" style={{ fontSize: 26 }}>{earned}</div><div className="t-sub">已回購 USDT</div></div>
+          <div><div className="t-hero-num t-num" style={{ fontSize: 26 }}>{fmtMoney(spent)}</div><div className="t-sub">已花 USDT</div></div>
+          <div><div className="t-hero-num t-num" style={{ fontSize: 26 }}>{fmtMoney(earned)}</div><div className="t-sub">已回購 USDT</div></div>
         </div>
       </div>
 
@@ -28,7 +29,7 @@ export default function Me() {
           <span className="icon-tile"><Icon name="wallet" size={20} /></span>
           <span style={{ flex: 1 }}>
             <span className="t-body" style={{ fontWeight: 600, display: 'block' }}>{connected ? walletName : '尚未連接錢包'}</span>
-            <span className="t-sub t-num">{connected ? `${address} · 餘額 ${balance} USDT · ${chain.toUpperCase()}` : '連接錢包後即可開局'}</span>
+            <span className="t-sub t-num">{connected ? `${address} · 餘額 ${fmtMoney(balance)} USDT · ${chain.toUpperCase()}` : '連接錢包後即可開局'}</span>
           </span>
           <Icon name="chevron" size={18} />
         </button>

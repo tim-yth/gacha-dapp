@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fmtMoney } from '../format';
 import { useStore } from '../store';
 import { AmountPicker, Btn, NeedWallet, PageHeader } from '../components/ui';
 import { Icon } from '../components/icons';
@@ -33,20 +34,20 @@ function handValue(cards: CardT[]): { total: number; soft: boolean } {
 
 type Phase = 'idle' | 'playing' | 'dealer' | 'done';
 
-/** 回購倍率（已含莊家優勢，蒙地卡羅 60 萬局驗證期望值 0.905x）：
+/** 回購倍率（已含莊家優勢，蒙地卡羅 60 萬局驗證期望值約 0.9025x，4 次結果 0.9004x–0.9050x）：
  *  輸 / 爆牌 0x · 平手 1x · 贏 17–19 點 1.3x · 20 點 2x · 21 點 / Blackjack 3x */
 function multFor(p: CardT[], dl: CardT[], bj: boolean): { mult: number; result: string } {
   const pv = handValue(p);
   const dv = handValue(dl);
-  if (bj || pv.total === 21) return { mult: 3, result: '21 點！回購倍率 3x' };
+  if (bj || pv.total === 21) return { mult: 3, result: '21 點！回購倍率 3.00x' };
   if (pv.total > 21) return { mult: 0, result: '爆牌 ' + pv.total + ' 點，輸了，只拿到普通卡' };
   if (dv.total > 21) {
-    if (pv.total === 20) return { mult: 2, result: '莊家爆牌，你 20 點，回購倍率 2x' };
-    return { mult: 1.3, result: '莊家爆牌，你 ' + pv.total + ' 點，回購倍率 1.3x' };
+    if (pv.total === 20) return { mult: 2, result: '莊家爆牌，你 20 點，回購倍率 2.00x' };
+    return { mult: 1.3, result: '莊家爆牌，你 ' + pv.total + ' 點，回購倍率 1.30x' };
   }
-  if (pv.total === 20) return { mult: 2, result: '20 點勝莊家，回購倍率 2x' };
-  if (pv.total > dv.total) return { mult: 1.3, result: pv.total + ' 點勝莊家 ' + dv.total + ' 點，回購倍率 1.3x' };
-  if (pv.total === dv.total) return { mult: 1, result: '平手 ' + pv.total + ' 點，回購倍率 1x' };
+  if (pv.total === 20) return { mult: 2, result: '20 點勝莊家，回購倍率 2.00x' };
+  if (pv.total > dv.total) return { mult: 1.3, result: pv.total + ' 點勝莊家 ' + dv.total + ' 點，回購倍率 1.30x' };
+  if (pv.total === dv.total) return { mult: 1, result: '平手 ' + pv.total + ' 點，回購倍率 1.00x' };
   return { mult: 0, result: pv.total + ' 點輸莊家 ' + dv.total + ' 點，只拿到普通卡' };
 }
 
@@ -100,7 +101,7 @@ export default function Blackjack() {
     const { mult, result } = multFor(p, cur, bj);
     play(mult >= 2 ? 'win' : mult >= 1 ? 'push' : 'lose');
     const stake = doubled ? amount * 2 : amount;
-    setMsg(result + ' · 回購 ' + Math.round(stake * mult * 100) / 100 + ' USDT，正在開卡盒…');
+    setMsg(result + ' · 回購 ' + fmtMoney(stake * mult) + ' USDT，正在開卡盒…');
     setPhase('done');
     window.setTimeout(() => { openPack('21 點開卡', stake, mult, result); }, 700);
   }
@@ -120,7 +121,7 @@ export default function Blackjack() {
   function stand() { finish(player, dealer, deck, false); }
 
   function doubleDown() {
-    if (balance < amount * 2) { setMsg('加倍需要 ' + amount * 2 + ' USDT，餘額不足。'); return; }
+    if (balance < amount * 2) { setMsg('加倍需要 ' + fmtMoney(amount * 2) + ' USDT，餘額不足。'); return; }
     play('deal');
     setDoubled(true);
     const d = [...deck];
@@ -134,7 +135,8 @@ export default function Blackjack() {
     return (
       <div className="deal-zone" data-zone={zone}>
         {cards.map((c, i) => {
-          const x = (i - (n - 1) / 2) * 36;
+          const step = n > 4 ? 28 : 36;
+          const x = (i - (n - 1) / 2) * step;
           const r = (i - (n - 1) / 2) * 4;
           const red = c.suit === 'heart' || c.suit === 'diamond';
           const faceDown = hidden && i === 1;
@@ -167,7 +169,7 @@ export default function Blackjack() {
 
   return (
     <div className="game">
-      <PageHeader title="21 點開卡" sub={`莊家 17 停牌 · Blackjack 3x · 餘額 ${balance} USDT`} />
+      <PageHeader title="21 點開卡" sub="莊家 17 停牌 · Blackjack 3.00x" />
       <div className="game-stage">
         {/* 發牌區：上為莊家、下為玩家，右上角是星匣牌靴（牌從這裡一張張飛出來） */}
         <div className="table-felt">
@@ -195,9 +197,10 @@ export default function Blackjack() {
           <div className="t-caption" style={{ color: 'var(--color-mist)' }}>開局金額</div>
           <AmountPicker amount={amount} setAmount={setAmount} balance={balance} />
           <Btn className="w-full" onClick={() => { play('click'); deal(); }} disabled={balance < amount}>
-            {phase === 'done' ? '再開一局' : '發牌 · ' + amount + ' USDT'}
+            {phase === 'done' ? '再開一局' : '發牌 · ' + fmtMoney(amount) + ' USDT'}
           </Btn>
-          <p className="t-sub" style={{ fontSize: 12 }}>輸 / 爆牌 0x · 平手 1x · 贏 1.3x · 20 點 2x · 21 點 3x（回購 = 下注 × 倍率）</p>
+          <p className="t-sub" style={{ fontSize: 12 }}>輸 / 爆牌 0.00x · 平手 1.00x · 贏 1.30x · 20 點 2.00x · 21 點 3.00x（回購 = 下注 × 倍率）</p>
+          <p className="t-sub" style={{ fontSize: 12 }}>RTP 約 90.25% · 莊家優勢 約 9.75%（60 萬局模擬，4 次結果 90.04%–90.50%）</p>
         </div>
       ) : (
         <div className="action-bar glass-strong">
