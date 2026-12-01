@@ -1,0 +1,363 @@
+/* Playing cards and card-table pieces (shared by the card games). */
+@layer components {
+  :root {
+    --pc-face: light-dark(#ffffff, #f1f1f4);
+    --pc-red: #d70015;
+    --pc-black: #1d1d1f;
+  }
+
+  /* ---- card ---- */
+  .pc {
+    --pc-r: calc(var(--card-w, 72px) * 0.075);
+    position: relative;
+    width: var(--card-w, 72px);
+    aspect-ratio: 5 / 7;
+    perspective: calc(var(--card-w, 72px) * 9);
+    flex-shrink: 0;
+  }
+  .pc-flip {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transition: transform var(--spring-smooth-ms) var(--spring-smooth);
+  }
+  .pc[data-face="down"] .pc-flip {
+    transform: rotateY(180deg);
+  }
+  .pc-side {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--pc-r);
+    overflow: hidden;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    box-shadow:
+      inset 0 0 0 0.5px rgba(0, 0, 0, 0.16),
+      0 1px 1.5px rgba(0, 0, 0, 0.22),
+      0 calc(var(--card-w, 72px) * 0.05) calc(var(--card-w, 72px) * 0.16) rgba(0, 0, 0, 0.26);
+  }
+  .pc-front {
+    background: var(--pc-face);
+  }
+  .pc-back {
+    transform: rotateY(180deg);
+  }
+  .pc-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .pc-paper {
+    fill: var(--pc-face);
+  }
+  .pc-index {
+    font-family: var(--font-rounded);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .pc-court {
+    font-family: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+    font-weight: 600;
+  }
+  .pc-back-art {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.2) 0, rgba(255, 255, 255, 0) 38%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 3.4c.2 2.2 1.2 3.2 3.4 3.4-2.2.2-3.2 1.2-3.4 3.4-.2-2.2-1.2-3.2-3.4-3.4 2.2-.2 3.2-1.2 3.4-3.4z' fill='%23fff' fill-opacity='.2'/%3E%3C/svg%3E") center / calc(var(--card-w, 72px) * 0.17) calc(var(--card-w, 72px) * 0.17),
+      linear-gradient(160deg, #3c9dff 0%, #0a74f0 48%, #0058c8 100%);
+    box-shadow:
+      inset 0 0 0 calc(var(--card-w, 72px) * 0.05) var(--pc-face),
+      inset 0 0 0 calc(var(--card-w, 72px) * 0.056) rgba(0, 0, 0, 0.1);
+  }
+  .pc-back-mark {
+    width: 40%;
+    height: auto;
+    filter: drop-shadow(0 1px 2px rgba(0, 40, 120, 0.35));
+  }
+  .pc[data-emphasis="win"] .pc-side {
+    box-shadow:
+      inset 0 0 0 0.5px rgba(0, 0, 0, 0.16),
+      0 0 0 calc(var(--card-w, 72px) * 0.03) color-mix(in srgb, var(--sys-yellow) 90%, transparent),
+      0 calc(var(--card-w, 72px) * 0.07) calc(var(--card-w, 72px) * 0.22) rgba(0, 0, 0, 0.32);
+  }
+  .pc[data-emphasis="dim"] {
+    filter: brightness(0.8) saturate(0.7);
+  }
+  .pc {
+    transition: opacity 360ms ease, filter 360ms ease;
+  }
+
+  /* ---- dealt card wrapper ---- */
+  .dealt {
+    position: relative;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .dealt-inner {
+    transition: translate 420ms var(--spring-smooth);
+  }
+  .dealt:has(.pc[data-emphasis="win"]) .dealt-inner {
+    translate: 0 calc(var(--card-w, 72px) * -0.08);
+  }
+
+  /* ---- hand ---- */
+  .hand {
+    --step: min(
+      calc(var(--card-w, 72px) * var(--spread, 0.56)),
+      calc((var(--hand-w, 84cqw) - var(--card-w, 72px)) / max(1, var(--n) - 1))
+    );
+    position: relative;
+    width: 100%;
+    height: calc(var(--card-w, 72px) * 1.4);
+  }
+  .hand-slot {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    margin-left: calc(var(--card-w, 72px) / -2);
+    translate: calc((var(--i) - (var(--n) - 1) / 2) * var(--step)) 0;
+    transition: translate 520ms var(--spring-smooth);
+  }
+  .hand[data-align="start"] {
+    width: var(--hand-w);
+  }
+  .hand[data-align="start"] .hand-slot {
+    left: 0;
+    margin-left: 0;
+    translate: calc(var(--i) * var(--step)) 0;
+  }
+  .dealt[data-sideways] {
+    z-index: 0;
+  }
+
+  .card-spot {
+    width: var(--card-w, 72px);
+    aspect-ratio: 5 / 7;
+    border-radius: calc(var(--card-w, 72px) * 0.075);
+    border: 1.5px dashed rgba(255, 255, 255, 0.28);
+    display: grid;
+    place-items: center;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: var(--text-footnote);
+    font-weight: 600;
+  }
+
+  /* ---- deck (cards are dealt from here) ---- */
+  .shoe {
+    --deck-w: calc(var(--card-w, 72px) * 0.56);
+    position: absolute;
+    width: var(--deck-w);
+    aspect-ratio: 5 / 7;
+    pointer-events: none;
+    rotate: -9deg;
+  }
+  .shoe-card {
+    --card-w: var(--deck-w);
+    position: absolute;
+    inset: 0;
+    border-radius: calc(var(--deck-w) * 0.08);
+    overflow: hidden;
+    translate: calc(var(--k) * -1.6px) calc(var(--k) * 1.6px);
+    box-shadow:
+      0 0.5px 0 rgba(255, 255, 255, 0.35) inset,
+      0 1px 1.5px rgba(0, 0, 0, 0.28),
+      0 calc(var(--k) * 1px + 2px) calc(var(--k) * 2px + 6px) rgba(0, 0, 0, 0.18);
+  }
+  .shoe-card .pc-back-mark {
+    width: 44%;
+  }
+  .shoe[data-hidden] {
+    visibility: hidden;
+  }
+
+  /* ---- total chip ---- */
+  .total-chip {
+    --chip-c: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: var(--r-capsule);
+    color: var(--chip-c);
+    background: rgba(0, 0, 0, 0.3);
+    box-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.24),
+      inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.5),
+      0 2px 10px rgba(0, 0, 0, 0.16);
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 300ms ease, color 300ms ease;
+  }
+  .total-chip-label {
+    font-size: var(--text-footnote);
+    font-weight: 600;
+    opacity: 0.78;
+  }
+  .total-chip-value {
+    font-family: var(--font-rounded);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-headline);
+    font-weight: 700;
+    letter-spacing: var(--track-footnote);
+  }
+  .total-chip[data-tone="win"] {
+    background: color-mix(in srgb, var(--sys-green) 82%, #000);
+  }
+  .total-chip[data-tone="loss"] {
+    background: color-mix(in srgb, var(--sys-red) 78%, #000);
+  }
+  .total-chip[data-tone="push"] {
+    background: rgba(255, 255, 255, 0.24);
+  }
+  .total-chip[data-tone="accent"] {
+    background: rgba(255, 255, 255, 0.92);
+    color: #1d1d1f;
+  }
+
+  /* ---- printed felt text ---- */
+  .table-print {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .table-print-text {
+    fill: rgba(255, 255, 255, 0.5);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+  .table-print-sub {
+    fill: rgba(255, 255, 255, 0.36);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+  }
+  .table-print-line {
+    stroke: rgba(255, 255, 255, 0.16);
+    stroke-width: 1;
+  }
+
+  .deal-area {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+:root[data-motion="reduced"] .pc-flip,
+:root[data-motion="reduced"] .hand-slot,
+:root[data-motion="reduced"] .dealt-inner {
+  transition-duration: 1ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-flip,
+  .hand-slot,
+  .dealt-inner {
+    transition-duration: 1ms;
+  }
+}
+
+@layer components {
+  /* ---- result badge ---- */
+  .result-badge {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 10px 22px 11px;
+    border-radius: 22px;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.34);
+    box-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.24),
+      inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.5),
+      0 8px 28px rgba(0, 0, 0, 0.22);
+    pointer-events: none;
+  }
+  .result-badge-mult {
+    font-family: var(--font-rounded);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(28px, 10cqw, 40px);
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .result-badge-title {
+    font-size: var(--text-subhead);
+    line-height: var(--leading-subhead);
+    font-weight: 600;
+    opacity: 0.88;
+  }
+  .result-badge[data-tone="win"] .result-badge-mult {
+    color: light-dark(#5cf08a, #4ee57d);
+  }
+  .result-badge[data-tone="loss"] .result-badge-mult {
+    color: #ff9a9e;
+  }
+}
+
+@layer components {
+  .total-chip[data-tint][data-tone="neutral"] {
+    background: color-mix(in srgb, var(--chip-tint) 70%, #000);
+  }
+  .total-chip[data-tint][data-tone="accent"] {
+    background: #fff;
+    color: color-mix(in srgb, var(--chip-tint) 80%, #000);
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--chip-tint) 55%, transparent),
+      0 6px 18px rgba(0, 0, 0, 0.25);
+  }
+
+  /* ---- rules text inside the info sheet ---- */
+  .cards-rules {
+    display: grid;
+    gap: 10px;
+    font-size: var(--text-subhead);
+    line-height: var(--leading-subhead);
+    color: var(--label);
+  }
+  .cards-rules p {
+    text-wrap: pretty;
+  }
+  .cards-rules-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-subhead);
+  }
+  .cards-rules-table td {
+    padding: 7px 0;
+    border-bottom: 0.5px solid var(--separator);
+  }
+  .cards-rules-table tr:last-child td {
+    border-bottom: 0;
+  }
+  .cards-rules-table td:last-child {
+    text-align: right;
+    font-family: var(--font-rounded);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+}
+
+@layer components {
+  /* "your bet" tag next to a side's chip */
+  .bet-tag {
+    height: 22px;
+    padding: 0 8px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: var(--r-capsule);
+    font-size: var(--text-caption1);
+    font-weight: 700;
+    white-space: nowrap;
+    color: #1d1d1f;
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  }
+}

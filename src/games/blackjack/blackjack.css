@@ -1,0 +1,33 @@
+/* 21 點開卡 table layout */
+@layer components {
+  .bj {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    justify-items: center;
+    align-items: center;
+    padding: max(4cqh, 12px) 0 max(3.5cqh, 10px);
+  }
+  .bj-zone {
+    display: grid;
+    justify-items: center;
+    gap: max(1.6cqh, 8px);
+    width: 100%;
+    transition: opacity 220ms ease, translate 260ms var(--ease-out);
+  }
+  .bj-zone[data-clearing] {
+    opacity: 0;
+    translate: 0 1.5cqh;
+  }
+  .bj-spots {
+    display: flex;
+    gap: calc(var(--card-w) * 0.16);
+    height: calc(var(--card-w) * 1.4);
+    opacity: 0.9;
+  }
+  .bj-mid {
+    width: min(84cqw, 340px);
+    display: grid;
+    place-items: center;
+    min-height: 0;
+  }
+}

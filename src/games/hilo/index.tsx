@@ -1,4 +1,177 @@
-// hilo game screen — placeholder, replaced by the game's owner (see docs/rebuild/BRIEF.md).
-export default function Game() {
-  return <div style={{ padding: 24 }}>準備中</div>;
+// 猜大小 screen: first card → guess higher / lower (same rank redraws) → cash out any time after a win.
+import { useEffect, useRef, useState } from 'react';
+import type { RoundResponse } from '../../../shared/api-types';
+import type { HiloView } from '../../../shared/games/hilo';
+import { HILO_MAX_MULT, hiloStepMult } from '../../../shared/games/hilo';
+import { fmtMoney, fmtMult, fmtPct, GameScreen, sfx, useBet, useRound } from '../../game-kit';
+import type { GameAction } from '../../game-kit';
+import { feltBackground, toneForMult, useAlive, wait } from '../_cards';
+import { EMPTY_HILO, HiloStage } from './Stage';
+import type { HiloTable } from './Stage';
+
+type Phase = 'idle' | 'dealing' | 'playing' | 'busy' | 'settling';
+
+const BACKGROUND = feltBackground('var(--sys-teal)', 0.74);
+
+function Rules() {
+  const rows = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+  return (
+    <div className="cards-rules">
+      <p>翻開一張牌後，猜下一張的點數比它大還是小（A 最小，K 最大，花色不算）。猜對倍率就乘上這一步的倍率，可以繼續猜，也可以按「領取」帶走目前的倍率；猜錯這一局就結束。</p>
+      <p>下一張和目前點數一樣時不算輸贏，直接換這張繼續猜。每一張都從完整的一副 52 張牌抽出。至少猜對一次才能領取；倍率到 {HILO_MAX_MULT.toFixed(2)}x 會自動領取。</p>
+      <p>每一步的倍率 = 0.99 ÷ 猜對的機率（同點數重抽，所以機率以另外 12 種點數計）。</p>
+      <table className="cards-rules-table">
+        <tbody>
+          {rows.map((k) => (
+            <tr key={k}>
+              <td>有 {k} 種點數算猜對（勝率 {fmtPct((k / 12) * 100)}）</td>
+              <td>{fmtMult(hiloStepMult(13 - k, 'hi'))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function tableFromView(v: HiloView, dealt: boolean): HiloTable {
+  const n = v.history.length;
+  return {
+    ...EMPTY_HILO,
+    top: { id: `h${n}`, card: v.card, faceUp: true, dealt },
+    rank: v.card.rank,
+    mult: v.mult,
+    level: v.level,
+    history: v.history.slice(0, -1),
+  };
+}
+
+export default function HiloScreen() {
+  const bet = useBet('hilo');
+  const round = useRound<HiloView>('hilo');
+  const alive = useAlive();
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [table, setTableState] = useState<HiloTable>(EMPTY_HILO);
+  const tableRef = useRef(table);
+  const setTable = (fn: (t: HiloTable) => HiloTable) => {
+    tableRef.current = fn(tableRef.current);
+    setTableState(tableRef.current);
+  };
+  /** Steps seen so far, used to key each new card. */
+  const steps = useRef(0);
+
+  // Resume a round that is still in progress (on open, or handed back when a start was refused).
+  const shownPlay = useRef<string | null>(null);
+  useEffect(() => {
+    const r = round.round;
+    if (!r || r.done || phase !== 'idle' || shownPlay.current === r.play.id) return;
+    shownPlay.current = r.play.id;
+    steps.current = r.view.history.length;
+    setTable(() => tableFromView(r.view, false));
+    setPhase('playing');
+  }, [round.round, phase]);
+
+  async function settle(r: RoundResponse<HiloView>) {
+    const v = r.view;
+    const mult = v.payoutMult ?? 0;
+    const title = v.end === 'lose' ? '猜錯了' : v.end === 'limit' ? '到達最高倍率，自動領取' : `連對 ${v.level} 次，領取`;
+    setTable((t) => ({ ...t, history: v.history.slice(0, -1), result: { mult, title, tone: toneForMult(mult) } }));
+    await wait(520);
+    if (!alive.current) return;
+    setPhase('settling');
+    await round.finish(r);
+    if (alive.current) setPhase('idle');
+  }
+
+  async function start() {
+    if (phase !== 'idle' || round.busy || !bet.valid) return;
+    setPhase('dealing');
+    let r: RoundResponse<HiloView>;
+    try {
+      r = await round.start({});
+    } catch {
+      if (alive.current) setPhase('idle');
+      return;
+    }
+    shownPlay.current = r.play.id;
+    if (tableRef.current.top) {
+      setTable((t) => ({ ...t, clearing: true }));
+      await wait(230);
+    }
+    steps.current = r.view.history.length;
+    setTable(() => ({ ...tableFromView(r.view, true), rank: null }));
+    sfx('deal');
+    await wait(620);
+    if (!alive.current) return;
+    setTable((t) => ({ ...t, rank: r.view.card.rank }));
+    setPhase('playing');
+  }
+
+  async function act(type: 'hi' | 'lo' | 'cashout') {
+    if (phase !== 'playing' || round.busy) return;
+    setPhase('busy');
+    let r: RoundResponse<HiloView>;
+    try {
+      r = await round.act({ type });
+    } catch {
+      if (alive.current) setPhase('playing');
+      return;
+    }
+    const v = r.view;
+    if (type !== 'cashout') {
+      const last = v.history[v.history.length - 1];
+      steps.current += 1;
+      // The new card comes face down onto the current one, then turns over.
+      setTable((t) => ({ ...t, flash: null, under: t.top ? { ...t.top, dealt: false } : null, top: { id: `h${steps.current}`, card: null, faceUp: false, dealt: true } }));
+      sfx('deal');
+      await wait(470);
+      if (!alive.current) return;
+      setTable((t) => ({ ...t, top: t.top ? { ...t.top, card: v.card, faceUp: true } : t.top }));
+      sfx('flip');
+      await wait(360);
+      setTable((t) => ({
+        ...t,
+        under: null,
+        rank: v.card.rank,
+        mult: last.result === 'lose' ? t.mult : v.mult,
+        level: v.level,
+        flash: last.result === 'start' ? null : last.result,
+        history: v.history.slice(0, -1),
+        top: t.top ? { ...t.top, emphasis: last.result === 'lose' ? 'dim' : last.result === 'win' ? 'win' : null } : t.top,
+      }));
+      if (last.result === 'win') sfx('ping');
+      await wait(last.result === 'win' ? 380 : 260);
+      setTable((t) => ({ ...t, top: t.top ? { ...t.top, emphasis: last.result === 'lose' ? 'dim' : null } : t.top }));
+    }
+    if (!alive.current) return;
+    if (r.done) await settle(r);
+    else setPhase('playing');
+  }
+
+  const amount = bet.amount;
+  const view = round.round && !round.round.done ? round.round.view : null;
+  let actions: GameAction[];
+  if (phase === 'idle' || phase === 'settling' || (phase === 'dealing' && !view)) {
+    actions = [{ label: '發牌', detail: '猜對越多次，倍率越高', onPress: () => void start(), disabled: !bet.valid || phase !== 'idle', loading: phase === 'dealing' }];
+  } else {
+    const live = phase === 'playing' && !!view;
+    const hi = view?.hi ?? null;
+    const lo = view?.lo ?? null;
+    actions = [
+      { label: '猜大', tone: 'secondary', detail: hi ? `${fmtPct(hi.chance * 100)} · ${fmtMult(hi.stepMult)}` : '已經最大', onPress: () => void act('hi'), disabled: !live || !hi },
+      { label: '猜小', tone: 'secondary', detail: lo ? `${fmtPct(lo.chance * 100)} · ${fmtMult(lo.stepMult)}` : '已經最小', onPress: () => void act('lo'), disabled: !live || !lo },
+      { label: '領取', tone: 'success', detail: view && view.level > 0 ? `回購 ${fmtMoney(amount * view.mult)}` : '猜對後可領', onPress: () => void act('cashout'), disabled: !live || !view?.canCashOut },
+    ];
+  }
+
+  return (
+    <GameScreen
+      gameId="hilo"
+      stage={<HiloStage table={table} />}
+      actions={actions}
+      roundActive={phase !== 'idle'}
+      rules={<Rules />}
+      stageBackground={BACKGROUND}
+    />
+  );
 }

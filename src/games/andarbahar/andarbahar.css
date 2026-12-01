@@ -1,0 +1,66 @@
+/* 安達巴哈 table layout */
+@layer components {
+  .ab {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    justify-items: center;
+    padding: max(4cqh, 12px) 4cqw max(3cqh, 10px);
+    gap: max(2.4cqh, 10px);
+  }
+  .ab-joker {
+    --card-w: min(19cqw, 17cqh);
+    display: grid;
+    justify-items: center;
+    gap: max(1.4cqh, 6px);
+    transition: opacity 220ms ease;
+  }
+  .ab-joker-card {
+    width: var(--card-w);
+    height: calc(var(--card-w) * 1.4);
+  }
+  .ab-rows {
+    display: grid;
+    gap: max(2cqh, 8px);
+    width: 100%;
+    transition: opacity 220ms ease;
+  }
+  .ab-joker[data-clearing],
+  .ab-rows[data-clearing] {
+    opacity: 0;
+  }
+  .ab-row {
+    display: grid;
+    grid-template-columns: 22cqw 1fr;
+    align-items: center;
+    gap: 2cqw;
+  }
+  .ab-row-head {
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+  }
+  .ab-row-bet {
+    font-size: var(--text-caption2);
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.72);
+    padding-left: 4px;
+    min-height: 13px;
+  }
+  .ab-row-cards {
+    height: calc(var(--card-w) * 1.4);
+    display: flex;
+    align-items: center;
+  }
+  .ab-row-cards .card-spot {
+    opacity: 0.8;
+  }
+  .ab-row[data-state="lose"] .pc {
+    filter: brightness(0.8) saturate(0.7);
+  }
+  .ab-mid {
+    display: grid;
+    place-items: center;
+    width: min(84cqw, 340px);
+    min-height: 84px;
+  }
+}

@@ -1,0 +1,61 @@
+/* 龍虎鬥 table layout */
+@layer components {
+  .dt {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    padding: max(15cqh, 56px) 4cqw max(3cqh, 10px);
+  }
+  .dt-seats {
+    align-self: center;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    justify-items: center;
+    transition: opacity 220ms ease, translate 260ms var(--ease-out);
+  }
+  .dt-seats[data-clearing] {
+    opacity: 0;
+    translate: 0 1.5cqh;
+  }
+  .dt-seat {
+    display: grid;
+    justify-items: center;
+    gap: max(2cqh, 10px);
+  }
+  .dt-card {
+    width: var(--card-w);
+    height: calc(var(--card-w) * 1.4);
+  }
+  .dt-seat[data-state="lose"] .pc {
+    filter: brightness(0.8) saturate(0.7);
+  }
+  .dt-vs {
+    display: grid;
+    place-items: center;
+    width: 10cqw;
+  }
+  .dt-vs span {
+    font-family: var(--font-rounded);
+    font-weight: 800;
+    font-size: clamp(13px, 4cqw, 17px);
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.45);
+  }
+  .dt-bet {
+    min-height: 20px;
+    font-size: var(--text-caption1);
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0);
+    transition: color 200ms ease;
+  }
+  .dt-bet[data-on] {
+    color: rgba(255, 255, 255, 0.75);
+  }
+  .dt-mid {
+    display: grid;
+    place-items: center;
+    width: min(84cqw, 340px);
+    justify-self: center;
+    min-height: 84px;
+  }
+}

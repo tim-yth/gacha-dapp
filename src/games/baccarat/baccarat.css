@@ -1,0 +1,74 @@
+/* 百家樂 table layout */
+@layer components {
+  .bac {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    padding: max(15cqh, 56px) 4cqw max(3cqh, 10px);
+  }
+  .bac-sides {
+    align-self: center;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: start;
+    justify-items: center;
+    transition: opacity 220ms ease, translate 260ms var(--ease-out);
+  }
+  .bac-sides[data-clearing] {
+    opacity: 0;
+    translate: 0 1.5cqh;
+  }
+  .bac-divider {
+    width: 1px;
+    align-self: stretch;
+    margin: 4px 0 18%;
+    background: linear-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
+  }
+  .bac-side {
+    display: grid;
+    justify-items: center;
+    gap: max(1.8cqh, 8px);
+    width: 100%;
+  }
+  .bac-pair {
+    position: relative;
+    width: calc(var(--card-w) * 1.58);
+    height: calc(var(--card-w) * 1.4);
+  }
+  .bac-card {
+    position: absolute;
+    top: 0;
+    left: calc(var(--x) * var(--card-w) * 0.58);
+  }
+  .bac-spots {
+    display: flex;
+    gap: calc(var(--card-w) * 0.08);
+  }
+  .bac-spots .card-spot {
+    width: calc(var(--card-w) * 0.75);
+  }
+  .bac-third {
+    height: var(--card-w);
+    width: calc(var(--card-w) * 1.4);
+    display: grid;
+    place-items: center;
+  }
+  .bac-side[data-state="lose"] .pc {
+    filter: brightness(0.8) saturate(0.7);
+  }
+  .bac-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .bac-head .bet-tag {
+    position: absolute;
+    left: calc(100% + 6px);
+  }
+  .bac-mid {
+    display: grid;
+    place-items: center;
+    width: min(84cqw, 340px);
+    justify-self: center;
+    min-height: 84px;
+  }
+}
