@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.dev.vars
+!.dev.vars.example
+wrangler.toml
+!backend/wrangler.toml
+!contracts/hardhat.config.ts
+.DS_Store
+*.log
+coverage/
+artifacts/
+cache/
+typechain-types/

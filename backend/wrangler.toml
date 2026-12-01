@@ -1,0 +1,32 @@
+name = "gacha-dapp-api"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+compatibility_flags = ["nodejs_compat"]
+
+# 前端在 Cloudflare Pages（專案 gacha-dapp）；API 是獨立的 Workers 專案。
+# 部署前：wrangler d1 create gacha-dapp-db → 把 database_id 填到下面；
+# KV：wrangler kv namespace create CACHE / RATE_LIMIT → 填 id。
+# 密鑰一律 wrangler secret put，不進 repo：ADMIN_KEY、INDEXER_KEY、BSC_RPC_URL。
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gacha-dapp-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "CACHE"
+id = "00000000-0000-0000-0000-000000000000"
+
+[[kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "00000000-0000-0000-0000-000000000000"
+
+[vars]
+CHAIN_ID = "97"
+CHAIN_NAME = "bsc-testnet"
+POOL_CONTRACT = "0x0000000000000000000000000000000000000000"
+FRONTEND_ORIGIN = "https://gacha-dapp.pages.dev"
+
+[triggers]
+crons = ["*/5 * * * *"]

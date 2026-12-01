@@ -1,0 +1,1 @@
+{"bsc":{"BuybackVault":"","ChainlinkVRFAdapter":"","Collection":"","GameEngine":"","PoolManager":"","Redemption":"","Treasury":"","chainId":56},"bscTestnet":{"BuybackVault":"","ChainlinkVRFAdapter":"","Collection":"","GameEngine":"","PoolManager":"","Redemption":"","Treasury":"","chainId":97},"note":"部署後把地址填進來；前端只讀這份檔，禁止把地址寫死在頁面程式裡。主網地址未經審計與多簽確認前保持空白。"}
