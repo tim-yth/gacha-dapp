@@ -1,0 +1,210 @@
+// HTTP API contract between the app (src/api) and Pages Functions (server/).
+// All routes live under /api, same origin as the app; the session is an
+// httpOnly cookie. Money is USDT as a number with 2 decimals (the server keeps
+// integer cents). Times are epoch milliseconds.
+//
+// Success: { ok: true, ...body }   Failure: { ok: false, error: { code, message } }
+// `message` is zh-TW and safe to show to players as-is.
+import type { GameId } from './catalog';
+import type { Rarity } from './cards';
+
+export type ErrorCode =
+  | 'NO_SESSION' // 401: call POST /api/session (guest) or sign in
+  | 'BAD_INPUT' // 400: invalid params/action (message explains)
+  | 'INSUFFICIENT_FUNDS' // 402
+  | 'ROUND_ACTIVE' // 409: finish the active round of this game first (body.round has it)
+  | 'ROUND_OVER' // 409: action on a finished round
+  | 'NOT_FOUND' // 404
+  | 'LIMIT' // 400: amount outside min/max or max payout exceeded
+  | 'RATE_LIMITED' // 429
+  | 'COOLDOWN' // 429: faucet not ready (body.nextClaimAt)
+  | 'PAUSED' // 503: operator paused play
+  | 'GEO_BLOCKED' // 451
+  | 'SIGNATURE' // 401: wallet signature invalid/expired
+  | 'FORBIDDEN' // 403
+  | 'NOT_READY' // 503: game not available yet
+  | 'INTERNAL'; // 500
+
+export interface ApiError {
+  ok: false;
+  error: { code: ErrorCode; message: string };
+}
+
+// ---------- config & account ----------
+
+export interface ConfigDTO {
+  /** 'testnet': balances are test credits (free top-ups, no withdrawals). */
+  mode: 'testnet' | 'mainnet';
+  network: { chainId: number; name: string };
+  currency: 'USDT';
+  minBet: number;
+  maxBet: number;
+  /** Largest payout a single round may produce. */
+  maxPayout: number;
+  buybackHours: number;
+  faucet: { amount: number; cooldownMinutes: number } | null;
+  paused: boolean;
+}
+
+export interface StatsDTO {
+  /** Total staked (incl. doubles). */
+  wagered: number;
+  /** Total received from sell-backs. */
+  returned: number;
+  /** returned − wagered (realised P&L). */
+  net: number;
+  plays: number;
+  /** Rounds where payout > stake. */
+  wins: number;
+  /** Buyback value of cards still waiting to be sold back. */
+  pending: number;
+  pendingCount: number;
+}
+
+export interface AccountDTO {
+  id: string;
+  kind: 'guest' | 'wallet';
+  /** Checksummed address for wallet accounts. */
+  address: string | null;
+  /** Short display name, e.g. "訪客 4821" or "0x7a3f…9c2E". */
+  displayName: string;
+  balance: number;
+  stats: StatsDTO;
+  /** Next faucet claim time (testnet), null = available now. */
+  faucetNextAt: number | null;
+  createdAt: number;
+}
+
+export interface MeResponse { ok: true; account: AccountDTO; config: ConfigDTO }
+
+// ---------- rounds ----------
+
+export interface FairnessRef {
+  serverSeedHash: string;
+  clientSeed: string;
+  nonce: number;
+  /** Revealed once the player rotates seeds; null before. */
+  serverSeed: string | null;
+}
+
+export interface PlayDTO {
+  id: string;
+  game: GameId;
+  /** Base bet. */
+  amount: number;
+  /** Total stake (amount × stakeUnits). */
+  stake: number;
+  params: unknown;
+  status: 'active' | 'settled';
+  /** Payout ÷ stake, 2 decimals; null while active. */
+  mult: number | null;
+  /** Buyback value of the minted card (= amount × payoutMult); null while active. */
+  payout: number | null;
+  summary: string | null;
+  createdAt: number;
+  settledAt: number | null;
+  fairness: FairnessRef;
+}
+
+export type CardStatus = 'escrow' | 'sold' | 'kept' | 'expired';
+
+export interface CardDTO {
+  id: string;
+  /** Card face id from shared/cards.ts (c01…c20). */
+  cardId: string;
+  rarity: Rarity;
+  /** Buyback value (USDT). 0 = keepsake only. */
+  buyback: number;
+  /** escrow = can be sold back until expiresAt; kept = player kept it; expired = buyback window passed. */
+  status: CardStatus;
+  obtainedAt: number;
+  /** End of the buyback window (null when buyback is 0). */
+  expiresAt: number | null;
+  soldAt: number | null;
+  playId: string;
+  game: GameId;
+  stake: number;
+  mult: number;
+}
+
+/** Response of start / act / wait / active-round queries. */
+export interface RoundResponse<V = unknown> {
+  ok: true;
+  play: PlayDTO;
+  /** Engine view (see the game's engine module for its shape). */
+  view: V;
+  done: boolean;
+  /** Present when done. */
+  card: CardDTO | null;
+  /** Balance after this step. */
+  balance: number;
+  /** Server clock, for time-based games (crash). */
+  serverNow: number;
+}
+
+export interface StartRoundRequest { amount: number; params: unknown }
+export interface ActRequest { action: unknown }
+
+// ---------- cards, history, fairness, wallet ----------
+
+export interface CardsResponse { ok: true; cards: CardDTO[] }
+export interface SellRequest { ids?: string[]; all?: boolean }
+export interface SellResponse { ok: true; sold: number; total: number; balance: number; cards: CardDTO[] }
+export interface KeepRequest { ids: string[] }
+
+export interface PlaysResponse { ok: true; plays: PlayDTO[]; nextCursor: string | null }
+export interface PlayDetailResponse<V = unknown> { ok: true; play: PlayDTO; actions: unknown[]; view: V | null; card: CardDTO | null }
+
+export interface FairnessDTO {
+  active: { serverSeedHash: string; clientSeed: string; nonce: number };
+  /** Most recent first. */
+  revealed: { serverSeed: string; serverSeedHash: string; clientSeed: string; nonces: number; revealedAt: number }[];
+}
+export interface FairnessResponse { ok: true; fairness: FairnessDTO }
+
+export interface LedgerEntryDTO {
+  id: string;
+  kind: 'grant' | 'faucet' | 'bet' | 'buyback' | 'adjust';
+  /** Signed amount. */
+  amount: number;
+  balanceAfter: number;
+  ref: string | null;
+  createdAt: number;
+}
+export interface LedgerResponse { ok: true; entries: LedgerEntryDTO[]; nextCursor: string | null }
+export interface FaucetResponse { ok: true; balance: number; nextClaimAt: number }
+
+export interface WinFeedItem { game: GameId; displayName: string; stake: number; mult: number; payout: number; at: number }
+export interface WinFeedResponse { ok: true; wins: WinFeedItem[] }
+
+// ---------- wallet sign-in (Sign-In with Ethereum, EIP-4361) ----------
+
+export interface NonceRequest { address: string; chainId: number }
+export interface NonceResponse { ok: true; message: string }
+export interface VerifyRequest { message: string; signature: string }
+
+// ---------- routes ----------
+//
+// GET  /api/config                     → { ok, config }                (public)
+// GET  /api/me                         → MeResponse                    (401 NO_SESSION if no cookie)
+// POST /api/session                    → MeResponse                    (creates guest + cookie; returns existing if valid)
+// POST /api/auth/nonce   NonceRequest  → NonceResponse
+// POST /api/auth/verify  VerifyRequest → MeResponse                    (switches session to the wallet's account)
+// POST /api/auth/logout                → { ok }                        (clears cookie)
+// POST /api/games/:game/start  StartRoundRequest → RoundResponse
+// POST /api/plays/:id/act      ActRequest        → RoundResponse
+// GET  /api/plays/:id/wait             → RoundResponse                 (time-based games: resolves when settled)
+// GET  /api/plays/active?game=         → { ok, rounds: RoundResponse[] }
+// GET  /api/plays?game=&cursor=&limit= → PlaysResponse
+// GET  /api/plays/:id                  → PlayDetailResponse
+// GET  /api/cards?status=              → CardsResponse
+// POST /api/cards/sell   SellRequest   → SellResponse
+// POST /api/cards/keep   KeepRequest   → CardsResponse
+// GET  /api/fairness                   → FairnessResponse
+// POST /api/fairness/client-seed {clientSeed} → FairnessResponse
+// POST /api/fairness/rotate            → FairnessResponse
+// POST /api/wallet/faucet              → FaucetResponse
+// GET  /api/wallet/ledger?cursor=      → LedgerResponse
+// GET  /api/feed/wins                  → WinFeedResponse
+// GET  /api/admin/report               (header x-admin-key)
+// POST /api/admin/pause  {paused}      (header x-admin-key)

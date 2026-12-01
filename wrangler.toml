@@ -1,0 +1,16 @@
+# Cloudflare Pages project `gacha-dapp`: static app (dist/) + Pages Functions (functions/ → /api).
+name = "gacha-dapp"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gacha-dapp-db"
+database_id = "f56272d0-23e0-479a-84e8-f0ec65bcfe88"
+migrations_dir = "migrations"
+
+# Secrets (wrangler pages secret put … --project-name gacha-dapp): ADMIN_KEY
+[vars]
+MODE = "testnet"
+GEO_BLOCK = "off"
