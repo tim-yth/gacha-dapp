@@ -1,0 +1,75 @@
+# 星匣重建 · 暫停交接（2026-12-10）
+
+> 下次接手：先讀這份，再讀 `BRIEF.md`（規格）與 `STATUS.md`（各組進度）。
+> 使用者說「繼續星匣」／「繼續 gacha-dapp」就從「四、下一步」開始。
+
+## 一、現在的狀態
+
+- 工作目錄：`/Users/tim/Desktop/gacha-dapp`，本機分支 `main`，最新 commit `75802f7`（工作目錄乾淨）。
+- **還沒推到 GitHub**（`origin/main` 仍是 Juno 的 `cb7ddb8`）。**正式站還沒換**：`https://gacha-dapp.pages.dev` 仍是 Juno 的舊版。
+- 預覽站：`https://preview.gacha-dapp.pages.dev`（12/02 04:10 部署，用的是 `2759f34` 前後的版本，接獨立的預覽資料庫）。
+- 驗證：`npx tsc -b` 0 錯誤；`npx vitest run` 34 檔 233 項全過；`npm run build` 成功（主程式 151 KB gzip，遊戲按需載入）；`ROUNDS=20000 npm run simulate` 83 案 0 不通過。
+
+## 二、已完成（commit）
+
+| commit | 內容 |
+|---|---|
+| 7e3ac78 / d83cde4 | 骨架：iOS 27 token（`src/styles/tokens.css`）、共用契約（`shared/`）、舊前端移到 `legacy/`、25 款封面 |
+| 308d227 | 後端：Pages Functions（`functions/api/[[route]].ts` → `server/`）＋ D1；訪客／錢包簽名登入、伺服器開局與結算、卡片回購、可驗證公平、測試網儲值、帳本、管理報表；77 項測試 |
+| df3ee59 | 25 款引擎（`shared/games/*.ts`）＋ 156 項測試；修正舊版數學（見 `修改紀錄.md` 12/01 22:35） |
+| 99d246a | 紙牌 7 款畫面（21 點、百家樂、龍虎、安達巴哈、紅狗、視訊撲克、猜大小）＋ `src/games/_cards` |
+| 2759f34 | iOS 27 介面：`src/ui` 元件庫、`src/app` 外殼（分頁、推頁、左緣滑回）、`src/game-kit`（下注面板、開卡、Dynamic Island 結果）、全部頁面、連接錢包、PWA 圖示 |
+| 091be5b | 驗收完成：火箭、挖礦、高塔、骰寶、酒吧轉盤；預覽環境獨立 D1；快取標頭（`public/_headers`，打包檔在 `/_app/`） |
+| 75802f7 | **WIP**：其餘 13 款畫面（程式都有、型別檢查過，但沒有逐款實玩驗收） |
+
+## 三、Cloudflare 現況（帳號 timyu729@gmail.com，wrangler 已登入）
+
+- Pages 專案：`gacha-dapp`（Direct Upload，沒有接 Git）。
+- D1 正式：`gacha-dapp-db`（f56272d0-23e0-479a-84e8-f0ec65bcfe88），migrations 0001、0002 已套用，**沒有資料**。
+- D1 預覽：`gacha-dapp-db-preview`（d82d74bd-17b6-49a2-978e-fe1240789313），已套用，有冒煙測試資料。
+- Secret `ADMIN_KEY`：正式與預覽都設好了；值只存在本機 `~/.config/gacha-dapp/admin-key`（權限 600，不進 repo）。管理報表：`curl -H "x-admin-key: $(cat ~/.config/gacha-dapp/admin-key)" https://<網址>/api/admin/report`。
+- `wrangler.toml`：正式＝頂層設定；預覽＝`[env.preview]`（遷移要加 `--env preview`）。
+
+## 四、下一步（照順序）
+
+1. **逐款驗收剩下 13 款畫面**（每款：本機 API＋Vite 實玩多局，淺／深色 390×844、360×780 截圖逐張看，修掉不對的）：
+   - 快玩：彈珠、小雞、骰子（g1c 剛開始就被中斷）；林波、滑軌（g1d 說做完了但沒寫 STATUS，快速複驗）；氣球、硬幣（g1d 沒做完，助手寫的，要仔細看）。
+   - 機台：鑽石（g3c 新做好、型別檢查過，規則說明還沒寫完）、猜拳（未驗）；輪盤、幸運轉盤、老虎機、基諾（g3d 做到輪盤轉動，未完成）。
+2. 紙牌 7 款補深色模式驗收（g2 只完整跑過淺色）。
+3. 整理：`src/games/roulette/g3/`（音效、轉動、結果徽章共用模組，骰寶／猜拳／鑽石／幸運轉盤／基諾／老虎機都在用）搬到 `src/games/_shared/` 並改 import。
+4. 全站 QA：首頁貨架、搜尋、收藏（卡片 sheet、左滑、全部賣回）、紀錄、帳戶設定、連接錢包（手機上用 MetaMask／Trust 實測 deep link 與簽名）、390／360／430 淺深色、減少動態。
+5. 收尾：刪除 `legacy/` 與舊腳本（`scripts/deploy-prod.mjs` 等指向 `~/workspace` token 的）；README 補前端一節；`README-DESIGN.md` 改寫成新設計說明＋數學修正。
+6. 開一個子代理做程式碼審查（只修 must_fix）。
+7. 上線：`git fetch` 檢查 Juno 有沒有新 commit（有就 rebase／合併）→ 推 GitHub `main`（commit 不加 Claude 署名）→ `npm run deploy`（打包＋`wrangler pages deploy dist --project-name gacha-dapp --branch main`）→ 驗證：`curl -fsSI https://gacha-dapp.pages.dev/`、`/api/config`、跑一局、`/api/admin/report` → 記 `修改紀錄.md`。
+
+本機開發（另一組埠也可以）：
+```
+mkdir -p /tmp/lead-static
+npx wrangler d1 migrations apply gacha-dapp-db --local --persist-to .wrangler/state-lead
+npx wrangler pages dev /tmp/lead-static --port 8793 --persist-to .wrangler/state-lead --binding ADMIN_KEY=lead-local-admin-key-123456
+PORT=5177 API_PROXY=http://127.0.0.1:8793 npx vite --bypass-lock --host 127.0.0.1
+node scripts/shoot.mjs --url http://127.0.0.1:5177/games/plinko --out /tmp/shots/plinko.png --scheme dark
+```
+
+## 五、子代理注意（這次吃過的虧）
+
+中轉站 `api.xoneworld.co` 這次出過三種錯：503 `auth_not_found`（額度／憑證用完）、524（單次回應超過 120 秒被 Cloudflare 切斷，上下文越長越容易）、429（帳號頻率上限，冷卻約 15 分鐘）。所以：
+- 同時最多 2–3 個子代理；不要讓子代理再開子代理。
+- 驗收類工作用 `opus-xhigh`、每個只給 2–4 款、要求每輪短、分小段寫檔；上下文長的舊代理不要接續（一接續就 524），改開新的。
+- 中轉站不穩時，主代理自己做也可以（交接內容都在檔案裡）。
+
+## 六、已經替使用者決定的事（技術性）
+
+- 金流：測試網額度（新帳號 100、每 60 分鐘可領 100、不能提領），不接主網真錢。
+- 訪客可直接玩；連錢包（EIP-4361 簽名，簽名文字用英文以符合規格，中文說明在介面上）後換到錢包帳號，不合併訪客餘額。
+- 數學修正：猜拳每勝 ×1.98、猜大小 0.99×12/k（上限 100x）、骰寶大小 2.04x、視訊撲克皇家 800x、彈珠 8 排表修正；`shared/catalog.ts` 的 RTP 文字已同步。
+- 單局最高回購：測試網 1,000,000、正式 100,000（超過直接拒絕並說明可下最高金額）。
+- 分類：快玩／闖關／紙牌／轉盤／機台（骰寶歸機台）。
+- 實體卡兌換：顯示「正式上線後開放」，不做假流程。
+- 地區封鎖：程式有（`GEO_BLOCK=off|log|enforce`），目前關閉；名單是舊範例且含台灣，開啟前要換成律師確認的名單。
+
+## 七、要問使用者的事（上線前一次問）
+
+1. 驗收完成後，是否直接換掉正式站（gacha-dapp.pages.dev 目前是 Juno 的版本），並推上 GitHub `main`？
+2. Juno 是否還會改這個 repo？要的話請它先暫停，避免互相覆蓋。
+3. 之後要不要接 WalletConnect（需要使用者到 cloud.reown.com 申請 projectId），讓沒有內建瀏覽器的錢包也能連。
