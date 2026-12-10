@@ -200,6 +200,11 @@
     outline: 2px solid var(--tint);
     outline-offset: 2px;
   }
+  /* Text fields show focus with the caret (iOS), not a square ring inside the rounded field. */
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
   [hidden] {
     display: none !important;
   }
