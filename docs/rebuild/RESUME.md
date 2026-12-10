@@ -6,7 +6,8 @@
 ## 一、現在的狀態
 
 - 工作目錄：`/Users/tim/Desktop/gacha-dapp`，本機分支 `main`，最新 commit `75802f7`（工作目錄乾淨）。
-- **還沒推到 GitHub**（`origin/main` 仍是 Juno 的 `cb7ddb8`）。**正式站還沒換**：`https://gacha-dapp.pages.dev` 仍是 Juno 的舊版。
+- **正式站已換成新版**（12/10 使用者要求「先部署到正式版」）：`https://gacha-dapp.pages.dev`，部署 `92189f71`（程式＝`4c8b4e0`）。正式 D1 開始有真實訪客資料（含 1 筆冒煙測試局「訪客 2516」）。要退回舊版：Cloudflare 後台 Pages › gacha-dapp › Deployments › `fe6cd768`（cb7ddb8）› Rollback。
+- **還沒推到 GitHub**（`origin/main` 仍是 Juno 的 `cb7ddb8`）。注意：如果 Juno 用舊的 GitHub main 重新部署，正式站會被蓋回舊版。
 - 預覽站：`https://preview.gacha-dapp.pages.dev`（12/10 重新部署成 `4c8b4e0` 的版本，接獨立的預覽資料庫）。
 - 本機測試站（12/10 開的）：`http://localhost:5177`、同網路手機 `http://192.168.31.251:5177`（API 在 8793，資料在 `.wrangler/state-local`，log 在 `/tmp/starbox-api.log`、`/tmp/starbox-vite.log`）。
 - 驗證：`npx tsc -b` 0 錯誤；`npx vitest run` 34 檔 233 項全過；`npm run build` 成功（主程式 151 KB gzip，遊戲按需載入）；`ROUNDS=20000 npm run simulate` 83 案 0 不通過。
@@ -39,9 +40,10 @@
 2. 紙牌 7 款補深色模式驗收（g2 只完整跑過淺色）。
 3. 整理：`src/games/roulette/g3/`（音效、轉動、結果徽章共用模組，骰寶／猜拳／鑽石／幸運轉盤／基諾／老虎機都在用）搬到 `src/games/_shared/` 並改 import。
 4. 全站 QA：首頁貨架、搜尋、收藏（卡片 sheet、左滑、全部賣回）、紀錄、帳戶設定、連接錢包（手機上用 MetaMask／Trust 實測 deep link 與簽名）、390／360／430 淺深色、減少動態。
-5. 收尾：刪除 `legacy/` 與舊腳本（`scripts/deploy-prod.mjs` 等指向 `~/workspace` token 的）；README 補前端一節；`README-DESIGN.md` 改寫成新設計說明＋數學修正。
-6. 開一個子代理做程式碼審查（只修 must_fix）。
-7. 上線：`git fetch` 檢查 Juno 有沒有新 commit（有就 rebase／合併）→ 推 GitHub `main`（commit 不加 Claude 署名）→ `npm run deploy`（打包＋`wrangler pages deploy dist --project-name gacha-dapp --branch main`）→ 驗證：`curl -fsSI https://gacha-dapp.pages.dev/`、`/api/config`、跑一局、`/api/admin/report` → 記 `修改紀錄.md`。
+5. 小修：開站時改成直接 `POST /api/session`（現在先打 `GET /api/me` 會在 console 留一筆 401）。
+6. 收尾：刪除 `legacy/` 與舊腳本（`scripts/deploy-prod.mjs` 等指向 `~/workspace` token 的）；README 補前端一節；`README-DESIGN.md` 改寫成新設計說明＋數學修正。
+7. 開一個子代理做程式碼審查（只修 must_fix）。
+8. 之後每次更新上線：`git fetch` 檢查 Juno 有沒有新 commit（有就 rebase／合併）→ 推 GitHub `main`（commit 不加 Claude 署名）→ `npm run deploy`（打包＋`wrangler pages deploy dist --project-name gacha-dapp --branch main`）→ 驗證：`curl -fsSI https://gacha-dapp.pages.dev/`、`/api/config`、跑一局、`/api/admin/report` → 記 `修改紀錄.md`。
 
 本機開發（另一組埠也可以）：
 ```
