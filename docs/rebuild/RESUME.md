@@ -7,7 +7,8 @@
 
 - 工作目錄：`/Users/tim/Desktop/gacha-dapp`，本機分支 `main`，最新 commit `75802f7`（工作目錄乾淨）。
 - **還沒推到 GitHub**（`origin/main` 仍是 Juno 的 `cb7ddb8`）。**正式站還沒換**：`https://gacha-dapp.pages.dev` 仍是 Juno 的舊版。
-- 預覽站：`https://preview.gacha-dapp.pages.dev`（12/02 04:10 部署，用的是 `2759f34` 前後的版本，接獨立的預覽資料庫）。
+- 預覽站：`https://preview.gacha-dapp.pages.dev`（12/10 重新部署成 `4c8b4e0` 的版本，接獨立的預覽資料庫）。
+- 本機測試站（12/10 開的）：`http://localhost:5177`、同網路手機 `http://192.168.31.251:5177`（API 在 8793，資料在 `.wrangler/state-local`，log 在 `/tmp/starbox-api.log`、`/tmp/starbox-vite.log`）。
 - 驗證：`npx tsc -b` 0 錯誤；`npx vitest run` 34 檔 233 項全過；`npm run build` 成功（主程式 151 KB gzip，遊戲按需載入）；`ROUNDS=20000 npm run simulate` 83 案 0 不通過。
 
 ## 二、已完成（commit）
