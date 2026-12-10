@@ -8,7 +8,7 @@ import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/display';
 import { List, Row, Section } from '../ui/List';
 import { showAlert, showBanner } from '../ui/feedback';
-import { getCardSummary, keepCards, listCards, sellCards } from '../api/endpoints';
+import { getCardSummary, listCards, sellCards } from '../api/endpoints';
 import { ApiFailure } from '../api/client';
 import type { CardDTO } from '../../shared/api-types';
 import { CARDS, CARD_BY_ID, RARITY_LABEL } from '../../shared/cards';
@@ -73,17 +73,6 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
       fail(e);
     }
   };
-  const keep = async (c: CardDTO) => {
-    try {
-      await keepCards([c.id]);
-      haptic('light');
-      showBanner({ title: '已收藏', subtitle: `${c.rarity} ${CARD_BY_ID[c.cardId]?.name ?? ''}`, image: CARD_BY_ID[c.cardId]?.art });
-      res.mutate((d) => (d ? { ...d, cards: d.cards.filter((x) => x.id !== c.id) } : d));
-      bumpData();
-    } catch (e) {
-      fail(e);
-    }
-  };
 
   if (res.error) return <ConnectionError message={res.error} onRetry={res.reload} />;
   if (!res.data) return <LoadingRows rows={4} />;
@@ -129,7 +118,7 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
           全部賣回
         </Button>
       </div>
-      <Section footer="左滑可以直接賣回或收藏；收藏後就不能再賣回。">
+      <Section footer="左滑可以直接賣回。超過 72 小時沒賣回的卡會留在「已收藏」，但不能再賣回。">
         {cards.map((c) => {
           const d = CARD_BY_ID[c.cardId];
           return (
@@ -143,7 +132,6 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
               onClick={() => onOpen(c)}
               swipeActions={[
                 { label: '賣回', icon: 'banknote', color: 'var(--win)', onAction: () => void sell([c.id]) },
-                { label: '收藏', icon: 'bookmark', color: 'var(--sys-indigo)', onAction: () => void keep(c) },
               ]}
             />
           );
@@ -159,7 +147,7 @@ function KeptGrid({ onOpen }: { onOpen: (c: CardDTO) => void }) {
   if (kept.error) return <ConnectionError message={kept.error} onRetry={kept.reload} />;
   if (!kept.data) return <LoadingRows rows={3} />;
   const cards = [...(kept.data?.cards ?? []), ...(expired.data?.cards ?? [])].sort((a, b) => b.obtainedAt - a.obtainedAt);
-  if (!cards.length) return <EmptyState icon="bookmark" title="還沒有收藏的卡" message="開卡後選「收藏」，或回購價是 0 的卡，都會留在這裡。" />;
+  if (!cards.length) return <EmptyState icon="bookmark" title="還沒有收藏的卡" message="沒中獎的卡，和超過 72 小時沒賣回的卡，會留在這裡。" />;
   return (
     <div className="card-grid">
       {cards.map((c) => (

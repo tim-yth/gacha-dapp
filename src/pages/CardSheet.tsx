@@ -1,5 +1,5 @@
 // Card detail sheet: big interactive card face (holo follows the finger),
-// round info, and sell back / keep for cards still in the buyback window.
+// round info, and sell back for cards still in the buyback window.
 import { useRef, useState } from 'react';
 import type { CardDTO } from '../../shared/api-types';
 import { CARD_BY_ID, RARITY_LABEL } from '../../shared/cards';
@@ -10,7 +10,7 @@ import { Button } from '../ui/Button';
 import { Badge, RarityBadge } from '../ui/display';
 import { List, Row, Section } from '../ui/List';
 import { showBanner } from '../ui/feedback';
-import { keepCards, sellCards } from '../api/endpoints';
+import { sellCards } from '../api/endpoints';
 import { ApiFailure } from '../api/client';
 import { CardFace } from '../game-kit/CardFace';
 import { bumpData, useNow } from '../lib/data';
@@ -35,30 +35,24 @@ export function CardSheet({ card: cardIn, def: defIn, owned, onClose }: { card?:
   const def = open ? defIn : last.current.def;
   const d = def ?? (card ? CARD_BY_ID[card.cardId] : null);
   const now = useNow(1000);
-  const [busy, setBusy] = useState<null | 'sell' | 'keep'>(null);
+  const [busy, setBusy] = useState(false);
   const canSell = !!card && card.status === 'escrow' && card.buyback > 0 && (!card.expiresAt || card.expiresAt > now);
 
-  const act = async (kind: 'sell' | 'keep') => {
+  const sell = async () => {
     if (!card) return;
-    setBusy(kind);
+    setBusy(true);
     try {
-      if (kind === 'sell') {
-        const res = await sellCards({ ids: [card.id] });
-        sfx('coin');
-        haptic('success');
-        showBanner({ title: `已賣回 ＋${fmtMoney(res.total || card.buyback)} USDT`, subtitle: `${card.rarity} ${d?.name ?? ''}`, tone: 'win', image: d?.art });
-      } else {
-        await keepCards([card.id]);
-        haptic('light');
-        showBanner({ title: '已收藏', subtitle: `${card.rarity} ${d?.name ?? ''}`, image: d?.art });
-      }
+      const res = await sellCards({ ids: [card.id] });
+      sfx('coin');
+      haptic('success');
+      showBanner({ title: `已賣回 ＋${fmtMoney(res.total || card.buyback)} USDT`, subtitle: `${card.rarity} ${d?.name ?? ''}`, tone: 'win', image: d?.art });
       bumpData();
       onClose();
     } catch (e) {
       haptic('error');
-      showBanner({ title: e instanceof ApiFailure ? e.message : '沒有完成，請再試一次', tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
+      showBanner({ title: e instanceof ApiFailure ? e.message : '賣回沒有完成，請再試一次', tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -70,14 +64,9 @@ export function CardSheet({ card: cardIn, def: defIn, owned, onClose }: { card?:
       title={d?.name}
       footer={
         canSell ? (
-          <div style={{ display: 'flex', gap: 10 }}>
-            <Button size="large" tone="primary" style={{ flex: 1.6 }} loading={busy === 'sell'} disabled={busy === 'keep'} onClick={() => act('sell')} feedback={false}>
-              賣回 {fmtMoney(card!.buyback)} USDT
-            </Button>
-            <Button size="large" tone="secondary" style={{ flex: 1 }} loading={busy === 'keep'} disabled={busy === 'sell'} onClick={() => act('keep')}>
-              收藏
-            </Button>
-          </div>
+          <Button size="large" tone="primary" full loading={busy} onClick={() => void sell()} feedback={false}>
+            賣回 {fmtMoney(card!.buyback)} USDT
+          </Button>
         ) : undefined
       }
     >

@@ -1,12 +1,13 @@
 // Pack-opening reveal: tear → card rises → 3D flip → card face with rarity
-// treatment, ≈1.2 s, tap to skip. Sell back / keep / tap outside for later.
+// treatment, ≈1.2 s, tap to skip. Sell back, or put it in the collection
+// (放進收藏 / tap outside): it stays sellable until its 72-hour window ends.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import type { CardDTO, PlayDTO } from '../../shared/api-types';
 import { CARD_BY_ID, RARITY_LABEL } from '../../shared/cards';
 import { GAME_BY_ID } from '../../shared/catalog';
-import { keepCards, sellCards } from '../api/endpoints';
+import { sellCards } from '../api/endpoints';
 import { ApiFailure } from '../api/client';
 import { Button } from '../ui/Button';
 import { RarityBadge } from '../ui/display';
@@ -90,7 +91,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
   const full = useFullMotion();
   const [stage, setStage] = useState<Stage>(full ? 0 : 4);
   const [instant, setInstant] = useState(!full);
-  const [busy, setBusy] = useState<null | 'sell' | 'keep'>(null);
+  const [busy, setBusy] = useState<null | 'sell'>(null);
   const timers = useRef<number[]>([]);
   const big = card.rarity === 'SSR' || card.rarity === 'UR';
   const { win } = cardOutcome(card);
@@ -181,19 +182,12 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
     }
   };
 
-  const keep = async () => {
-    setBusy('keep');
-    try {
-      if (!req.demo) await keepCards([card.id]);
-      bumpData();
-      haptic('light');
-      showBanner({ title: '已收藏', subtitle: `${card.rarity} ${def?.name ?? ''}`, image: def?.art });
-      closeReveal(req.id, 'kept');
-    } catch (e) {
-      setBusy(null);
-      haptic('error');
-      showBanner({ title: e instanceof ApiFailure ? e.message : '收藏沒有完成，請再試一次', tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
-    }
+  // 放進收藏 keeps the buyback: the card waits in 收藏 › 可賣回 until it is sold or the window ends.
+  const keep = () => {
+    haptic('light');
+    bumpData();
+    showBanner({ title: '卡片放進收藏了', subtitle: '72 小時內都可以賣回', image: def?.art, duration: 2200 });
+    closeReveal(req.id, 'kept');
   };
 
   const tr = (s: object) => (instant ? { duration: 0 } : s);
@@ -288,11 +282,11 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
           <div className="rv-actions">
             {canSell ? (
               <>
-                <Button size="large" tone="primary" loading={busy === 'sell'} disabled={busy === 'keep'} onClick={sell} feedback={false}>
+                <Button size="large" tone="primary" loading={busy === 'sell'} onClick={sell} feedback={false}>
                   賣回 {fmtMoney(card.buyback)} USDT
                 </Button>
-                <Button size="large" tone="secondary" loading={busy === 'keep'} disabled={busy === 'sell'} onClick={keep}>
-                  收藏
+                <Button size="large" tone="secondary" disabled={busy === 'sell'} onClick={keep}>
+                  放進收藏
                 </Button>
               </>
             ) : (
@@ -301,7 +295,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
               </Button>
             )}
           </div>
-          {canSell ? <div className="rv-hint">點空白處，稍後再決定</div> : null}
+          {canSell ? <div className="rv-hint">放進收藏的卡，72 小時內都可以賣回</div> : null}
         </motion.div>
       </div>
       {stage < 4 ? (

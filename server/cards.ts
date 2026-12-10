@@ -1,4 +1,4 @@
-// Cards: list, summary, sell back (idempotent), keep.
+// Cards: list, summary, sell back (idempotent).
 import type { CardDTO, CardStatus, CardSummaryResponse, CardsResponse, SellResponse } from '../shared/api-types';
 import { expireCardsStatement } from './accounts';
 import type { CardRow } from './db';
@@ -128,19 +128,14 @@ export async function sellCards(c: C, accountId: string, body: Record<string, un
   return { ok: true, sold: sold.length, total: usdt(totalCents), balance: usdt(balanceCents), cards: shown };
 }
 
-/** Keep cards (give up their buyback). Returns the requested cards with their current status. */
+/**
+ * Kept for clients from before 2026-12-11. Keeping a card no longer gives up its
+ * buyback (players read 「收藏」 as "put it in my collection"), so this changes
+ * nothing and returns the requested cards with their current status.
+ */
 export async function keepCards(c: C, accountId: string, body: Record<string, unknown>): Promise<CardsResponse> {
-  const db = c.env.DB;
   const now = c.var.deps.now();
   const ids = parseIds(body.ids);
-  await db.batch([
-    expireCardsStatement(db, accountId, now),
-    db
-      .prepare(
-        `UPDATE cards SET status = 'kept'
-         WHERE account_id = ? AND status = 'escrow' AND expires_at > ? AND id IN (SELECT value FROM json_each(?))`,
-      )
-      .bind(accountId, now, JSON.stringify(ids)),
-  ]);
-  return { ok: true, cards: (await cardsByIds(db, accountId, ids)).map((r) => cardDto(r, now)) };
+  await expireCardsStatement(c.env.DB, accountId, now).run();
+  return { ok: true, cards: (await cardsByIds(c.env.DB, accountId, ids)).map((r) => cardDto(r, now)) };
 }

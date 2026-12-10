@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, expectLedgerConsistent, row } from './helpers';
 import type { Harness, TestClient } from './helpers';
@@ -54,15 +55,26 @@ describe('sell back', () => {
     await expectLedgerConsistent(h.db, acct.id);
   });
 
-  it('keep gives up the buyback', async () => {
+  it('keep no longer gives up the buyback (old clients)', async () => {
     const p = h.client();
     await p.boot();
     const { card } = await play(p, 10, 2);
     const kept = await p.post('/api/cards/keep', { ids: [card.id] });
-    expect(kept.body.cards).toEqual([expect.objectContaining({ id: card.id, status: 'kept', buyback: 20 })]);
-    expect((await p.post('/api/cards/sell', { ids: [card.id] })).body.sold).toBe(0);
-    expect((await p.get('/api/me')).body.account.balance).toBe(90);
+    expect(kept.body.cards).toEqual([expect.objectContaining({ id: card.id, status: 'escrow', buyback: 20 })]);
+    expect((await p.post('/api/cards/sell', { ids: [card.id] })).body.sold).toBe(1);
+    expect((await p.get('/api/me')).body.account.balance).toBe(110);
     expect((await p.post('/api/cards/keep', { ids: [] })).status).toBe(400);
+  });
+
+  it('migration 0003 gives cards kept the old way their buyback back', async () => {
+    const p = h.client();
+    const acct = await p.boot();
+    const { card } = await play(p, 10, 2);
+    await h.db.prepare(`UPDATE cards SET status = 'kept' WHERE id = ?`).bind(card.id).run();
+    const sql = readFileSync(new URL('../migrations/0003_keep_restores_buyback.sql', import.meta.url), 'utf8');
+    await h.db.exec(sql.split('\n').filter((l) => !l.startsWith('--')).join(' '));
+    expect((await p.post('/api/cards/sell', { ids: [card.id] })).body.sold).toBe(1);
+    await expectLedgerConsistent(h.db, acct.id);
   });
 
   it('sell all credits every sellable card with a running ledger', async () => {

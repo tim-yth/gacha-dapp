@@ -93,10 +93,8 @@ describe('admin', () => {
       await b.boot();
       const c1 = (await a.post('/api/games/dice/start', { amount: 10, params: { mult: 2 } })).body.card; // minted 20
       await a.post('/api/games/dice/start', { amount: 10, params: { mult: 0 } }); // minted 0
-      await b.post('/api/games/dice/start', { amount: 20, params: { mult: 1.5 } }); // minted 30, kept below
+      await b.post('/api/games/dice/start', { amount: 20, params: { mult: 1.5 } }); // minted 30, left unsold
       await a.post('/api/cards/sell', { ids: [c1.id] });
-      const kept = (await b.get('/api/cards?status=escrow')).body.cards[0];
-      await b.post('/api/cards/keep', { ids: [kept.id] });
       await b.post('/api/games/blackjack/start', { amount: 5, params: {} }); // active
       const rep = (await r.client().get('/api/admin/report', key)).body;
       expect(rep).toMatchObject({
@@ -106,14 +104,14 @@ describe('admin', () => {
         players: { total: 2, guests: 2, wallets: 0 },
         rounds: { settled: 3, active: 1 },
         turnover: 45,
-        payouts: { minted: 50, realised: 20, pending: 0, kept: 30, expired: 0 },
+        payouts: { minted: 50, realised: 20, pending: 30, kept: 0, expired: 0 },
         rtp: 1.25,
         realisedRtp: 0.5,
-        pendingLiability: 0,
+        pendingLiability: 30,
       });
       expect(rep.games).toEqual([
         { game: 'blackjack', rounds: 0, turnover: 5, payouts: { minted: 0, realised: 0, pending: 0, kept: 0, expired: 0 }, rtp: null, realisedRtp: null },
-        { game: 'dice', rounds: 3, turnover: 40, payouts: { minted: 50, realised: 20, pending: 0, kept: 30, expired: 0 }, rtp: 1.25, realisedRtp: 0.5 },
+        { game: 'dice', rounds: 3, turnover: 40, payouts: { minted: 50, realised: 20, pending: 30, kept: 0, expired: 0 }, rtp: 1.25, realisedRtp: 0.5 },
       ]);
     } finally {
       await r.dispose();
