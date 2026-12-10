@@ -1,0 +1,259 @@
+/* 滑軌開箱 — a puck slides along a 1x–10x rail (log scale) and stops; past the flag wins. */
+.slide-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: min(6cqh, 36px);
+  padding: 2cqh 7cqw 5cqh;
+  background:
+    radial-gradient(100% 60% at 50% 36%, color-mix(in srgb, var(--slide-glow, var(--sys-teal)) 12%, transparent), transparent 75%),
+    var(--bg-grouped);
+  overflow: hidden;
+}
+.slide-stage[data-result="win"] { --slide-glow: var(--win); }
+.slide-stage[data-result="lose"] { --slide-glow: var(--loss); }
+
+.slide-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.slide-mult {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: min(19cqw, 13cqh, 88px);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--label);
+  transition: color 200ms ease;
+}
+.slide-stage[data-phase="idle"] .slide-mult { color: var(--label-3); }
+.slide-stage[data-result="win"] .slide-mult { color: var(--win); }
+.slide-stage[data-result="lose"] .slide-mult { color: var(--loss); }
+.slide-mult[data-pop] { animation: slide-pop var(--spring-bouncy-ms) var(--spring-bouncy); }
+@keyframes slide-pop {
+  0% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+.slide-caption {
+  font-size: var(--text-subhead);
+  color: var(--label-2);
+  min-height: 1.35em;
+  text-align: center;
+}
+.slide-stage[data-result="win"] .slide-caption { color: var(--win); font-weight: 600; }
+
+/* Rail */
+.slide-rail-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  padding: 40px 0 0;
+}
+.slide-rail {
+  position: relative;
+  height: 52px;
+  border-radius: 26px;
+  background: var(--bg-grouped-2);
+  box-shadow:
+    inset 0 2px 6px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.6)),
+    inset 0 0 0 0.5px var(--separator);
+  overflow: hidden;
+}
+.slide-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  left: calc(26px + var(--ft) * (100% - 52px));
+  background: linear-gradient(to right, color-mix(in srgb, var(--win) 30%, transparent), color-mix(in srgb, var(--win) 14%, transparent));
+  transition: left var(--spring-snappy-ms) var(--spring-snappy);
+}
+.slide-stage[data-result="win"] .slide-zone { background: linear-gradient(to right, color-mix(in srgb, var(--win) 46%, transparent), color-mix(in srgb, var(--win) 22%, transparent)); }
+.slide-ruler {
+  position: absolute;
+  inset: 0 26px;
+}
+.slide-tick {
+  position: absolute;
+  bottom: 9px;
+  width: 1.5px;
+  height: 8px;
+  margin-left: -0.75px;
+  border-radius: 1px;
+  background: var(--label-3);
+}
+.slide-tick[data-major] { height: 14px; background: var(--label-2); }
+
+.slide-labels {
+  position: relative;
+  height: 20px;
+  margin: 8px 26px 0;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-caption1);
+  font-weight: 600;
+  color: var(--label-2);
+}
+.slide-labels span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  transition: opacity 160ms;
+}
+
+/* Target flag */
+.slide-flag {
+  position: absolute;
+  top: 0;
+  left: calc(26px + var(--ft) * (100% - 52px));
+  height: calc(40px + 52px);
+  transition: left var(--spring-snappy-ms) var(--spring-snappy);
+  pointer-events: none;
+  z-index: 2;
+}
+.slide-flag::after {
+  content: "";
+  position: absolute;
+  left: -1.5px;
+  top: 28px;
+  width: 3px;
+  bottom: 0;
+  border-radius: 2px;
+  background: var(--win);
+}
+.slide-flag-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Centered in the middle of the rail, leaning inward near the ends so it never sticks out. */
+  transform: translateX(calc(-15% - var(--ft) * 70%));
+  transition: transform var(--spring-snappy-ms) var(--spring-snappy);
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-caption1);
+  font-weight: 700;
+  color: #fff;
+  background: var(--win);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--win) 35%, transparent);
+}
+
+/* Puck */
+.slide-puck {
+  position: absolute;
+  left: 26px;
+  top: calc(40px + 26px);
+  width: 0;
+  height: 0;
+  z-index: 3;
+  will-change: transform;
+  pointer-events: none;
+}
+.slide-puck-body {
+  position: absolute;
+  left: -21px;
+  top: -21px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #fff 0%, #f4f5f9 38%, #d5d8e3 100%);
+  box-shadow:
+    0 0 0 3px var(--puck-ring, var(--label)),
+    0 6px 14px light-dark(rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.7)),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.12);
+  transition: box-shadow 220ms ease;
+}
+.slide-puck-body::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--puck-ring, var(--label));
+  opacity: 0.85;
+}
+.slide-stage[data-result="win"] .slide-puck { --puck-ring: var(--win); }
+.slide-stage[data-result="lose"] .slide-puck { --puck-ring: var(--loss); }
+.slide-stage[data-phase="idle"] .slide-puck { --puck-ring: var(--label-3); }
+.slide-trail {
+  position: absolute;
+  right: 0;
+  top: -15px;
+  height: 30px;
+  width: 0;
+  border-radius: 15px;
+  background: linear-gradient(to right, transparent, color-mix(in srgb, var(--label) 22%, transparent));
+  will-change: width;
+}
+
+/* Session history */
+.slide-history {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.slide-pill {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--label-2);
+  background: var(--fill-3);
+}
+.slide-pill[data-win] {
+  color: var(--win);
+  background: color-mix(in srgb, var(--win) 16%, transparent);
+}
+
+/* Stats */
+.slide-stats {
+  width: 100%;
+  max-width: 560px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: var(--r-lg);
+  background: var(--bg-grouped-2);
+  padding: 10px 4px;
+}
+.slide-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.slide-stat + .slide-stat { box-shadow: -0.5px 0 0 var(--separator); }
+.slide-stat-label { font-size: var(--text-caption1); color: var(--label-2); }
+.slide-stat-value {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: var(--text-headline);
+  white-space: nowrap;
+}
+
+:root[data-motion="reduced"] .slide-mult { animation: none !important; }
+:root[data-motion="reduced"] .slide-trail { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .slide-mult { animation: none !important; }
+  .slide-trail { display: none; }
+}

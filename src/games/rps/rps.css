@@ -1,0 +1,231 @@
+/* 猜拳連勝 stage. Classes prefixed rps-. */
+
+.rps-stage {
+  justify-content: space-between;
+  padding: clamp(4px, 1.5cqh, 12px) 16px clamp(6px, 2cqh, 14px);
+}
+
+/* ---- hands ---- */
+.rps-side {
+  position: relative;
+  flex: none;
+  height: 31cqh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.rps-hand-wrap {
+  height: calc(100% - 20px);
+  aspect-ratio: 100 / 136;
+  display: grid;
+  place-items: center;
+  transition: opacity 220ms ease, filter 220ms ease;
+}
+.rps-hand {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 8px 12px light-dark(rgba(0, 40, 120, 0.22), rgba(0, 0, 0, 0.6)));
+}
+.rps-opp .rps-hand {
+  transform: rotate(180deg);
+  filter: drop-shadow(0 -8px 12px light-dark(rgba(120, 50, 0, 0.2), rgba(0, 0, 0, 0.6)));
+}
+.rps-who {
+  font-size: var(--text-caption1);
+  line-height: 16px;
+  color: var(--label-2);
+  letter-spacing: 0;
+}
+
+.rps-hand[data-side="you"] .rps-skin {
+  fill: url(#rps-fill-you);
+}
+.rps-hand[data-side="opp"] .rps-skin {
+  fill: url(#rps-fill-opp);
+}
+.rps-skin {
+  stroke: rgba(0, 0, 0, 0.16);
+  stroke-width: 1.2;
+}
+.rps-hl {
+  fill: #fff;
+  fill-opacity: 0.32;
+}
+.rps-sheen {
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.28;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+/* shaking while the opponent decides */
+.rps-side[data-shake] .rps-hand-wrap {
+  animation: rps-bob 0.33s ease-in-out infinite;
+}
+.rps-opp[data-shake] .rps-hand-wrap {
+  animation-name: rps-bob-down;
+}
+@keyframes rps-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  45% {
+    transform: translateY(9%) rotate(-5deg);
+  }
+}
+@keyframes rps-bob-down {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  45% {
+    transform: translateY(-9%) rotate(5deg);
+  }
+}
+
+/* outcome emphasis */
+.rps-stage[data-outcome="win"] .rps-you .rps-hand {
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--win) 70%, transparent)) drop-shadow(0 8px 12px rgba(0, 0, 0, 0.25));
+}
+.rps-stage[data-outcome="win"] .rps-opp .rps-hand-wrap {
+  opacity: 0.45;
+}
+.rps-stage[data-outcome="loss"] .rps-opp .rps-hand {
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--loss) 60%, transparent)) drop-shadow(0 -8px 12px rgba(0, 0, 0, 0.25));
+}
+.rps-stage[data-outcome="loss"] .rps-you .rps-hand-wrap {
+  opacity: 0.45;
+}
+
+/* ---- middle: ladder, multiplier, status ---- */
+.rps-mid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.4cqh, 10px);
+}
+.rps-ladder {
+  display: flex;
+  gap: 6px;
+}
+.rps-step {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fill);
+  transition: background-color 240ms ease, transform var(--spring-bouncy-ms) var(--spring-bouncy);
+}
+.rps-step[data-on] {
+  background: var(--win);
+  transform: scale(1.15);
+}
+.rps-step[data-next] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--win);
+}
+.rps-center {
+  min-height: clamp(34px, 11cqw, 56px);
+  display: grid;
+  place-items: center;
+}
+.rps-mult {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: clamp(30px, 11cqw, 54px);
+  line-height: 1;
+  color: var(--win);
+}
+.rps-mult[data-zero] {
+  color: var(--label-3);
+}
+.rps-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: var(--text-subhead);
+  line-height: var(--leading-subhead);
+  font-weight: 600;
+  text-align: center;
+}
+.rps-next {
+  font-size: var(--text-footnote);
+  font-weight: 400;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- throw buttons (bet panel) ---- */
+.rps-throws {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.rps-throw {
+  min-height: 56px;
+  border-radius: var(--r-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--text-callout);
+  font-weight: 600;
+  color: var(--label);
+  transition: opacity 160ms ease, transform var(--spring-snappy-ms) var(--spring-snappy);
+}
+.rps-throw:disabled {
+  opacity: 0.4;
+}
+.rps-throw[data-pressed] {
+  transform: scale(0.96);
+}
+.rps-throw-art {
+  width: 22px;
+  height: 30px;
+  filter: none;
+}
+
+/* ---- rules ---- */
+.rps-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--text-subhead);
+  line-height: var(--leading-subhead);
+}
+.rps-rules ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 1.1em;
+  list-style: disc;
+}
+.rps-rules table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.rps-rules th {
+  text-align: left;
+  font-weight: 400;
+  padding: 5px 0;
+}
+.rps-rules td {
+  text-align: right;
+  font-weight: 600;
+  padding: 5px 0;
+}
+.rps-rules tr + tr th,
+.rps-rules tr + tr td {
+  border-top: 0.5px solid var(--separator);
+}

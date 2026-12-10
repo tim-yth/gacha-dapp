@@ -1,0 +1,280 @@
+/* 輪盤 stage. Classes prefixed roul-. */
+
+.roul-stage {
+  justify-content: flex-start;
+  padding: clamp(4px, 1.5cqh, 12px) 0 clamp(8px, 2.5cqh, 18px);
+}
+.roul-wheel-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+}
+
+/* ---- recent results ---- */
+.roul-recent {
+  align-self: stretch;
+  height: 26px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  overflow: hidden;
+}
+.roul-recent-label {
+  font-size: var(--text-caption1);
+  color: var(--label-2);
+  margin-right: 2px;
+}
+.roul-recent-item {
+  display: inline-flex;
+}
+
+/* ---- wheel ---- */
+.roul-wheel {
+  /* leave room for the recent strip (26px) and the info block (~84px) */
+  --roul-size: min(90cqw, calc(100cqh - 132px));
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  width: var(--roul-size);
+  height: var(--roul-size);
+  border-radius: 50%;
+  /* rim light so the dark wood reads on a dark backdrop */
+  box-shadow:
+    0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.18), rgba(255, 255, 255, 0.14)),
+    0 18px 40px light-dark(rgba(60, 30, 10, 0.28), rgba(0, 0, 0, 0.65));
+}
+.roul-wheel > svg,
+.roul-head {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.roul-head {
+  will-change: transform;
+}
+.roul-head-svg {
+  width: 100%;
+  height: 100%;
+}
+.roul-floor {
+  width: 92%;
+  height: 16%;
+  bottom: -9%;
+  z-index: -1;
+}
+.roul-num {
+  font-family: var(--font-rounded);
+  font-weight: 700;
+  font-size: 6.6px;
+  fill: #fff;
+  letter-spacing: 0;
+}
+.roul-win-glow {
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 3px rgba(255, 255, 255, 0.8));
+  animation: roul-glow 1.5s ease-in-out infinite;
+}
+@keyframes roul-glow {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roul-win-glow {
+    animation: none;
+  }
+}
+
+/* ---- pocket chip ---- */
+.roul-pocket {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 15px;
+  color: #fff;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25), 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.roul-pocket[data-size="small"] {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+.roul-pocket[data-color="red"],
+.g3-chip-dot[data-color="red"],
+.roul-cell[data-color="red"] {
+  background: color-mix(in srgb, var(--sys-red) 84%, #000);
+}
+.roul-pocket[data-color="black"],
+.g3-chip-dot[data-color="black"],
+.roul-cell[data-color="black"] {
+  background: light-dark(#232326, #3a3a3c);
+}
+.roul-pocket[data-color="green"],
+.roul-cell[data-color="green"] {
+  background: color-mix(in srgb, var(--sys-green) 72%, #000);
+}
+
+/* ---- info under the wheel ---- */
+.roul-info {
+  flex: none;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  padding: 0 16px;
+}
+.roul-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: opacity 200ms ease;
+}
+.roul-preview[data-dim] {
+  opacity: 0.45;
+}
+.roul-preview-title {
+  font-size: var(--text-title3);
+  line-height: var(--leading-title3);
+  font-weight: 600;
+}
+.roul-outcome {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.roul-outcome-pocket {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.roul-outcome-pocket .roul-pocket {
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+}
+.roul-outcome-name {
+  font-size: var(--text-caption1);
+  color: var(--label-2);
+}
+.roul-outcome .g3-result {
+  justify-items: start;
+}
+.roul-outcome .g3-result-inner {
+  align-items: flex-start;
+}
+
+/* ---- number sheet ---- */
+.roul-board {
+  padding: 4px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.roul-board-note {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+  text-align: center;
+  margin-bottom: 4px;
+}
+.roul-board-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.roul-board-zero {
+  display: grid;
+}
+.roul-cell {
+  min-height: 46px;
+  border-radius: 12px;
+  color: #fff;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.18);
+  transition: transform var(--spring-snappy-ms) var(--spring-snappy), box-shadow 160ms ease;
+}
+.roul-cell[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2.5px #fff, 0 0 0 2.5px var(--tint);
+}
+.roul-cell[data-pressed] {
+  transform: scale(0.95);
+}
+
+/* ---- rules ---- */
+.roul-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--text-subhead);
+  line-height: var(--leading-subhead);
+}
+.roul-rules table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.roul-rules th {
+  text-align: left;
+  font-weight: 400;
+  padding: 6px 8px 6px 0;
+}
+.roul-rules td {
+  text-align: right;
+  padding: 6px 0 6px 8px;
+  white-space: nowrap;
+  color: var(--label-2);
+}
+.roul-rules td:first-of-type {
+  color: var(--label);
+  font-weight: 600;
+}
+.roul-rules tr + tr th,
+.roul-rules tr + tr td {
+  border-top: 0.5px solid var(--separator);
+}
+
+/* ---- bet picker: two rows, every bet visible ---- */
+.roul-bets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.roul-bets-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.roul-bets-row[data-cols="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.roul-bets .g3-chip {
+  min-width: 0;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 2px;
+  font-size: var(--text-subhead);
+}
+.roul-bets .g3-chip-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+}

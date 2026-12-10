@@ -1,0 +1,27 @@
+/* Target picker row (shared by limbo, slide, pump, crash). */
+.tgt-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+}
+.tgt-label {
+  flex: none;
+  min-width: 92px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.tgt-label span {
+  font-size: var(--text-subhead);
+  color: var(--label-2);
+}
+.tgt-label b {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-headline);
+  font-weight: 600;
+}
+.tgt-row[data-disabled] .tgt-label b { color: var(--label-3); }
+.tgt-row .slider { flex: 1; }

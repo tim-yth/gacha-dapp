@@ -1,0 +1,179 @@
+/* 林波開箱 — radial gauge (log scale 1x–100x) with a sweeping result arc. */
+.limbo-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: min(4cqh, 24px);
+  padding: 2cqh 6cqw 5cqh;
+  background:
+    radial-gradient(90% 55% at 50% 40%, color-mix(in srgb, var(--limbo-glow, var(--sys-indigo)) 14%, transparent), transparent 75%),
+    var(--bg-grouped);
+  overflow: hidden;
+}
+.limbo-stage[data-result="win"] { --limbo-glow: var(--win); }
+.limbo-stage[data-result="lose"] { --limbo-glow: var(--loss); }
+
+.limbo-gauge {
+  position: relative;
+  width: min(78cqw, 58cqh, 380px);
+  aspect-ratio: 1 / 0.9;
+}
+.limbo-gauge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.limbo-track {
+  fill: none;
+  stroke: var(--fill-3);
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+.limbo-zone {
+  fill: none;
+  stroke: color-mix(in srgb, var(--win) 30%, transparent);
+  stroke-width: 14;
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--spring-snappy-ms) var(--spring-snappy), stroke-dasharray var(--spring-snappy-ms) var(--spring-snappy);
+}
+.limbo-progress {
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 14;
+  stroke-linecap: round;
+  transition: stroke 200ms ease;
+}
+.limbo-stage[data-result="win"] .limbo-progress { stroke: var(--win); }
+.limbo-stage[data-result="lose"] .limbo-progress { stroke: var(--loss); }
+.limbo-tick {
+  stroke: var(--label-3);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.limbo-tick-label {
+  fill: var(--label-2);
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: 9.5px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.limbo-target-pin {
+  fill: #fff;
+  stroke: var(--win);
+  stroke-width: 3;
+  transition: transform var(--spring-snappy-ms) var(--spring-snappy);
+}
+.limbo-knob {
+  fill: #fff;
+  stroke: var(--tint);
+  stroke-width: 3;
+  transition: stroke 200ms ease;
+}
+.limbo-stage[data-result="win"] .limbo-knob { stroke: var(--win); }
+.limbo-stage[data-result="lose"] .limbo-knob { stroke: var(--loss); }
+.limbo-stage[data-phase="idle"] .limbo-knob,
+.limbo-stage[data-phase="idle"] .limbo-progress { opacity: 0; }
+
+.limbo-center {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.limbo-mult {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: min(15cqw, 10cqh, 70px);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--label);
+  transition: color 200ms ease;
+}
+.limbo-stage[data-phase="idle"] .limbo-mult { color: var(--label-3); }
+.limbo-stage[data-result="win"] .limbo-mult { color: var(--win); }
+.limbo-stage[data-result="lose"] .limbo-mult { color: var(--loss); }
+.limbo-mult[data-pop] { animation: limbo-pop var(--spring-bouncy-ms) var(--spring-bouncy); }
+@keyframes limbo-pop {
+  0% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+.limbo-caption {
+  font-size: var(--text-subhead);
+  color: var(--label-2);
+  min-height: 1.35em;
+  text-align: center;
+}
+.limbo-stage[data-result="win"] .limbo-caption { color: var(--win); font-weight: 600; }
+
+/* Session history */
+.limbo-history {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.limbo-pill {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--label-2);
+  background: var(--fill-3);
+}
+.limbo-pill[data-win] {
+  color: var(--win);
+  background: color-mix(in srgb, var(--win) 16%, transparent);
+}
+
+/* Stats row (same look as dice) */
+.limbo-stats {
+  width: 100%;
+  max-width: 520px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: var(--r-lg);
+  background: var(--bg-grouped-2);
+  padding: 10px 4px;
+}
+.limbo-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.limbo-stat + .limbo-stat { box-shadow: -0.5px 0 0 var(--separator); }
+.limbo-stat-label { font-size: var(--text-caption1); color: var(--label-2); }
+.limbo-stat-value {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: var(--text-headline);
+  white-space: nowrap;
+}
+
+:root[data-motion="reduced"] .limbo-mult { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .limbo-mult { animation: none !important; }
+}

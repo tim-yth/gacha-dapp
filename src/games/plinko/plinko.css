@@ -1,0 +1,306 @@
+/* 彈珠掉落 — triangular peg board, warm slot row, glossy ball. Every class is prefixed plinko-. */
+.plinko-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  /* the glass bet panel overlaps the bottom of the stage */
+  padding-bottom: 30px;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 52% at 50% 46%, color-mix(in srgb, var(--plinko-glow, var(--tint)) 9%, transparent), transparent 72%),
+    var(--bg);
+}
+.plinko-stage[data-result="win"] {
+  --plinko-glow: var(--win);
+}
+
+/* ---- Result header ---- */
+.plinko-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: min(3cqh, 20px) 16px 0;
+}
+.plinko-mult {
+  display: flex;
+  align-items: baseline;
+  gap: 0.16em;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: min(13cqw, 8.4cqh, 58px);
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  color: var(--label);
+  white-space: nowrap;
+  transition:
+    color 220ms ease,
+    opacity 220ms ease;
+}
+.plinko-mult-pre {
+  font-size: 0.36em;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--label-2);
+}
+.plinko-stage[data-phase="dropping"] .plinko-mult {
+  opacity: 0.2;
+}
+.plinko-stage[data-result] .plinko-mult {
+  animation: plinko-pop var(--spring-bouncy-ms) var(--spring-bouncy) both;
+}
+.plinko-stage[data-result="win"] .plinko-mult {
+  color: var(--win);
+}
+.plinko-stage[data-result="low"] .plinko-mult {
+  color: var(--sys-gray);
+}
+@keyframes plinko-pop {
+  from {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.plinko-caption {
+  min-height: 1.4em;
+  font-size: var(--text-subhead);
+  line-height: var(--leading-subhead);
+  color: var(--label-2);
+  text-align: center;
+}
+.plinko-stage[data-result="win"] .plinko-caption {
+  color: var(--win);
+  font-weight: 600;
+}
+.plinko-stage[data-result] .plinko-caption {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Board ---- */
+.plinko-board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  isolation: isolate;
+}
+.plinko-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.plinko-plate {
+  fill: url(#plinko-plate-grad);
+}
+.plinko-plate-top {
+  stop-color: var(--label);
+  stop-opacity: 0;
+}
+.plinko-plate-bottom {
+  stop-color: var(--label);
+  stop-opacity: 0.055;
+}
+.plinko-pegs {
+  filter: drop-shadow(0 0.8px 0.6px light-dark(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.7)));
+}
+.plinko-peg {
+  fill: url(#plinko-peg-grad);
+}
+.plinko-peg-lit {
+  fill: color-mix(in srgb, var(--tint) 88%, var(--bg));
+}
+/* Peg: white specular, body darker in light mode / lighter in dark mode */
+.plinko-stop-hi {
+  stop-color: #fff;
+}
+.plinko-stop-mid {
+  stop-color: light-dark(color-mix(in srgb, var(--label) 46%, var(--bg)), color-mix(in srgb, var(--label) 84%, var(--bg)));
+}
+.plinko-stop-lo {
+  stop-color: light-dark(color-mix(in srgb, var(--label) 70%, var(--bg)), color-mix(in srgb, var(--label) 56%, var(--bg)));
+}
+
+/* ---- Slots ---- */
+.plinko-slot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: var(--slot-font, 12px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: color-mix(in oklab, var(--c) 30%, #000);
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--c) 78%, #fff), var(--c) 58%, color-mix(in oklab, var(--c) 90%, #000));
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.6),
+    0 2px 0 color-mix(in oklab, var(--c) 66%, #000),
+    0 3px 8px color-mix(in srgb, var(--c) 24%, transparent);
+  transition:
+    box-shadow 280ms ease,
+    opacity 280ms ease;
+}
+.plinko-slot small {
+  font-size: 0.8em;
+  font-weight: 600;
+  margin-left: 0.03em;
+}
+/* Below 1x: visibly quieter */
+.plinko-slot[data-low] {
+  color: color-mix(in oklab, var(--c) 50%, var(--label));
+  background: color-mix(in srgb, var(--c) 20%, var(--bg-2));
+  box-shadow:
+    inset 0 0 0 0.5px color-mix(in srgb, var(--c) 38%, transparent),
+    0 2px 0 color-mix(in srgb, var(--c) 26%, var(--bg-2));
+}
+.plinko-slot[data-landed] {
+  z-index: 1;
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.6),
+    0 2px 0 color-mix(in oklab, var(--c) 66%, #000),
+    0 0 0 2px var(--bg),
+    0 0 0 3.5px var(--c),
+    0 8px 22px color-mix(in srgb, var(--c) 60%, transparent);
+}
+/* Light rising from the slot the ball fell into (behind pegs and slots) */
+.plinko-beam {
+  position: absolute;
+  pointer-events: none;
+  background: radial-gradient(50% 100% at 50% 100%, color-mix(in srgb, var(--c) 40%, transparent), transparent 78%);
+  transform-origin: 50% 100%;
+  animation: plinko-beam 900ms var(--ease-out) both;
+}
+@keyframes plinko-beam {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.35);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.6;
+    transform: none;
+  }
+}
+
+/* ---- Peg flash (pool, positioned with `translate`, animated with WAAPI) ---- */
+.plinko-flash {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.plinko-flash > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  opacity: 0;
+}
+.plinko-flash-core {
+  width: calc(var(--peg-r) * 3.6);
+  height: calc(var(--peg-r) * 3.6);
+  margin: calc(var(--peg-r) * -1.8) 0 0 calc(var(--peg-r) * -1.8);
+  background: radial-gradient(circle, #fff 0 22%, var(--tint) 46%, color-mix(in srgb, var(--tint) 0%, transparent) 72%);
+}
+.plinko-flash-ring {
+  width: calc(var(--peg-r) * 7.5);
+  height: calc(var(--peg-r) * 7.5);
+  margin: calc(var(--peg-r) * -3.75) 0 0 calc(var(--peg-r) * -3.75);
+  box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--tint) 65%, transparent);
+}
+
+/* ---- Ball ---- */
+.plinko-ball {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: calc(var(--ball-r) * 2);
+  height: calc(var(--ball-r) * 2);
+  margin: calc(var(--ball-r) * -1) 0 0 calc(var(--ball-r) * -1);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 34% 28%,
+    #fff 0,
+    color-mix(in srgb, #fff 40%, var(--sys-blue)) 15%,
+    var(--sys-blue) 52%,
+    color-mix(in srgb, var(--sys-blue) 58%, #000) 100%
+  );
+  box-shadow:
+    0 1.5px 3px rgba(0, 0, 0, 0.28),
+    0 0 calc(var(--ball-r) * 1.8) color-mix(in srgb, var(--sys-blue) 42%, transparent);
+  will-change: translate, transform, opacity;
+}
+
+/* ---- Panel controls: 排數 [8 12 16]  風險 [低 中 高] ---- */
+.plinko-controls {
+  display: flex;
+  gap: 12px;
+  min-height: 44px;
+}
+.plinko-ctl {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.plinko-ctl-label {
+  flex: none;
+  font-size: var(--text-subhead);
+  color: var(--label-2);
+}
+.plinko-ctl .seg {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.plinko-ctl .seg-item {
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Reduced motion: no spatial movement, fades only ---- */
+:root[data-motion="reduced"] .plinko-stage[data-result] .plinko-mult {
+  animation: plinko-fade 200ms ease-out both;
+}
+:root[data-motion="reduced"] .plinko-beam {
+  animation: plinko-fade-soft 240ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plinko-stage[data-result] .plinko-mult {
+    animation: plinko-fade 200ms ease-out both;
+  }
+  .plinko-beam {
+    animation: plinko-fade-soft 240ms ease-out both;
+  }
+}
+@keyframes plinko-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes plinko-fade-soft {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.6;
+  }
+}

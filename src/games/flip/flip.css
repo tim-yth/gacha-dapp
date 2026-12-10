@@ -1,0 +1,178 @@
+/* 拋硬幣開卡 — a thick 3D coin tossed toward the camera. */
+.flip-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: min(4cqh, 26px);
+  padding: 2cqh 6cqw 5cqh;
+  background:
+    radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--flip-glow, var(--sys-yellow)) 15%, transparent), transparent 74%),
+    var(--bg);
+  overflow: hidden;
+}
+.flip-stage[data-result="win"] { --flip-glow: var(--win); }
+.flip-stage[data-result="lose"] { --flip-glow: var(--loss); }
+
+.flip-arena {
+  --coin: min(48cqw, 34cqh, 230px);
+  position: relative;
+  width: calc(var(--coin) * 1.5);
+  height: calc(var(--coin) * 1.45);
+  display: grid;
+  place-items: center;
+  perspective: 900px;
+}
+.flip-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  width: calc(var(--coin) * 0.82);
+  height: calc(var(--coin) * 0.13);
+  margin-left: calc(var(--coin) * -0.41);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, light-dark(rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.75)), transparent);
+  will-change: transform, opacity;
+}
+.flip-coin {
+  position: relative;
+  width: var(--coin);
+  height: var(--coin);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.flip-face,
+.flip-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-face svg { width: 100%; height: 100%; display: block; }
+.flip-face[data-side="heads"] { transform: translateZ(calc(var(--coin) * 0.035)); }
+.flip-face[data-side="tails"] { transform: rotateX(180deg) translateZ(calc(var(--coin) * 0.035)); }
+.flip-layer {
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+  background: var(--rim, #b8860b);
+}
+.flip-coin[data-landed] { animation: flip-settle 420ms var(--spring-bouncy) both; }
+@keyframes flip-settle {
+  0% { scale: 1.06 0.94; }
+  45% { scale: 0.97 1.03; }
+  100% { scale: 1 1; }
+}
+/* Result effects stay off the 3D element (filters/opacity would flatten it). */
+.flip-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--coin) * 1.35);
+  height: calc(var(--coin) * 1.35);
+  margin: calc(var(--coin) * -0.675) 0 0 calc(var(--coin) * -0.675);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--win) 45%, transparent), transparent 72%);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 320ms ease, transform 520ms var(--spring-bouncy);
+  pointer-events: none;
+}
+.flip-stage[data-result="win"] .flip-glow { opacity: 1; transform: scale(1); }
+.flip-stage[data-result="lose"] .flip-arena { filter: saturate(0.5) brightness(0.96); transition: filter 300ms ease; }
+
+.flip-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: calc(min(13cqw, 9cqh, 60px) + 26px);
+}
+.flip-title {
+  font-family: var(--font-rounded);
+  font-weight: 700;
+  font-size: min(13cqw, 9cqh, 60px);
+  line-height: 1;
+  color: var(--label);
+  transition: color 200ms ease;
+}
+.flip-stage[data-phase="idle"] .flip-title,
+.flip-stage[data-phase="tossing"] .flip-title { color: var(--label-3); }
+.flip-stage[data-result="win"] .flip-title { color: var(--win); }
+.flip-stage[data-result="lose"] .flip-title { color: var(--loss); }
+.flip-title[data-pop] { animation: flip-pop var(--spring-bouncy-ms) var(--spring-bouncy); }
+@keyframes flip-pop {
+  0% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+.flip-caption {
+  font-size: var(--text-subhead);
+  color: var(--label-2);
+  min-height: 1.35em;
+  text-align: center;
+}
+.flip-stage[data-result="win"] .flip-caption { color: var(--win); font-weight: 600; }
+
+/* Session history: little coins */
+.flip-history {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.flip-dot {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(60, 40, 0, 0.85);
+  background: linear-gradient(160deg, #ffe08a, #d9a22e);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45), 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.flip-dot[data-side="tails"] {
+  color: rgba(30, 36, 52, 0.85);
+  background: linear-gradient(160deg, #f4f6fa, #a9b1c2);
+}
+.flip-dot[data-lose] { opacity: 0.45; }
+
+.flip-stats {
+  width: 100%;
+  max-width: 520px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: var(--r-lg);
+  background: var(--bg-2);
+  padding: 10px 4px;
+}
+.flip-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.flip-stat + .flip-stat { box-shadow: -0.5px 0 0 var(--separator); }
+.flip-stat-label { font-size: var(--text-caption1); color: var(--label-2); }
+.flip-stat-value {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: var(--text-headline);
+  white-space: nowrap;
+}
+
+:root[data-motion="reduced"] .flip-coin,
+:root[data-motion="reduced"] .flip-title { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .flip-coin,
+  .flip-title { animation: none !important; }
+}

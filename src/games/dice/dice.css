@@ -1,0 +1,248 @@
+/* 骰子寶箱 — roll 0–99 on a track; win zone left of the chance line. */
+.dice-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: min(6cqh, 34px);
+  padding: 2cqh 6cqw 5cqh;
+  background:
+    radial-gradient(110% 62% at 50% 30%, color-mix(in srgb, var(--dice-glow, var(--tint)) 12%, transparent), transparent 72%),
+    var(--bg);
+  overflow: hidden;
+}
+.dice-stage[data-result="win"] { --dice-glow: var(--win); }
+.dice-stage[data-result="lose"] { --dice-glow: var(--loss); }
+
+.dice-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Two digit reels (tens, ones) */
+.dice-reels {
+  --dh: min(30cqw, 25cqh);
+  display: flex;
+  gap: calc(var(--dh) * 0.02);
+  height: var(--dh);
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: var(--dh);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--label-3);
+  transition: color 220ms ease;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
+}
+.dice-stage[data-phase="rolling"] .dice-reels { color: var(--label); }
+.dice-stage[data-result="win"] .dice-reels { color: var(--win); }
+.dice-stage[data-result="lose"] .dice-reels { color: var(--loss); }
+.dice-reel {
+  position: relative;
+  width: 0.62em;
+  height: 1em;
+  overflow: hidden;
+}
+.dice-strip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+.dice-strip span {
+  height: 1em;
+  display: grid;
+  place-items: center;
+}
+@keyframes dice-spin {
+  from { transform: translateY(0); }
+  to { transform: translateY(-10em); }
+}
+
+.dice-caption {
+  font-size: var(--text-subhead);
+  color: var(--label-2);
+  min-height: 1.4em;
+  text-align: center;
+}
+.dice-stage[data-result="win"] .dice-caption { color: var(--win); font-weight: 600; }
+
+/* Track */
+.dice-track-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  padding-top: 44px;
+}
+.dice-track {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--loss) 82%, var(--bg));
+}
+.dice-track-win {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--chance) * 1%);
+  background: var(--win);
+  transition: width var(--spring-snappy-ms) var(--spring-snappy);
+}
+.dice-track-win::after {
+  content: "";
+  position: absolute;
+  right: -1.5px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--bg);
+}
+.dice-threshold {
+  position: absolute;
+  top: 60px;
+  left: calc(var(--chance) * 1%);
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: var(--text-caption1);
+  color: var(--label);
+  background: var(--bg-2);
+  box-shadow: inset 0 0 0 0.5px var(--separator);
+  white-space: nowrap;
+  transition: left var(--spring-snappy-ms) var(--spring-snappy);
+}
+.dice-ticks {
+  position: relative;
+  height: 18px;
+  margin-top: 6px;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-caption2);
+  color: var(--label-3);
+}
+.dice-ticks span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+/* Result marker: a rounded bubble that glides along the track */
+.dice-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 40px;
+  pointer-events: none;
+  transform: translateX(calc(var(--pos, 0.5) * 100%));
+  transition: transform 680ms cubic-bezier(0.2, 0.85, 0.25, 1.08), opacity 200ms;
+  opacity: 0;
+}
+.dice-stage[data-marker] .dice-marker { opacity: 1; }
+.dice-stage[data-marker][data-phase="rolling"] .dice-marker { opacity: 0.45; }
+.dice-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 44px;
+  height: 32px;
+  padding: 0 9px;
+  transform: translateX(-50%);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 16px;
+  color: #fff;
+  background: var(--sys-gray);
+  box-shadow: 0 4px 14px light-dark(rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.5));
+  transition: background-color 200ms;
+}
+.dice-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  background: inherit;
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+.dice-stage[data-result="win"] .dice-bubble { background: var(--win); }
+.dice-stage[data-result="lose"] .dice-bubble { background: var(--loss); }
+
+/* Stats row */
+.dice-stats {
+  width: 100%;
+  max-width: 520px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: var(--r-lg);
+  background: var(--bg-2);
+  padding: 10px 4px;
+}
+.dice-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.dice-stat + .dice-stat { box-shadow: -0.5px 0 0 var(--separator); }
+.dice-stat-label {
+  font-size: var(--text-caption1);
+  color: var(--label-2);
+}
+.dice-stat-value {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: var(--text-headline);
+  white-space: nowrap;
+}
+
+/* Panel control: caption + slider in one row */
+.dice-control {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+}
+.dice-control-label {
+  flex: none;
+  min-width: 64px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.dice-control-label span {
+  font-size: var(--text-subhead);
+  color: var(--label-2);
+}
+.dice-control-label b {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-headline);
+}
+.dice-control .slider { flex: 1; }
+
+:root[data-motion="reduced"] .dice-marker { transition: opacity 200ms; }
+@media (prefers-reduced-motion: reduce) {
+  .dice-marker { transition: opacity 200ms; }
+}

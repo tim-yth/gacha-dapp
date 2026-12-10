@@ -1,0 +1,321 @@
+/* 鑽石連線. A jewel tray with 7 sockets (4 over 3), a live paytable under it.
+   Every class is prefixed dia- so it cannot collide with other games. */
+
+/* ---- gem colours (system colours) ---- */
+[data-gem="ruby"] {
+  --gem: var(--sys-red);
+}
+[data-gem="sapphire"] {
+  --gem: var(--sys-blue);
+}
+[data-gem="emerald"] {
+  --gem: var(--sys-green);
+}
+[data-gem="topaz"] {
+  --gem: var(--sys-yellow);
+}
+[data-gem="amethyst"] {
+  --gem: var(--sys-purple);
+}
+[data-gem="diamond"] {
+  --gem: color-mix(in srgb, var(--sys-cyan) 16%, #fff);
+  --halo: var(--sys-cyan);
+}
+
+/* ---- gem paint ---- */
+.dia-gem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.dia-gem-base {
+  fill: var(--gem);
+}
+.dia-gem-facet {
+  stroke: color-mix(in srgb, var(--gem) 55%, #000);
+  stroke-opacity: 0.32;
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+.dia-gem-table {
+  fill: color-mix(in srgb, var(--gem) 62%, #fff);
+  stroke: color-mix(in srgb, var(--gem) 40%, #fff);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+.dia-gem-glint {
+  fill: #fff;
+  opacity: 0.75;
+}
+.dia-gem-edge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--gem) 50%, #000);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+[data-gem="diamond"] .dia-gem-edge {
+  stroke: color-mix(in srgb, var(--sys-cyan) 45%, #3a4a55);
+}
+[data-gem="diamond"] .dia-gem-facet {
+  stroke: color-mix(in srgb, var(--sys-cyan) 60%, #26323a);
+  stroke-opacity: 0.45;
+}
+[data-gem="topaz"] .dia-gem-edge {
+  stroke: color-mix(in srgb, var(--sys-orange) 55%, #5a3a00);
+}
+
+/* ---- stage ---- */
+.dia-stage {
+  --slot: min(24cqw, 17cqh, 116px);
+  gap: clamp(10px, 3cqh, 26px);
+  padding: 8px 16px 12px;
+}
+
+.dia-head {
+  display: grid;
+  place-items: center;
+  min-height: clamp(58px, 13cqh, 84px);
+  width: 100%;
+  text-align: center;
+}
+.dia-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.dia-hint-title {
+  font-size: var(--text-title3);
+  line-height: var(--leading-title3);
+  font-weight: 700;
+  color: var(--label);
+}
+.dia-hint-sub {
+  font-size: var(--text-footnote);
+  line-height: var(--leading-footnote);
+  color: var(--label-2);
+}
+
+/* ---- tray: a round velvet disc, 7 sockets in a hex flower (2 · 3 · 2) ---- */
+.dia-tray {
+  --cell: calc(var(--slot) * 1.1);
+  position: relative;
+  flex: none;
+  width: calc(var(--cell) * 3.12 + 10px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, transparent 96%, light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.07)) 98.5%, transparent),
+    radial-gradient(90% 80% at 50% 22%, light-dark(#ffffff, #2c2c31), light-dark(#ececf1, #161618));
+  box-shadow:
+    0 0 0 0.5px var(--separator),
+    inset 0 -6px 18px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.5)),
+    0 14px 36px -18px light-dark(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.95));
+}
+.dia-slot {
+  position: absolute;
+  left: calc(50% + var(--x) * var(--cell) - var(--slot) / 2);
+  top: calc(50% + var(--y) * var(--cell) * 0.866 - var(--slot) / 2);
+  display: grid;
+  place-items: center;
+  width: var(--slot);
+  height: var(--slot);
+}
+.dia-socket {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: var(--fill-4);
+  box-shadow:
+    inset 0 2px 5px light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.55)),
+    inset 0 -1px 0 light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.05));
+}
+.dia-stage[data-wait] .dia-socket {
+  animation: dia-breathe 1.1s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 90ms);
+}
+@keyframes dia-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* a dealt gem: motion handles the pop-in; the lift + glow is CSS */
+.dia-pos {
+  position: relative;
+  width: 84%;
+  height: 84%;
+  will-change: transform;
+}
+.dia-lift {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition:
+    transform var(--spring-bouncy-ms) var(--spring-bouncy),
+    opacity 240ms ease,
+    filter 240ms ease;
+}
+.dia-halo {
+  position: absolute;
+  inset: -22%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--halo, var(--gem)) 70%, transparent), transparent);
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 260ms ease,
+    transform var(--spring-smooth-ms) var(--spring-smooth);
+  pointer-events: none;
+}
+.dia-stage[data-done] .dia-slot[data-hit] .dia-lift {
+  transform: translateY(-9%) scale(1.08);
+  transition-delay: calc(var(--k) * 45ms);
+}
+.dia-stage[data-done] .dia-slot[data-hit] .dia-halo {
+  opacity: 0.85;
+  transform: scale(1);
+  animation: dia-glow 1.6s ease-in-out 0.5s infinite;
+}
+.dia-stage[data-done][data-won] .dia-slot:not([data-hit]) .dia-lift {
+  opacity: 0.5;
+  transform: scale(0.9);
+}
+.dia-stage[data-done]:not([data-won]) .dia-lift {
+  opacity: 0.92;
+}
+@keyframes dia-glow {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* ---- paytable: largest group → multiplier ---- */
+.dia-pay {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  width: min(100%, 400px);
+}
+.dia-pay-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 48px;
+  padding: 4px 2px;
+  border-radius: 14px;
+  background: var(--fill-4);
+  box-shadow: inset 0 0 0 0.5px var(--separator);
+  transition:
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    transform var(--spring-snappy-ms) var(--spring-snappy);
+}
+.dia-pay-n {
+  font-size: var(--text-caption1);
+  line-height: var(--leading-caption1);
+  color: var(--label-2);
+  white-space: nowrap;
+}
+.dia-pay-m {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: min(var(--text-subhead), 3.7cqw);
+  letter-spacing: -0.01em;
+  line-height: var(--leading-subhead);
+  font-weight: 700;
+  color: var(--label);
+  white-space: nowrap;
+}
+/* while dealing: the row the gems have reached so far */
+.dia-pay-cell[data-at] {
+  box-shadow: inset 0 0 0 1.5px var(--tint);
+}
+.dia-pay-cell[data-hit] {
+  background: var(--win);
+  box-shadow: none;
+  transform: scale(1.04);
+}
+.dia-pay-cell[data-hit] .dia-pay-n,
+.dia-pay-cell[data-hit] .dia-pay-m {
+  color: #fff;
+}
+.dia-pay-cap {
+  margin-top: -4px;
+  font-size: var(--text-footnote);
+  line-height: var(--leading-footnote);
+  color: var(--label-2);
+  text-align: center;
+}
+
+/* ---- rules sheet ---- */
+.dia-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--text-subhead);
+  line-height: var(--leading-subhead);
+}
+.dia-rules table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.dia-rules th {
+  text-align: left;
+  font-weight: 600;
+  padding: 6px 8px 6px 0;
+  white-space: nowrap;
+}
+.dia-rules thead th,
+.dia-rules thead td {
+  font-weight: 400;
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+.dia-rules td {
+  text-align: right;
+  padding: 6px 0 6px 8px;
+  white-space: nowrap;
+  color: var(--label-2);
+}
+.dia-rules tbody th,
+.dia-rules tbody td {
+  border-top: 0.5px solid var(--separator);
+}
+.dia-rules-gems {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  text-align: center;
+  font-size: var(--text-caption1);
+  color: var(--label-2);
+}
+.dia-rules-gems svg {
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dia-halo,
+  .dia-socket {
+    animation: none !important;
+  }
+}
+:root[data-motion="reduced"] .dia-halo,
+:root[data-motion="reduced"] .dia-socket {
+  animation: none !important;
+}

@@ -1,0 +1,133 @@
+/* 氣球開箱 — a glossy balloon on a hand pump. */
+.pump-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: min(3cqh, 20px);
+  padding: 2cqh 5cqw 5cqh;
+  background:
+    radial-gradient(90% 55% at 50% 45%, color-mix(in srgb, var(--pump-glow, var(--sys-pink)) 12%, transparent), transparent 75%),
+    var(--bg);
+  overflow: hidden;
+}
+.pump-stage[data-result="win"] { --pump-glow: var(--win); }
+.pump-stage[data-result="lose"] { --pump-glow: var(--loss); }
+
+.pump-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.pump-mult {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: min(17cqw, 11cqh, 80px);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--label);
+  transition: color 200ms ease;
+}
+.pump-stage[data-phase="idle"] .pump-mult { color: var(--label-3); }
+.pump-stage[data-result="win"] .pump-mult { color: var(--win); }
+.pump-stage[data-result="lose"] .pump-mult { color: var(--loss); }
+.pump-mult[data-pop] { animation: pump-pop var(--spring-bouncy-ms) var(--spring-bouncy); }
+@keyframes pump-pop {
+  0% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+.pump-caption {
+  font-size: var(--text-subhead);
+  color: var(--label-2);
+  min-height: 1.35em;
+  text-align: center;
+  padding: 0 8px;
+}
+.pump-stage[data-result="win"] .pump-caption { color: var(--win); font-weight: 600; }
+
+.pump-world {
+  width: min(94cqw, 58cqh * 380 / 320, 520px);
+  aspect-ratio: 380 / 320;
+}
+.pump-scene {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.pump-floor { fill: var(--fill-4); }
+.pump-shadow ellipse { fill: light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.55)); }
+.pump-hose {
+  fill: none;
+  stroke: light-dark(#3a3e47, #5b606c);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.pump-bulge circle { fill: light-dark(#3a3e47, #5b606c); }
+.pump-foot { fill: light-dark(#4a4f5a, #6a707d); }
+.pump-rod { fill: light-dark(#9aa1ae, #b4bac6); }
+.pump-grip { fill: light-dark(#2b2e35, #4a4f5a); }
+.pump-cap { fill: light-dark(#5b606c, #7a808c); }
+.pump-nozzle { fill: light-dark(#4a4f5a, #6a707d); }
+.pump-stand { fill: light-dark(#9aa1ae, #6a707d); }
+.pump-bezel { fill: light-dark(#5b606c, #7a808c); }
+.pump-gauge-tick {
+  stroke: #3a3e47;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.pump-gauge-target {
+  stroke: var(--sys-green);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+.pump-needle { fill: var(--sys-red); }
+.pump-pivot { fill: #2b2e35; }
+.pump-burst line {
+  stroke: #ffc6d0;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.pump-shred path { fill: #e02249; }
+.pump-stage[data-result="win"] .pump-float { animation: pump-bob 1.8s ease-in-out infinite alternate; }
+@keyframes pump-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-6px); }
+}
+.pump-stage[data-result="win"] .pump-scene { filter: drop-shadow(0 0 16px color-mix(in srgb, var(--win) 40%, transparent)); }
+
+.pump-stats {
+  width: 100%;
+  max-width: 520px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: var(--r-lg);
+  background: var(--bg-2);
+  padding: 10px 4px;
+}
+.pump-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.pump-stat + .pump-stat { box-shadow: -0.5px 0 0 var(--separator); }
+.pump-stat-label { font-size: var(--text-caption1); color: var(--label-2); }
+.pump-stat-value {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: var(--text-headline);
+  white-space: nowrap;
+}
+
+:root[data-motion="reduced"] .pump-mult,
+:root[data-motion="reduced"] .pump-float { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .pump-mult,
+  .pump-float { animation: none !important; }
+}

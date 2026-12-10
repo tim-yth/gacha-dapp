@@ -1,0 +1,145 @@
+/* Shared stage styles for the g3 games (roulette, wheel, bars, slot, keno, sicbo, diamonds, rps).
+   Every class is prefixed g3- so it cannot collide with other games. */
+
+.g3-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  color: var(--label);
+  /* studio spotlight; every edge (and a short fade at the top) matches the screen background so it blends under the bar */
+  background:
+    linear-gradient(var(--bg-grouped), transparent 56px),
+    radial-gradient(130% 92% at 50% 34%, light-dark(#ffffff, #26262b) 0%, var(--bg-grouped) 100%);
+}
+
+/* Soft studio floor under a hero object. */
+.g3-floor {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.7)), transparent);
+  pointer-events: none;
+}
+
+/* ---- Result badge ---- */
+.g3-result {
+  position: relative;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  min-height: 1px;
+}
+.g3-result-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.g3-result-mult {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  font-size: clamp(30px, 11cqw, 54px);
+  line-height: 1;
+  color: var(--label);
+}
+.g3-result-inner[data-tone="win"] .g3-result-mult {
+  color: var(--win);
+}
+.g3-result-inner[data-tone="part"] .g3-result-mult {
+  color: var(--label-2);
+}
+.g3-result-inner[data-tone="loss"] .g3-result-mult {
+  color: color-mix(in srgb, var(--loss) 72%, var(--label-2));
+}
+.g3-result-cap {
+  font-size: var(--text-footnote);
+  line-height: var(--leading-footnote);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Horizontal chip strip (bet choices inside the bet panel) ---- */
+.g3-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--g3-chips-bleed, 16px));
+  padding: 2px var(--g3-chips-bleed, 16px);
+  scroll-padding-inline: var(--g3-chips-bleed, 16px);
+  mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+}
+.g3-chips::-webkit-scrollbar {
+  display: none;
+}
+.g3-chip {
+  flex: none;
+  scroll-snap-align: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-capsule);
+  background: var(--fill-3);
+  color: var(--label);
+  font-size: var(--text-subhead);
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 160ms ease, color 160ms ease, transform var(--spring-snappy-ms) var(--spring-snappy);
+}
+.g3-chip:active {
+  transform: scale(0.96);
+}
+.g3-chip[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--on-tint);
+}
+.g3-chip:disabled {
+  opacity: 0.45;
+}
+.g3-chip-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.55));
+}
+.g3-chip[aria-pressed="true"] .g3-chip-dot {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9);
+}
+
+/* ---- Small caption lines on the stage ---- */
+.g3-caption {
+  font-size: var(--text-footnote);
+  line-height: var(--leading-footnote);
+  color: var(--label-2);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.g3-num {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+}
+
+.g3-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

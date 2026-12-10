@@ -1,0 +1,372 @@
+/* 小雞過馬路 — a top-down road with 8 lanes, a crosswalk and a hopping chicken. */
+.chicken-stage {
+  /* Road art: fixed "content" colours tuned for both schemes */
+  --chicken-asphalt: light-dark(#3b3d44, #2a2b31);
+  --chicken-asphalt-hi: light-dark(#43454d, #303138);
+  --chicken-walk: light-dark(#e2dfd8, #4a4a50);
+  --chicken-walk-lo: light-dark(#d5d1c8, #414147);
+  --chicken-joint: light-dark(rgba(80, 66, 40, 0.13), rgba(0, 0, 0, 0.3));
+  --chicken-curb: light-dark(#c6c2b8, #5d5d64);
+  --chicken-line: rgba(255, 255, 255, 0.72);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: min(1.6cqh, 12px);
+  padding: min(1.4cqh, 10px) 12px 32px;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 34% at 50% 0%, color-mix(in srgb, var(--chicken-glow, var(--tint)) 11%, transparent), transparent 74%),
+    var(--bg);
+  transition: --chicken-glow 300ms;
+}
+.chicken-stage[data-tone="win"] { --chicken-glow: var(--win); }
+.chicken-stage[data-tone="lose"] { --chicken-glow: var(--loss); }
+
+/* ---- HUD ---- */
+.chicken-hud {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.chicken-mult {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: min(13cqw, 8.4cqh, 60px);
+  line-height: 1.08;
+  letter-spacing: -0.012em;
+  color: var(--label);
+  transition: color 260ms ease;
+}
+.chicken-mult-num { display: inline-block; }
+.chicken-stage[data-tone="idle"] .chicken-mult { color: var(--label-3); }
+.chicken-stage[data-tone="win"] .chicken-mult { color: var(--win); }
+.chicken-stage[data-tone="lose"] .chicken-mult { color: var(--loss); }
+.chicken-caption {
+  min-height: var(--leading-subhead);
+  font-size: var(--text-subhead);
+  line-height: var(--leading-subhead);
+  color: var(--label-2);
+  text-align: center;
+}
+.chicken-stage[data-tone="win"] .chicken-caption { color: var(--win); font-weight: 600; }
+
+/* ---- Board ---- */
+.chicken-board {
+  --u: calc(100cqh / 9.6);
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 560px;
+  align-self: center;
+  container-type: size;
+  overflow: hidden;
+  border-radius: 24px;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--u) * 0.5), rgba(255, 255, 255, 0.012) calc(var(--u) * 0.5) var(--u)),
+    linear-gradient(to bottom, var(--chicken-asphalt-hi), var(--chicken-asphalt) 45%, var(--chicken-asphalt-hi));
+  box-shadow:
+    0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.08)),
+    var(--shadow-card);
+  isolation: isolate;
+}
+.chicken-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.chicken-walk {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(var(--u) * 0.8);
+  background:
+    linear-gradient(90deg, var(--chicken-joint) 1px, transparent 1px) 0 0 / calc(var(--u) * 0.92) 100%,
+    linear-gradient(to bottom, var(--chicken-walk), var(--chicken-walk-lo));
+}
+.chicken-walk[data-end="finish"] {
+  top: 0;
+  box-shadow: inset 0 -4px 0 var(--chicken-curb), inset 0 -5px 0 rgba(0, 0, 0, 0.12);
+}
+.chicken-walk[data-end="start"] {
+  bottom: 0;
+  box-shadow: inset 0 4px 0 var(--chicken-curb), inset 0 5px 0 rgba(255, 255, 255, 0.25);
+}
+/* finish line painted on the far sidewalk */
+.chicken-finish {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: calc(var(--u) * 0.2);
+  background: repeating-conic-gradient(#f5f5f7 0 25%, #2c2c2e 0 50%) 0 0 / calc(var(--u) * 0.2) calc(var(--u) * 0.2);
+  opacity: 0.9;
+}
+
+/* road markings (interrupted by the crosswalk like a real road) */
+.chicken-edge,
+.chicken-dash,
+.chicken-center {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--top) * var(--u));
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(50% - var(--u) * 0.95), transparent 0 calc(50% + var(--u) * 0.95), #000 0);
+  mask-image: linear-gradient(90deg, #000 calc(50% - var(--u) * 0.95), transparent 0 calc(50% + var(--u) * 0.95), #000 0);
+}
+.chicken-edge {
+  height: 2px;
+  margin-top: 4px;
+  background: var(--chicken-line);
+  opacity: 0.75;
+}
+.chicken-edge[data-bottom] { margin-top: -6px; }
+.chicken-dash {
+  height: 2px;
+  margin-top: -1px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.55) 0 calc(var(--u) * 0.46), transparent 0 calc(var(--u) * 0.86));
+}
+.chicken-center {
+  height: 6px;
+  margin-top: -3px;
+  background: linear-gradient(to bottom, var(--sys-yellow) 0 2px, transparent 2px 4px, var(--sys-yellow) 4px 6px);
+  opacity: 0.85;
+}
+
+/* crosswalk: two stripes per lane, coloured by progress */
+.chicken-xwalk {
+  --xw: rgba(255, 255, 255, 0.15);
+  position: absolute;
+  left: 50%;
+  top: calc(var(--top) * var(--u));
+  width: calc(var(--u) * 1.5);
+  height: var(--u);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.chicken-xwalk::before,
+.chicken-xwalk::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 24%;
+  border-radius: 2px;
+  background-color: var(--xw);
+  transition: background-color 320ms ease;
+}
+.chicken-xwalk::before { top: 13%; }
+.chicken-xwalk::after { bottom: 13%; }
+.chicken-xwalk[data-state="next"] { --xw: rgba(255, 255, 255, 0.4); }
+.chicken-xwalk[data-state="crossed"] { --xw: color-mix(in srgb, var(--win) 62%, transparent); }
+.chicken-xwalk[data-state="hit"] { --xw: color-mix(in srgb, var(--loss) 66%, transparent); }
+.chicken-xwalk[data-state="car"] { --xw: color-mix(in srgb, var(--loss) 26%, transparent); }
+.chicken-xwalk[data-state="next"]::before,
+.chicken-xwalk[data-state="next"]::after {
+  animation: chicken-next 1.6s ease-in-out infinite;
+}
+@keyframes chicken-next {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* lane multipliers */
+.chicken-tag {
+  position: absolute;
+  right: 8px;
+  top: calc(var(--y) * var(--u));
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: clamp(20px, calc(var(--u) * 0.5), 26px);
+  padding: 0 clamp(7px, calc(var(--u) * 0.2), 10px);
+  border-radius: 999px;
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: clamp(11px, calc(var(--u) * 0.29), 14px);
+  line-height: 1;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.78);
+  /* nearly solid so passing cars never run through the numbers */
+  background: rgba(24, 24, 28, 0.9);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 1px 6px rgba(0, 0, 0, 0.28);
+  transform: translateY(-50%);
+  transition:
+    color 260ms ease,
+    background-color 260ms ease,
+    box-shadow 260ms ease,
+    transform var(--spring-snappy-ms) var(--spring-snappy);
+  pointer-events: none;
+}
+.chicken-tag-glyph { width: 1.05em; height: 1.05em; margin-left: -2px; }
+.chicken-tag[data-state="next"] {
+  color: #1c1c1e;
+  background: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  transform: translateY(-50%) scale(1.1);
+}
+.chicken-tag[data-state="crossed"] {
+  color: #ffffff;
+  background: color-mix(in srgb, var(--win) 88%, #000);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22);
+}
+.chicken-tag[data-state="hit"] {
+  color: #ffffff;
+  background: var(--loss);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--loss) 45%, transparent);
+  transform: translateY(-50%) scale(1.1);
+}
+.chicken-tag[data-state="car"],
+.chicken-tag[data-state="clear"] { color: rgba(255, 255, 255, 0.45); }
+
+/* cars */
+.chicken-car,
+.chicken-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--u) * 1.5);
+  height: calc(var(--u) * 0.75);
+  pointer-events: none;
+}
+.chicken-car {
+  z-index: 3;
+  opacity: 0;
+  will-change: transform;
+}
+.chicken-car-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.chicken-car[data-dir="l"] .chicken-car-svg,
+.chicken-ghost[data-dir="l"] .chicken-car-svg { transform: scaleX(-1); }
+.chicken-paint { fill: var(--car, var(--sys-blue)); }
+.chicken-hitcar {
+  --car: var(--sys-red);
+  z-index: 4;
+}
+.chicken-ghost {
+  left: 50%;
+  top: calc(var(--y) * var(--u));
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  animation: chicken-ghost-in 460ms var(--spring-snappy) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes chicken-ghost-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  to { opacity: 0.92; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* the chicken */
+.chicken-actor {
+  --cy: 9.2;
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 5;
+  width: calc(var(--u) * 0.84);
+  height: calc(var(--u) * 0.966);
+  transform: translate3d(-50%, calc(var(--cy) * var(--u) - 50%), 0);
+  pointer-events: none;
+}
+.chicken-shadow {
+  position: absolute;
+  left: 4%;
+  right: -10%;
+  top: 30%;
+  bottom: -8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.2) 62%, transparent);
+  transform-origin: 50% 55%;
+}
+.chicken-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 72%;
+}
+.chicken-idle {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 80%;
+  animation: chicken-breathe 2.6s ease-in-out infinite;
+}
+.chicken-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0.5px 0.5px rgba(0, 0, 0, 0.25));
+}
+.chicken-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chicken-blink 4.6s infinite;
+}
+@keyframes chicken-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.03, 0.97); }
+}
+@keyframes chicken-blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  95.5% { transform: scaleY(0.1); }
+}
+
+.chicken-fx {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+.chicken-feather,
+.chicken-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+.chicken-feather {
+  width: calc(var(--u) * 0.2);
+  height: calc(var(--u) * 0.36);
+}
+.chicken-spark {
+  width: calc(var(--u) * 0.32);
+  height: calc(var(--u) * 0.32);
+  color: var(--sys-yellow);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--sys-yellow) 70%, transparent));
+}
+.chicken-feather svg,
+.chicken-spark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- Reduced motion: no idle movement, fades only ---- */
+:root[data-motion="reduced"] .chicken-idle,
+:root[data-motion="reduced"] .chicken-eyes,
+:root[data-motion="reduced"] .chicken-xwalk::before,
+:root[data-motion="reduced"] .chicken-xwalk::after { animation: none; }
+:root[data-motion="reduced"] .chicken-ghost { animation-name: chicken-fade-in; animation-timing-function: ease-out; animation-duration: 220ms; }
+:root[data-motion="reduced"] .chicken-tag { transition: color 200ms, background-color 200ms; }
+@media (prefers-reduced-motion: reduce) {
+  .chicken-idle,
+  .chicken-eyes,
+  .chicken-xwalk::before,
+  .chicken-xwalk::after { animation: none; }
+  .chicken-ghost { animation-name: chicken-fade-in; animation-timing-function: ease-out; animation-duration: 220ms; }
+  .chicken-tag { transition: color 200ms, background-color 200ms; }
+}
+@keyframes chicken-fade-in {
+  from { opacity: 0; transform: translate(-50%, -50%); }
+  to { opacity: 0.92; transform: translate(-50%, -50%); }
+}

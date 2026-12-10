@@ -1,0 +1,362 @@
+/* Slot cabinet (g3s). Every class is prefixed slot- so it cannot collide.
+   Sizes scale with the stage (container query units); --cell is one reel cell. */
+
+.slot-stage {
+  --cell: min(calc((100cqw - 24px) / 5.92), calc((100cqh - 150px) / 3.62));
+  justify-content: center;
+  gap: clamp(6px, 2.2cqh, 18px);
+  padding: 8px 12px 10px;
+}
+
+/* ---- Result badge row (fixed height so nothing jumps) ---- */
+.slot-head {
+  height: clamp(58px, 15cqw, 76px);
+  display: grid;
+  place-items: center;
+}
+
+/* ---- Cabinet ---- */
+.slot-cabinet {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.slot-floor {
+  bottom: calc(var(--cell) * -0.34);
+  width: calc(var(--cell) * 5.4);
+  height: calc(var(--cell) * 0.62);
+  opacity: 0.85;
+}
+.slot-bezel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--cell) * 0.03);
+  padding: calc(var(--cell) * 0.13) calc(var(--cell) * 0.06);
+  border-radius: calc(var(--cell) * 0.38);
+  /* brushed metal with a soft top light and a glass rim */
+  background:
+    linear-gradient(180deg, light-dark(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.1)) 0%, transparent 22%),
+    linear-gradient(180deg, light-dark(#f6f7f9, #3a3a3f) 0%, light-dark(#e4e6eb, #26262a) 46%, light-dark(#d9dce2, #1d1d20) 54%, light-dark(#eceef2, #2a2a2e) 100%);
+  box-shadow:
+    inset 0 0 0 0.5px light-dark(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.16)),
+    inset 0 1px 0.5px light-dark(#ffffff, rgba(255, 255, 255, 0.24)),
+    inset 0 -1px 0.5px light-dark(rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0.6)),
+    0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.85)),
+    0 1px 2px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.5)),
+    0 22px 44px -18px light-dark(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.85));
+}
+
+/* ---- Reel window ---- */
+.slot-window {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  width: calc(var(--cell) * 5);
+  height: calc(var(--cell) * 3);
+  border-radius: calc(var(--cell) * 0.22);
+  overflow: hidden;
+  isolation: isolate;
+  background: light-dark(#c9c4b8, #000000);
+  /* chrome ring around the glass */
+  box-shadow:
+    0 0 0 1px light-dark(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.95)),
+    0 0 0 2.5px light-dark(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.09)),
+    0 0 0 3px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.6));
+}
+
+.slot-reel {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, light-dark(rgba(60, 50, 30, 0.07), rgba(0, 0, 0, 0.45)) 0%, transparent 14%, transparent 86%, light-dark(rgba(60, 50, 30, 0.07), rgba(0, 0, 0, 0.45)) 100%),
+    linear-gradient(180deg, light-dark(#e6e1d6, #101012) 0%, light-dark(#fffdf9, #2d2d32) 50%, light-dark(#e6e1d6, #101012) 100%);
+  transition: opacity 240ms ease;
+}
+.slot-reel + .slot-reel {
+  box-shadow:
+    inset 1px 0 0 light-dark(rgba(60, 50, 30, 0.22), rgba(0, 0, 0, 0.9)),
+    inset 2px 0 0 light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.05));
+}
+.slot-window[data-waiting] .slot-reel {
+  opacity: 0.35;
+}
+
+.slot-cell {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(100% / 3);
+  display: grid;
+  place-items: center;
+  will-change: transform;
+  backface-visibility: hidden;
+  transition: opacity 260ms ease;
+}
+.slot-cell svg {
+  width: 82%;
+  height: 82%;
+  overflow: visible;
+}
+.slot-cell[data-mark="dim"] {
+  opacity: 0.3;
+}
+
+/* Glow plate behind a winning symbol */
+.slot-plate {
+  position: absolute;
+  left: 7%;
+  width: 86%;
+  height: calc(100% / 3);
+  scale: 0.86 0.86;
+  border-radius: calc(var(--cell) * 0.2);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--hl) 42%, transparent), color-mix(in srgb, var(--hl) 12%, transparent));
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--hl) 90%, transparent),
+    0 0 12px color-mix(in srgb, var(--hl) 55%, transparent);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.slot-plate[data-on] {
+  opacity: 1;
+}
+
+/* Drum shading over the symbols: darker towards the top and bottom edges */
+.slot-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, transparent 6%, light-dark(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.05)) 16%, transparent 30%),
+    linear-gradient(
+      180deg,
+      light-dark(rgba(70, 58, 38, 0.32), rgba(0, 0, 0, 0.78)) 0%,
+      light-dark(rgba(70, 58, 38, 0.08), rgba(0, 0, 0, 0.26)) 14%,
+      transparent 30%,
+      transparent 70%,
+      light-dark(rgba(70, 58, 38, 0.09), rgba(0, 0, 0, 0.28)) 86%,
+      light-dark(rgba(70, 58, 38, 0.36), rgba(0, 0, 0, 0.82)) 100%
+    );
+}
+
+/* Anticipation: a reel that could finish a big line glows while it spins */
+.slot-reel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--sys-orange) 95%, transparent),
+    inset 0 0 18px color-mix(in srgb, var(--sys-yellow) 70%, transparent);
+  transition: opacity 180ms ease;
+}
+.slot-reel[data-hot]::after {
+  animation: slot-hot 520ms ease-in-out infinite alternate;
+}
+@keyframes slot-hot {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Front glass: inner shadow, rim and a faint diagonal sheen */
+.slot-glass {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(118deg, light-dark(rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.07)) 0%, light-dark(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)) 30%, transparent 30.5%);
+  box-shadow:
+    inset 0 0 0 0.5px light-dark(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.16)),
+    inset 0 4px 9px light-dark(rgba(40, 30, 10, 0.2), rgba(0, 0, 0, 0.65)),
+    inset 0 -3px 8px light-dark(rgba(40, 30, 10, 0.12), rgba(0, 0, 0, 0.55));
+}
+
+/* ---- Pay lines ---- */
+.slot-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.slot-line {
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.slot-line[data-on] {
+  opacity: 1;
+}
+.slot-line polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.slot-line-glow {
+  stroke: var(--c);
+  stroke-width: 10px;
+  opacity: 0.5;
+}
+.slot-line-edge {
+  stroke: light-dark(rgba(0, 0, 0, 0.32), rgba(0, 0, 0, 0.7));
+  stroke-width: 6.5px;
+}
+.slot-line-core {
+  stroke: var(--c);
+  stroke-width: 4px;
+}
+.slot-line-shine {
+  stroke: rgba(255, 255, 255, 0.6);
+  stroke-width: 1.2px;
+}
+
+/* ---- Line markers on both sides of the window ---- */
+.slot-marks {
+  position: relative;
+  flex: none;
+  width: calc(var(--cell) * 0.34);
+  height: calc(var(--cell) * 3);
+}
+.slot-mark {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--y) * var(--cell));
+  translate: -50% -50%;
+  min-width: calc(var(--cell) * 0.3);
+  height: calc(var(--cell) * 0.21);
+  padding: 0 2px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--c);
+  color: var(--ink);
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: max(9px, calc(var(--cell) * 0.145));
+  line-height: 1;
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.5),
+    0 0 0 0.5px rgba(0, 0, 0, 0.12);
+  opacity: 0.5;
+  transition:
+    opacity 200ms ease,
+    scale var(--spring-snappy-ms) var(--spring-snappy);
+}
+.slot-mark[data-on] {
+  opacity: 1;
+  scale: 1.16;
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 0.5px rgba(0, 0, 0, 0.15),
+    0 0 10px var(--c);
+}
+
+/* ---- Line label under the cabinet ---- */
+.slot-foot {
+  height: 32px;
+  display: grid;
+  place-items: center;
+}
+.slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--fill-3);
+  color: var(--label);
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  animation: slot-chip-in 220ms ease-out;
+}
+.slot-chip i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: -2px;
+  box-shadow: 0 0 0 1.5px var(--bg);
+}
+.slot-chip i:last-of-type {
+  margin-right: 2px;
+}
+@keyframes slot-chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot-reel[data-hot]::after {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* ---- Rules (info sheet) ---- */
+.slot-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: var(--text-subhead);
+  line-height: var(--leading-subhead);
+}
+.slot-rules table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.slot-rules th {
+  text-align: left;
+  font-weight: 400;
+  padding: 4px 4px 4px 0;
+}
+.slot-rules td {
+  text-align: right;
+  padding: 4px 0 4px 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.slot-rules thead td,
+.slot-rules thead th {
+  font-size: var(--text-footnote);
+  font-weight: 400;
+  color: var(--label-2);
+}
+.slot-rules tbody tr th,
+.slot-rules tbody tr td {
+  border-top: 0.5px solid var(--separator);
+}
+.slot-rule-sym {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.slot-rule-lines {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px 8px;
+}
+.slot-rule-line-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--text-caption2);
+  color: var(--label-2);
+}
+.slot-rule-line {
+  width: 100%;
+  max-width: 64px;
+}
