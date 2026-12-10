@@ -107,6 +107,23 @@
     inset: 0;
     overflow: hidden;
   }
+  /* Computers and tablets: the app is designed for phones, so it runs in a centred
+     phone-width column. The transform makes <body> the containing block for every
+     position: fixed layer (tab bar, bet panel, sheets, banners, card reveal), so
+     they all stay inside the column without per-component changes. */
+  @media (min-width: 640px) {
+    html {
+      background: light-dark(#e3e3e8, #0e0e10);
+    }
+    body {
+      width: 440px;
+      margin: 0 auto;
+      transform: translateZ(0);
+      box-shadow:
+        0 0 0 0.5px var(--separator),
+        0 24px 80px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.6));
+    }
+  }
   img,
   svg,
   video,
