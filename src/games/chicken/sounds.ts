@@ -1,13 +1,13 @@
 // Small game-specific sounds for 小雞過馬路 (Web Audio, synthesized, respects the app mute switch).
-import { isMuted } from '../../lib/sound';
+import { isMuted, sharedAudioContext } from '../../lib/sound';
 
 let ctx: AudioContext | null = null;
 
 function ac(): AudioContext | null {
   if (isMuted()) return null;
   try {
-    if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (!ctx) ctx = sharedAudioContext();
+    if (ctx && ctx.state === 'suspended') void ctx.resume();
     return ctx;
   } catch {
     return null;

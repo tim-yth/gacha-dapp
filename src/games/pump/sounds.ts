@@ -1,6 +1,6 @@
 // 氣球開箱 local sounds: a soft air puff per pump stroke and the balloon pop.
 // Web Audio synthesis like src/lib/sound.ts; silent when the app is muted.
-import { isMuted } from '../../lib/sound';
+import { isMuted, sharedAudioContext } from '../../lib/sound';
 
 let ctx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
@@ -8,8 +8,8 @@ let noiseBuf: AudioBuffer | null = null;
 function ac(): AudioContext | null {
   if (isMuted()) return null;
   try {
-    if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (!ctx) ctx = sharedAudioContext();
+    if (ctx && ctx.state === 'suspended') void ctx.resume();
     return ctx;
   } catch {
     return null;

@@ -1,6 +1,6 @@
 // Tiny local sounds for 彈珠掉落: a soft tick per peg and a muffled knock when the ball lands.
 // Same rules as src/lib/sound: synthesized, short, quiet, and silent when the app is muted.
-import { isMuted } from '../../lib/sound';
+import { isMuted, sharedAudioContext } from '../../lib/sound';
 
 let ctx: AudioContext | null = null;
 
@@ -8,8 +8,8 @@ let ctx: AudioContext | null = null;
 export function warmAudio(): void {
   if (isMuted()) return;
   try {
-    if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (!ctx) ctx = sharedAudioContext();
+    if (ctx && ctx.state === 'suspended') void ctx.resume();
   } catch {
     ctx = null;
   }

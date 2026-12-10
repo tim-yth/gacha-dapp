@@ -2,6 +2,7 @@
 // <input type="checkbox" switch> plays the system haptic — it must happen
 // inside a user gesture (call haptic() synchronously from the tap handler).
 // Android uses navigator.vibrate. Everything else is a silent no-op.
+import { uiTick } from './sound';
 import { getSettings } from './settings';
 
 export type HapticKind = 'selection' | 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error';
@@ -56,6 +57,8 @@ function iosTick() {
 
 /** Play a system-style haptic. Respects the in-app setting. */
 export function haptic(kind: HapticKind = 'light'): void {
+  // Taps and selections also click softly (wins, losses and errors have their own sounds).
+  if (kind === 'selection' || kind === 'light' || kind === 'medium' || kind === 'heavy') uiTick(kind);
   if (!getSettings().haptics) return;
   const now = performance.now();
   // Avoid buzzing on rapid-fire selection changes (sliders, drags).

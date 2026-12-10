@@ -7,13 +7,60 @@ let muted = false;
 export function setMuted(v: boolean) { muted = v; }
 export function isMuted() { return muted; }
 
-function ac(): AudioContext | null {
-  if (muted) return null;
+function createCtx(): AudioContext | null {
   try {
     if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    if (ctx.state === 'suspended') void ctx.resume();
     return ctx;
   } catch { return null; }
+}
+
+function ac(): AudioContext | null {
+  if (muted) return null;
+  const c = createCtx();
+  if (c && c.state !== 'running') void c.resume().catch(() => {});
+  return c;
+}
+
+/** The app's single AudioContext (games must not create their own: iOS only unlocks this one). */
+export function sharedAudioContext(): AudioContext | null {
+  const c = createCtx();
+  if (c && c.state !== 'running') void c.resume().catch(() => {});
+  return c;
+}
+
+/**
+ * Browsers (iOS Safari strictly) only let audio start inside a user gesture, but
+ * most game sounds play after a server reply. Start/resume the context on every
+ * tap while it isn't running (first tap, and again after a call or app switch
+ * interrupted it), priming it with one silent frame the way iOS expects.
+ */
+export function installAudioUnlock(): void {
+  if (typeof window === 'undefined') return;
+  const unlock = () => {
+    const c = createCtx();
+    if (!c || c.state === 'running') return;
+    void c.resume().catch(() => {});
+    try {
+      const src = c.createBufferSource();
+      src.buffer = c.createBuffer(1, 1, 22050);
+      src.connect(c.destination);
+      src.start(0);
+    } catch { /* ignore */ }
+  };
+  for (const ev of ['pointerdown', 'touchend', 'keydown'] as const) {
+    window.addEventListener(ev, unlock, { capture: true, passive: true });
+  }
+}
+
+let lastTickAt = 0;
+
+/** Soft tap sound for UI controls, played alongside the matching haptic. */
+export function uiTick(kind: 'selection' | 'light' | 'medium' | 'heavy'): void {
+  const now = performance.now();
+  if (now - lastTickAt < 45) return;
+  lastTickAt = now;
+  if (kind === 'selection') tone(1400, 0.025, 'sine', 0.035);
+  else tone(kind === 'light' ? 880 : 620, 0.045, 'sine', kind === 'heavy' ? 0.08 : 0.055);
 }
 
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, when = 0, slideTo?: number) {

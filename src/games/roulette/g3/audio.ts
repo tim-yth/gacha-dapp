@@ -2,7 +2,7 @@
 // rattle, reel stops, ball drops, chimes. Short and quiet; silent when the app's
 // sound setting is off. Shared by roulette, wheel, bars, slot, keno, sicbo,
 // diamonds and rps.
-import { isMuted } from '../../../lib/sound';
+import { isMuted, sharedAudioContext } from '../../../lib/sound';
 
 let ctx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
@@ -10,10 +10,8 @@ let noiseBuf: AudioBuffer | null = null;
 function ac(): AudioContext | null {
   if (typeof window === 'undefined' || isMuted()) return null;
   try {
-    if (!ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      ctx = new AC();
-    }
+    if (!ctx) ctx = sharedAudioContext();
+    if (!ctx) return null;
     if (ctx.state === 'suspended') void ctx.resume();
     return ctx;
   } catch {
