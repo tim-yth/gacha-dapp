@@ -12,6 +12,8 @@
 - 本機測試站（12/10 開的）：`http://localhost:5177`、同網路手機 `http://192.168.31.251:5177`（API 在 8793，資料在 `.wrangler/state-local`，log 在 `/tmp/starbox-api.log`、`/tmp/starbox-vite.log`）。
 - 驗證：`npx tsc -b` 0 錯誤；`npx vitest run` 34 檔 233 項全過；`npm run build` 成功（主程式 151 KB gzip，遊戲按需載入）；`ROUNDS=20000 npm run simulate` 83 案 0 不通過。
 
+- 12/11 修正：「收藏」不再放棄回購（開卡按鈕改「放進收藏」、卡片詳情與左滑拿掉收藏、舊收藏 API 不動作、migration 0003 已套用到正式與預覽：正式有 5 張共 95.39 測試 USDT 的卡恢復成可賣回）。正式站部署 b6787753。
+
 ## 二、已完成（commit）
 
 | commit | 內容 |
