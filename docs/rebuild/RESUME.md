@@ -7,7 +7,7 @@
 
 - 工作目錄：`/Users/tim/Desktop/gacha-dapp`，本機分支 `main`，最新 commit `75802f7`（工作目錄乾淨）。
 - **正式站已換成新版**（12/10 使用者要求「先部署到正式版」）：`https://gacha-dapp.pages.dev`，部署 `92189f71`（程式＝`4c8b4e0`）。正式 D1 開始有真實訪客資料（含 1 筆冒煙測試局「訪客 2516」）。要退回舊版：Cloudflare 後台 Pages › gacha-dapp › Deployments › `fe6cd768`（cb7ddb8）› Rollback。
-- **還沒推到 GitHub**（`origin/main` 仍是 Juno 的 `cb7ddb8`）。注意：如果 Juno 用舊的 GitHub main 重新部署，正式站會被蓋回舊版。
+- **已推上 GitHub `main`**（12/11，使用者同意；從 Juno 的 `cb7ddb8` 往後快轉，沒有蓋掉任何人的 commit）。正式站與 GitHub main 是同一份程式。
 - 預覽站：`https://preview.gacha-dapp.pages.dev`（12/10 重新部署成 `4c8b4e0` 的版本，接獨立的預覽資料庫）。
 - 本機測試站（12/10 開的）：`http://localhost:5177`、同網路手機 `http://192.168.31.251:5177`（API 在 8793，資料在 `.wrangler/state-local`，log 在 `/tmp/starbox-api.log`、`/tmp/starbox-vite.log`）。
 - 驗證：`npx tsc -b` 0 錯誤；`npx vitest run` 34 檔 233 項全過；`npm run build` 成功（主程式 151 KB gzip，遊戲按需載入）；`ROUNDS=20000 npm run simulate` 83 案 0 不通過。
@@ -73,6 +73,6 @@ node scripts/shoot.mjs --url http://127.0.0.1:5177/games/plinko --out /tmp/shots
 
 ## 七、要問使用者的事（上線前一次問）
 
-1. 驗收完成後，是否直接換掉正式站（gacha-dapp.pages.dev 目前是 Juno 的版本），並推上 GitHub `main`？
+1. ~~換正式站、推 GitHub main~~：12/10 已部署正式站、12/11 已推 GitHub。
 2. Juno 是否還會改這個 repo？要的話請它先暫停，避免互相覆蓋。
 3. 之後要不要接 WalletConnect（需要使用者到 cloud.reown.com 申請 projectId），讓沒有內建瀏覽器的錢包也能連。
