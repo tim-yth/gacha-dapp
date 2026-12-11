@@ -21,14 +21,18 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'auto',
+  theme: 'dark',
   glass: 'default',
   sound: true,
   haptics: true,
   reduceMotion: false,
-  quickReveal: false,
-  autoSell: false,
+  quickReveal: true,
+  autoSell: true,
 };
+
+/** Settings saved before 2026-12-11 (no `v`) move once to the new defaults: dark unless light was
+ *  chosen, quick reveal and auto sell-back on. Choices made after that are kept. */
+const SETTINGS_VERSION = 2;
 
 const KEY = 'starbox:settings:v1';
 const listeners = new Set<() => void>();
@@ -44,8 +48,14 @@ function load(): Settings {
         (s as Record<string, unknown>)[k] = parsed[k];
       }
     }
-    if (!['auto', 'light', 'dark'].includes(s.theme)) s.theme = 'auto';
+    if (!['auto', 'light', 'dark'].includes(s.theme)) s.theme = DEFAULT_SETTINGS.theme;
     if (!['clear', 'default', 'tinted'].includes(s.glass)) s.glass = 'default';
+    if ((parsed as { v?: number }).v !== SETTINGS_VERSION) {
+      if (s.theme === 'auto') s.theme = 'dark';
+      s.quickReveal = true;
+      s.autoSell = true;
+      localStorage.setItem(KEY, JSON.stringify({ ...s, v: SETTINGS_VERSION }));
+    }
     return s;
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -67,7 +77,10 @@ export function applySettings(s: Settings = state): void {
   if (s.reduceMotion) html.dataset.motion = 'reduced';
   else delete html.dataset.motion;
   setMuted(!s.sound);
-  // Keep the browser chrome colour in step with a forced theme.
+  // Keep the browser chrome (Safari's status bar and toolbar) in step with a forced theme: they
+  // follow the page's colour scheme and background, not the app's data-theme.
+  const scheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  if (scheme) scheme.content = s.theme === 'auto' ? 'light dark' : s.theme;
   const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
   metas.forEach((m) => {
     const media = m.getAttribute('media') ?? '';
@@ -82,7 +95,7 @@ function emit() {
 
 function persist() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    localStorage.setItem(KEY, JSON.stringify({ ...state, v: SETTINGS_VERSION }));
   } catch {
     /* storage full or disabled: keep in memory */
   }

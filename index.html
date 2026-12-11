@@ -22,10 +22,13 @@
       try {
         var s = JSON.parse(localStorage.getItem('starbox:settings:v1') || '{}');
         var h = document.documentElement;
-        if (s.theme === 'light' || s.theme === 'dark') {
-          h.dataset.theme = s.theme;
+        // Dark unless light was chosen (or 'auto' after the 12/11 defaults; see src/lib/settings.ts).
+        var theme = s.theme === 'light' ? 'light' : s.theme === 'auto' && s.v === 2 ? 'auto' : 'dark';
+        if (theme !== 'auto') {
+          h.dataset.theme = theme;
+          document.querySelector('meta[name="color-scheme"]').content = theme;
           document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
-            m.content = s.theme === 'dark' ? '#000000' : '#f2f2f7';
+            m.content = theme === 'dark' ? '#000000' : '#f2f2f7';
           });
         }
         if (s.glass === 'clear' || s.glass === 'tinted') h.dataset.glass = s.glass;
