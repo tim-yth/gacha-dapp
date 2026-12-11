@@ -42,14 +42,18 @@ function Thumb({ x, y, w, h, rot }: { x: number; y: number; w: number; h: number
 
 function Shape({ shape }: { shape: HandShape }) {
   if (shape === 'paper') {
+    // Open hand: thumb tucked behind the palm and raised up-left, four even fingers fanning slightly.
     return (
       <>
-        <Thumb x={5} y={63} w={34} h={15} rot={-38} />
-        <Palm x={23} y={54} w={54} h={54} r={20} />
-        <Finger x={25} y={17} w={12.5} h={50} rot={-8} />
-        <Finger x={38.5} y={8} w={12.5} h={57} rot={-2.5} />
-        <Finger x={52} y={11} w={12.5} h={54} rot={3} />
-        <Finger x={65.5} y={25} w={11} h={42} rot={10} />
+        <g transform="rotate(40 30 86)">
+          <rect className="rps-skin" x={0} y={78} width={36} height={17} rx={8.5} />
+          <rect className="rps-hl" x={5} y={81.5} width={10} height={5} rx={2.5} />
+        </g>
+        <Palm x={20} y={52} w={60} h={58} r={22} />
+        <Finger x={22.5} y={22} w={14} h={46} rot={-6} />
+        <Finger x={36.5} y={13} w={14} h={55} rot={-1.5} />
+        <Finger x={50.5} y={16} w={14} h={52} rot={2.5} />
+        <Finger x={64} y={29} w={13} h={39} rot={7} />
       </>
     );
   }
