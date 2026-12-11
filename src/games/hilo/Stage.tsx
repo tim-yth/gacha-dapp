@@ -24,7 +24,7 @@ export interface HiloTable {
 
 export const EMPTY_HILO: HiloTable = { top: null, under: null, rank: null, mult: 1, level: 0, history: [], flash: null, result: null, clearing: false };
 
-const MARK: Record<HiloHistoryItem['result'], string> = { start: '起', win: '對', push: '同', lose: '錯' };
+const MARK: Record<HiloHistoryItem['result'], string> = { start: '起', win: '對', push: '同', lose: '錯', skip: '跳' };
 
 function Ruler({ rank }: { rank: number | null }) {
   return (

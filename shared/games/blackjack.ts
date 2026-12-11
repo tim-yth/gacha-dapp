@@ -1,4 +1,4 @@
-// 21 點開卡 (blackjack). Rules as legacy (legacy/src/pages/Blackjack.tsx,
+// 21 點 (blackjack). Rules as legacy (legacy/src/pages/Blackjack.tsx,
 // README-DESIGN.md): one 52-card deck shuffled every round, the dealer checks
 // for Blackjack right after the deal (a natural on either side ends the round)
 // and stands on all 17s. Actions: hit / stand / double (first two cards only,

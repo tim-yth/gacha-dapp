@@ -181,3 +181,27 @@ describe('hilo engine', () => {
     }
   }, 30_000);
 });
+
+describe('hilo skip', () => {
+  it('swaps the card without changing the multiplier, replays, and is limited per round', async () => {
+    const { engine, HILO_MAX_SKIPS } = await import('./hilo');
+    const { createRng } = await import('../fair');
+    const { replay } = await import('../engine');
+    const seeds = { serverSeed: 'skip-seed', clientSeed: 'c', nonce: 3 };
+    const rng = createRng(seeds.serverSeed, seeds.clientSeed, seeds.nonce);
+    let step = engine.start(rng, {});
+    const first = step.view.card;
+    step = engine.act!(rng, step.state, { type: 'skip' });
+    expect(step.done).toBe(false);
+    expect(step.view.mult).toBe(1);
+    expect(step.view.level).toBe(0);
+    expect(step.view.skipsLeft).toBe(HILO_MAX_SKIPS - 1);
+    expect(step.view.history.at(-1)?.result).toBe('skip');
+    expect(step.view.card).not.toBe(first);
+    expect(replay(engine, seeds, {}, [{ type: 'skip' }]).view).toEqual(step.view);
+    let s = step;
+    for (let i = 1; i < HILO_MAX_SKIPS; i++) s = engine.act!(rng, s.state, { type: 'skip' });
+    expect(s.view.skipsLeft).toBe(0);
+    expect(() => engine.act!(rng, s.state, { type: 'skip' })).toThrow();
+  });
+});

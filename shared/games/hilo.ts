@@ -20,10 +20,12 @@ export interface Card { rank: number; suit: number }
 
 export type HiloParams = Record<string, never>;
 export type HiloGuess = 'hi' | 'lo';
-export interface HiloAction { type: 'hi' | 'lo' | 'cashout' }
+export interface HiloAction { type: 'hi' | 'lo' | 'skip' | 'cashout' }
 
 /** Highest multiplier; reaching it cashes out automatically (max-payout limit). */
 export const HILO_MAX_MULT = 100;
+/** Free skips per round (the deck is infinite, so skipping never changes the odds of a guess). */
+export const HILO_MAX_SKIPS = 52;
 const MAX_CENTS = HILO_MAX_MULT * 100;
 /** Cards kept in the view's history strip. */
 const HISTORY_KEEP = 24;
@@ -41,7 +43,7 @@ export interface HiloHistoryItem {
   card: Card;
   /** Guess that led to this card (null for the first card). */
   guess: HiloGuess | null;
-  result: 'start' | 'win' | 'push' | 'lose';
+  result: 'start' | 'win' | 'push' | 'lose' | 'skip';
   /** Total multiplier after this card. */
   mult: number;
 }
@@ -58,6 +60,8 @@ export interface HiloView {
   hi: HiloOption | null;
   lo: HiloOption | null;
   canCashOut: boolean;
+  /** Skips left this round (0 when done). */
+  skipsLeft: number;
   /** How the round ended: cashed out, reached the limit (auto cash-out) or lost. Null while active. */
   end: 'cashout' | 'limit' | 'lose' | null;
   payoutMult: number | null;
@@ -71,6 +75,8 @@ interface HiloState {
   level: number;
   history: HiloHistoryRec[];
   end: HiloView['end'];
+  /** Cards skipped so far (missing in rounds started before skipping existed). */
+  skips?: number;
 }
 
 export function cardOf(code: number): Card {
@@ -119,6 +125,7 @@ function makeView(s: HiloState): HiloView {
     hi: active ? option(card.rank, 'hi', s.multC) : null,
     lo: active ? option(card.rank, 'lo', s.multC) : null,
     canCashOut: active && s.level > 0,
+    skipsLeft: active ? Math.max(0, HILO_MAX_SKIPS - (s.skips ?? 0)) : 0,
     end: s.end,
     payoutMult: active ? null : s.end === 'lose' ? 0 : s.multC / 100,
   };
@@ -148,8 +155,8 @@ function parseParams(raw: unknown): HiloParams {
 
 function parseAction(raw: unknown): HiloAction {
   const type = raw && typeof raw === 'object' ? (raw as { type?: unknown }).type : undefined;
-  if (type === 'hi' || type === 'lo' || type === 'cashout') return { type };
-  return bad('請猜大或猜小，或是領取。');
+  if (type === 'hi' || type === 'lo' || type === 'skip' || type === 'cashout') return { type };
+  return bad('請猜大或猜小、跳過，或是領取。');
 }
 
 function start(rng: Rng): Step<HiloState, HiloView> {
@@ -162,6 +169,13 @@ function act(rng: Rng, prev: HiloState, action: HiloAction): Step<HiloState, Hil
   if (action.type === 'cashout') {
     if (prev.level < 1) bad('至少猜對一次才能領取。');
     return toStep({ ...prev, end: 'cashout' });
+  }
+  if (action.type === 'skip') {
+    // Swap the current card for a fresh one; the multiplier and level stay as they are.
+    const skips = prev.skips ?? 0;
+    if (skips >= HILO_MAX_SKIPS) bad('這一局跳過的次數到上限了。');
+    const next = rng.int(52);
+    return toStep({ ...prev, cur: next, skips: skips + 1, history: push(prev.history, { code: next, guess: null, result: 'skip', multC: prev.multC }) });
   }
   const guess = action.type;
   const rank = cardOf(prev.cur).rank;

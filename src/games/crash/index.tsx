@@ -1,4 +1,4 @@
-// 火箭開箱: the multiplier climbs with the rocket; collect before it blows up.
+// 火箭: the multiplier climbs with the rocket; collect before it blows up.
 // Timing follows the server clock (play.createdAt + serverNow offset); wait() learns the
 // outcome while the curve runs locally; 領取 sends the multiplier on screen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';

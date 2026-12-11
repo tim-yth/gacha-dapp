@@ -1,4 +1,4 @@
-// Limbo (林波開箱): pick a target multiplier; a result multiplier is drawn and you win the target
+// Limbo (林波): pick a target multiplier; a result multiplier is drawn and you win the target
 // if the result reaches it.
 // Result from one float u: 0.99 / u floored to the cent, shown within 1.00–100.00x.
 // P(result ≥ t) = 0.99 / t exactly for any target on the 0.01 grid, so RTP is 99.00% for every target.

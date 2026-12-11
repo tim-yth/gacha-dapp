@@ -1,4 +1,4 @@
-// 氣球開箱 local sounds: a soft air puff per pump stroke and the balloon pop.
+// 氣球 local sounds: a soft air puff per pump stroke and the balloon pop.
 // Web Audio synthesis like src/lib/sound.ts; silent when the app is muted.
 import { isMuted, sharedAudioContext } from '../../lib/sound';
 

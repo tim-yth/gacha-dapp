@@ -1,4 +1,4 @@
-// 21 點開卡 screen: deal → hit / stand / double → dealer plays → card reveal.
+// 21 點 screen: deal → hit / stand / double → dealer plays → card reveal.
 import { useEffect, useRef, useState } from 'react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { BlackjackResult, BlackjackView, Card } from '../../../shared/games/blackjack';

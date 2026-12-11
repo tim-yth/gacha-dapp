@@ -1,4 +1,4 @@
-// 林波開箱: pick a target; a multiplier is drawn and you win the target when it reaches it.
+// 林波: pick a target; a multiplier is drawn and you win the target when it reaches it.
 // The gauge (log scale 1x–100x) sweeps to the drawn value; the win zone starts at the target.
 import { useEffect, useRef, useState } from 'react';
 import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';

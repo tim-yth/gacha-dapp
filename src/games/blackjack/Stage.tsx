@@ -1,4 +1,4 @@
-// 21 點開卡 — table: dealer on top, you at the bottom, deck at the top right.
+// 21 點 — table: dealer on top, you at the bottom, deck at the top right.
 import type { CSSProperties, ReactElement } from 'react';
 import { CardSpot, DealArea, Hand, ResultBadge, Shoe, TablePrint, TotalChip } from '../_cards';
 import type { HandSlot, ResultTone, TotalChipProps } from '../_cards';

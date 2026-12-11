@@ -1,4 +1,4 @@
-// 骰子寶箱: pick a win chance, roll 0–99, win when the roll is below the chance.
+// 骰子: pick a win chance, roll 0–99, win when the roll is below the chance.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';

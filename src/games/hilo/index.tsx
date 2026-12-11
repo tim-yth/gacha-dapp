@@ -5,6 +5,7 @@ import type { HiloView } from '../../../shared/games/hilo';
 import { HILO_MAX_MULT, hiloStepMult } from '../../../shared/games/hilo';
 import { fmtMoney, fmtMult, fmtPct, GameScreen, sfx, useBet, useRound } from '../../game-kit';
 import type { GameAction } from '../../game-kit';
+import { Button } from '../../ui/Button';
 import { feltBackground, toneForMult, useAlive, wait } from '../_cards';
 import { EMPTY_HILO, HiloStage } from './Stage';
 import type { HiloTable } from './Stage';
@@ -19,6 +20,7 @@ function Rules() {
     <div className="cards-rules">
       <p>翻開一張牌後，猜下一張的點數比它大還是小（A 最小，K 最大，花色不算）。猜對倍率就乘上這一步的倍率，可以繼續猜，也可以按「領取」帶走目前的倍率；猜錯這一局就結束。</p>
       <p>下一張和目前點數一樣時不算輸贏，直接換這張繼續猜。每一張都從完整的一副 52 張牌抽出。至少猜對一次才能領取；倍率到 {HILO_MAX_MULT.toFixed(2)}x 會自動領取。</p>
+      <p>不想猜這張牌，可以按「跳過這張牌」換一張，倍率不變、不用付費，每局最多跳 52 次。因為每張牌都是重新抽的，跳過不會改變之後猜對的機率。</p>
       <p>每一步的倍率 = 0.99 ÷ 猜對的機率（同點數重抽，所以機率以另外 12 種點數計）。</p>
       <table className="cards-rules-table">
         <tbody>
@@ -107,7 +109,7 @@ export default function HiloScreen() {
     setPhase('playing');
   }
 
-  async function act(type: 'hi' | 'lo' | 'cashout') {
+  async function act(type: 'hi' | 'lo' | 'skip' | 'cashout') {
     if (phase !== 'playing' || round.busy) return;
     setPhase('busy');
     let r: RoundResponse<HiloView>;
@@ -135,7 +137,7 @@ export default function HiloScreen() {
         rank: v.card.rank,
         mult: last.result === 'lose' ? t.mult : v.mult,
         level: v.level,
-        flash: last.result === 'start' ? null : last.result,
+        flash: last.result === 'start' || last.result === 'skip' ? null : last.result,
         history: v.history.slice(0, -1),
         top: t.top ? { ...t.top, emphasis: last.result === 'lose' ? 'dim' : last.result === 'win' ? 'win' : null } : t.top,
       }));
@@ -164,10 +166,25 @@ export default function HiloScreen() {
     ];
   }
 
+  const skipsLeft = view?.skipsLeft ?? 0;
+  const controls =
+    view && phase !== 'idle' && phase !== 'settling' ? (
+      <Button
+        tone="gray"
+        size="small"
+        full
+        disabled={phase !== 'playing' || skipsLeft <= 0}
+        onClick={() => void act('skip')}
+      >
+        {skipsLeft > 0 ? `跳過這張牌 · 倍率不變（還能跳 ${skipsLeft} 次）` : '這一局不能再跳過了'}
+      </Button>
+    ) : undefined;
+
   return (
     <GameScreen
       gameId="hilo"
       stage={<HiloStage table={table} />}
+      controls={controls}
       actions={actions}
       roundActive={phase !== 'idle'}
       rules={<Rules />}

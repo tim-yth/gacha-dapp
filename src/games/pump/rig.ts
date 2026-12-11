@@ -1,4 +1,4 @@
-// 氣球開箱 scene animation. One requestAnimationFrame loop drives the plunger, the air bulge in
+// 氣球 scene animation. One requestAnimationFrame loop drives the plunger, the air bulge in
 // the hose, the balloon (a spring with squash and stretch), the gauge needle and the big number
 // through refs — no React state per frame. The multiplier follows one fixed accelerating curve
 // for every round (it never hints where this balloon will stop) and surges with each pump stroke.

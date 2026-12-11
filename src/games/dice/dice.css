@@ -1,4 +1,4 @@
-/* 骰子寶箱 — roll 0–99 on a track; win zone left of the chance line. */
+/* 骰子 — roll 0–99 on a track; win zone left of the chance line. */
 .dice-stage {
   position: absolute;
   inset: 0;

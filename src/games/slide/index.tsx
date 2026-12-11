@@ -1,4 +1,4 @@
-// 滑軌開箱: pick a target; a puck is flicked along a 1x–10x rail and wins the target when it
+// 滑軌: pick a target; a puck is flicked along a 1x–10x rail and wins the target when it
 // stops at or beyond the flag.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';

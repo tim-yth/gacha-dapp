@@ -63,7 +63,7 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
         {controls ? <div className="gs-controls">{controls}</div> : null}
         <div className="gs-actions">
           {actions.slice(0, 3).map((a, i) => (
-            <Button key={`${i}-${a.label}`} tone={a.tone ?? 'primary'} size="large" detail={a.detail} loading={a.loading} disabled={a.disabled} onClick={a.onPress}>
+            <Button key={i} tone={a.tone ?? 'primary'} size="large" detail={a.detail} loading={a.loading} disabled={a.disabled} onClick={a.onPress}>
               {a.label}
             </Button>
           ))}

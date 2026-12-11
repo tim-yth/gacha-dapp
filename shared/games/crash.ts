@@ -1,4 +1,4 @@
-// Crash (火箭開箱): the multiplier climbs along a fixed curve; collect before the rocket blows up.
+// Crash (火箭): the multiplier climbs along a fixed curve; collect before the rocket blows up.
 //
 // Crash point — one float u per round:
 //   c = 0.99 / u, rounded UP to the cent and kept within 1.00–20.00.

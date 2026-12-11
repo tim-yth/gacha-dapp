@@ -1,4 +1,4 @@
-// 氣球開箱: pick a target; the balloon is pumped up from 1.00x and wins the target if it
+// 氣球: pick a target; the balloon is pumped up from 1.00x and wins the target if it
 // reaches it before bursting. The scene is driven by PumpRig (rig.ts) through refs.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameScreen, fmtMoney, fmtMult, haptic, useBet, useFullMotion, useRound } from '../../game-kit';

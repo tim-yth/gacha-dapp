@@ -1,4 +1,4 @@
-// Pump (氣球開箱): pick a target (1.10–10.00x); the balloon inflates from 1.00x and you win the
+// Pump (氣球): pick a target (1.10–10.00x); the balloon inflates from 1.00x and you win the
 // target if it reaches it before bursting. Burst point = limbo's draw (0.99 / u floored to the
 // cent) shown within 1.00–20.00x (legacy cap), so P(win) = 0.99 / target, RTP 99.00% for every target.
 // Legacy rounded to the nearest cent (RTP slightly above 99%); flooring fixes it (see limbo.ts).

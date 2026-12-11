@@ -1,4 +1,4 @@
-// 拋硬幣開卡: call 正面 or 反面; the coin is tossed and a correct call pays 1.98x.
+// 拋硬幣: call 正面 or 反面; the coin is tossed and a correct call pays 1.98x.
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';

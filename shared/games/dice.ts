@@ -1,4 +1,4 @@
-// Dice (骰子寶箱): pick a win chance (10–90%), roll 0–99, win if the roll is below the chance.
+// Dice (骰子): pick a win chance (10–90%), roll 0–99, win if the roll is below the chance.
 // Payout = 0.99 ÷ chance, rounded to the cent exactly as legacy (so 40% pays 2.47x, not 2.48x).
 // RTP = chance × payout: 98.60%–99.44% depending on the chance (rounding), never above 1.
 import type { GameEngine, RtpCase } from '../engine';

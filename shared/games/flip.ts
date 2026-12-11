@@ -1,4 +1,4 @@
-// Coin flip (拋硬幣開卡): call heads or tails; a correct call pays 1.98x (RTP 99.00%).
+// Coin flip (拋硬幣): call heads or tails; a correct call pays 1.98x (RTP 99.00%).
 // The coin lands from the round's float alone (< 0.5 = heads), independent of the call.
 import type { GameEngine, RtpCase } from '../engine';
 import { bad } from '../engine';

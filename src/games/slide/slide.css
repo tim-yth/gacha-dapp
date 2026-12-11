@@ -1,4 +1,4 @@
-/* 滑軌開箱 — a puck slides along a 1x–10x rail (log scale) and stops; past the flag wins. */
+/* 滑軌 — a puck slides along a 1x–10x rail (log scale) and stops; past the flag wins. */
 .slide-stage {
   position: absolute;
   inset: 0;

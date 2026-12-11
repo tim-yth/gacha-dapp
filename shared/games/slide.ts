@@ -1,4 +1,4 @@
-// Slide (滑軌開箱): pick a target (1.10–10.00x); a marker slides along a 1x–10x rail and you win
+// Slide (滑軌): pick a target (1.10–10.00x); a marker slides along a 1x–10x rail and you win
 // the target if it stops at or beyond it. Same draw as limbo (0.99 / u floored to the cent),
 // shown within 1.00–10.00x, so P(win) = 0.99 / target and RTP is 99.00% for every target.
 // Legacy rounded to the nearest cent (RTP slightly above 99%); flooring fixes it (see limbo.ts).
