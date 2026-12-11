@@ -19,10 +19,10 @@ MODE = "testnet"
 GEO_BLOCK = "off"
 # On-chain deposits and withdrawals (server/money/config.ts). Keep the same values in
 # wrangler.money.toml (the cron worker that pays withdrawals). The website never holds the hot wallet key.
-MONEY = "off"
+MONEY = "on"
 CHAIN_ID = "97"
 DEPOSIT_ADDRESS = "0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B"
-MONEY_TOKENS = "[]"
+MONEY_TOKENS = '[{"symbol":"USDT","address":"0x06bd0caf16d057f23ec326392996070958c4d260","decimals":18},{"symbol":"USDC","address":"0xcf678387463304976c4807d8a6f916aed1172cba","decimals":18}]'
 MONEY_CONFIRMATIONS = "12"
 MONEY_MIN_DEPOSIT = "1"
 MONEY_MIN_WITHDRAW = "1"

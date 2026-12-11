@@ -1,0 +1,16 @@
+{
+  "chainId": 97,
+  "operator": "0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B",
+  "tokens": [
+    {
+      "symbol": "USDT",
+      "address": "0x06bd0caf16d057f23ec326392996070958c4d260",
+      "decimals": 18
+    },
+    {
+      "symbol": "USDC",
+      "address": "0xcf678387463304976c4807d8a6f916aed1172cba",
+      "decimals": 18
+    }
+  ]
+}
