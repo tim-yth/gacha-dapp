@@ -117,7 +117,7 @@ export function abortIf(db: D1Database, condition: string, ...binds: unknown[]):
 
 /** Ledger row for a balance change made earlier in the same batch (balance_after read from the account). */
 export function ledgerInsert(
-  db: D1Database, accountId: string, kind: 'grant' | 'faucet' | 'bet' | 'buyback' | 'adjust',
+  db: D1Database, accountId: string, kind: 'grant' | 'faucet' | 'bet' | 'buyback' | 'adjust' | 'deposit' | 'withdraw' | 'withdraw_refund',
   amountCents: number, ref: string | null, now: number,
 ): D1PreparedStatement {
   return db

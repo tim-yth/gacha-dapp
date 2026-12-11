@@ -40,6 +40,7 @@ describe('guest session', () => {
       buybackHours: 72,
       faucet: { amount: 100, cooldownMinutes: 60 },
       paused: false,
+      money: null,
     });
     // Only sha256(token) is stored.
     const token = /sb_session=([0-9a-f]{64})/.exec(cookie)![1];

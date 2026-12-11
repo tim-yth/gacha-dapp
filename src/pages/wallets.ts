@@ -133,6 +133,27 @@ function injectedName(p: Eip1193): { id: string; name: string; icon: string; kno
   return { id: 'browser', name: '瀏覽器錢包', icon: '' };
 }
 
+/** Wallets found only as window.ethereum (and Binance's in-app browser), for browsers without EIP-6963. */
+function addInjected(found: Map<string, Detected>): void {
+  const providers = window.ethereum ? (window.ethereum.providers?.length ? window.ethereum.providers : [window.ethereum]) : [];
+  for (const p of providers) {
+    const n = injectedName(p);
+    if (!found.has(n.id)) found.set(n.id, { ...n, provider: p });
+  }
+  const bn = window.binancew3w?.ethereum;
+  if (bn && !found.has('binance')) found.set('binance', { id: 'binance', name: 'Binance Wallet', icon: '/assets/logos/binance.svg', known: 'binance', provider: bn });
+}
+
+type Announcement = CustomEvent<{ info: { uuid: string; name: string; icon: string; rdns: string }; provider: Eip1193 }>;
+
+function addAnnounced(found: Map<string, Detected>, e: Event): boolean {
+  const d = (e as Announcement).detail;
+  if (!d?.provider || !d.info) return false;
+  const id = d.info.rdns || d.info.uuid;
+  found.set(id, { id, name: d.info.name, icon: d.info.icon, provider: d.provider, known: knownIdOf(d.info.rdns, d.info.name) });
+  return true;
+}
+
 /** Wallets the browser offers right now (EIP-6963, falling back to window.ethereum). */
 export function useDetectedWallets(enabled: boolean): Detected[] {
   const [list, setList] = useState<Detected[]>([]);
@@ -140,23 +161,13 @@ export function useDetectedWallets(enabled: boolean): Detected[] {
     if (!enabled || typeof window === 'undefined') return;
     const found = new Map<string, Detected>();
     const onAnnounce = (e: Event) => {
-      const d = (e as CustomEvent<{ info: { uuid: string; name: string; icon: string; rdns: string }; provider: Eip1193 }>).detail;
-      if (!d?.provider || !d.info) return;
-      const id = d.info.rdns || d.info.uuid;
-      found.set(id, { id, name: d.info.name, icon: d.info.icon, provider: d.provider, known: knownIdOf(d.info.rdns, d.info.name) });
-      setList([...found.values()]);
+      if (addAnnounced(found, e)) setList([...found.values()]);
     };
     window.addEventListener('eip6963:announceProvider', onAnnounce);
     window.dispatchEvent(new Event('eip6963:requestProvider'));
     const t = window.setTimeout(() => {
       if (found.size > 0) return;
-      const providers = window.ethereum ? (window.ethereum.providers?.length ? window.ethereum.providers : [window.ethereum]) : [];
-      for (const p of providers) {
-        const n = injectedName(p);
-        if (!found.has(n.id)) found.set(n.id, { ...n, provider: p });
-      }
-      const bn = window.binancew3w?.ethereum;
-      if (bn && !found.has('binance')) found.set('binance', { id: 'binance', name: 'Binance Wallet', icon: '/assets/logos/binance.svg', known: 'binance', provider: bn });
+      addInjected(found);
       setList([...found.values()]);
     }, 350);
     return () => {
@@ -165,6 +176,25 @@ export function useDetectedWallets(enabled: boolean): Detected[] {
     };
   }, [enabled]);
   return list;
+}
+
+/** Same as useDetectedWallets, outside React: the wallets found within `waitMs`. */
+export function detectWallets(waitMs = 300): Promise<Detected[]> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined') {
+      resolve([]);
+      return;
+    }
+    const found = new Map<string, Detected>();
+    const onAnnounce = (e: Event) => void addAnnounced(found, e);
+    window.addEventListener('eip6963:announceProvider', onAnnounce);
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+    window.setTimeout(() => {
+      window.removeEventListener('eip6963:announceProvider', onAnnounce);
+      if (found.size === 0) addInjected(found);
+      resolve([...found.values()]);
+    }, waitMs);
+  });
 }
 
 function utf8Hex(s: string): string {
@@ -202,7 +232,9 @@ export async function signInWithWallet(w: Detected, onStep: (s: SignInStep) => v
   onStep('signing');
   const signature = (await w.provider.request({ method: 'personal_sign', params: [utf8Hex(message), address] })) as string;
   onStep('checking');
-  return signIn(message, signature);
+  const account = await signIn(message, signature);
+  rememberWallet(w);
+  return account;
 }
 
 export function signInErrorText(e: unknown): string {
@@ -267,4 +299,263 @@ export async function openInWallet(k: Known, path = window.location.pathname): P
     ],
   });
   if (go) window.open(k.download, '_blank', 'noopener');
+}
+
+// ---------- money: the signed-in wallet in this browser, its network, token transfers ----------
+// Used by 儲值 (deposit = a token transfer from the signed-in wallet to the deposit address).
+
+const LAST_WALLET_KEY = 'starbox.lastWallet';
+
+/** Remember which wallet signed in, so a later deposit asks that one first. */
+function rememberWallet(w: Detected): void {
+  try {
+    localStorage.setItem(LAST_WALLET_KEY, w.known ?? w.id);
+  } catch {
+    /* private mode */
+  }
+}
+
+function lastWallet(): string | null {
+  try {
+    return localStorage.getItem(LAST_WALLET_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Why a wallet step can't go on (see the sheets for the wording). */
+export type WalletProblem =
+  | 'no-wallet' // no wallet in this browser holds the signed-in address
+  | 'other-account' // the wallet is on a different account
+  | 'network' // the wallet can't switch to the right network
+  | 'busy' // the wallet still has an unanswered request open
+  | 'low-balance' // not enough of the token in the wallet (`have`)
+  | 'no-fee'; // no BNB for the network fee
+
+export class WalletIssue extends Error {
+  problem: WalletProblem;
+  /** low-balance: what the wallet holds (2 decimals). */
+  have?: number;
+  constructor(problem: WalletProblem, have?: number) {
+    super(problem);
+    this.problem = problem;
+    this.have = have;
+  }
+}
+
+function errorCode(e: unknown): number | undefined {
+  const x = e as { code?: unknown; data?: { originalError?: { code?: unknown } } } | null;
+  const c = x?.code ?? x?.data?.originalError?.code;
+  return typeof c === 'number' ? c : undefined;
+}
+
+/** The player declined in the wallet (closed the request). */
+export function isUserRejection(e: unknown): boolean {
+  if (rejected(e) || (e as { data?: { originalError?: { code?: unknown } } } | null)?.data?.originalError?.code === 4001) return true;
+  return /user (rejected|denied|cancel)|rejected by user|request rejected|cancell?ed by user/i.test(String((e as Error | null)?.message ?? ''));
+}
+
+/** -32002: the wallet already shows a request of this kind. */
+function busy(e: unknown): boolean {
+  return errorCode(e) === -32002;
+}
+
+function hasAccount(accounts: unknown, want: string): boolean {
+  return Array.isArray(accounts) && accounts.some((a) => typeof a === 'string' && a.toLowerCase() === want);
+}
+
+/**
+ * The wallet in this browser that holds `address`. Wallets already connected to StarBox answer
+ * quietly; otherwise each wallet is asked to connect (the one used to sign in first).
+ * Throws WalletIssue ('no-wallet' | 'other-account' | 'busy') or the wallet's own error (declined).
+ */
+export async function findProviderFor(address: string): Promise<Detected> {
+  const want = address.toLowerCase();
+  const wallets = await detectWallets();
+  if (wallets.length === 0) throw new WalletIssue('no-wallet');
+  for (const w of wallets) {
+    try {
+      if (hasAccount(await w.provider.request({ method: 'eth_accounts' }), want)) return w;
+    } catch {
+      /* locked, or won't answer without asking */
+    }
+  }
+  const last = lastWallet();
+  const first = (w: Detected) => (last && (w.known === last || w.id === last) ? 1 : 0);
+  const ordered = [...wallets].sort((a, b) => first(b) - first(a));
+  let other = false;
+  let failure: unknown = null;
+  for (const w of ordered) {
+    try {
+      if (hasAccount(await w.provider.request({ method: 'eth_requestAccounts' }), want)) return w;
+      other = true;
+    } catch (e) {
+      if (isUserRejection(e)) throw e;
+      if (busy(e)) throw new WalletIssue('busy');
+      failure = e;
+    }
+  }
+  if (other) throw new WalletIssue('other-account');
+  throw failure ?? new WalletIssue('no-wallet');
+}
+
+interface AddChainParams {
+  chainId: string;
+  chainName: string;
+  nativeCurrency: { name: string; symbol: string; decimals: number };
+  rpcUrls: string[];
+  blockExplorerUrls: string[];
+}
+
+/** Networks StarBox can add to a wallet that doesn't know them yet. */
+const ADD_CHAIN: Record<number, AddChainParams> = {
+  56: {
+    chainId: '0x38',
+    chainName: 'BNB Smart Chain',
+    nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 },
+    rpcUrls: ['https://bsc-dataseed.bnbchain.org', 'https://bsc-rpc.publicnode.com'],
+    blockExplorerUrls: ['https://bscscan.com'],
+  },
+  97: {
+    chainId: '0x61',
+    chainName: 'BNB Smart Chain Testnet',
+    nativeCurrency: { name: 'tBNB', symbol: 'tBNB', decimals: 18 },
+    rpcUrls: ['https://data-seed-prebsc-1-s1.bnbchain.org:8545', 'https://bsc-testnet-rpc.publicnode.com'],
+    blockExplorerUrls: ['https://testnet.bscscan.com'],
+  },
+};
+
+async function chainOf(p: Eip1193): Promise<number | null> {
+  try {
+    const v = await p.request({ method: 'eth_chainId' });
+    const n = typeof v === 'string' ? Number.parseInt(v, 16) : typeof v === 'number' ? v : NaN;
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Some wallets report the new network a moment after the switch resolves. */
+async function settledChain(p: Eip1193, chainId: number): Promise<number | null> {
+  let n = await chainOf(p);
+  for (let i = 0; i < 4 && n !== null && n !== chainId; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    n = await chainOf(p);
+  }
+  return n;
+}
+
+/** Turn a wallet error into: rethrow when declined, WalletIssue otherwise. */
+function asIssue(e: unknown, problem: WalletProblem): unknown {
+  if (isUserRejection(e)) return e;
+  return new WalletIssue(busy(e) ? 'busy' : problem);
+}
+
+/**
+ * Put the wallet on `chainId`: switch, adding the network first when the wallet doesn't know it.
+ * Throws the wallet's error when the player declines, WalletIssue('network' | 'busy') otherwise.
+ */
+export async function ensureChain(p: Eip1193, chainId: number): Promise<void> {
+  if ((await chainOf(p)) === chainId) return;
+  const hex = `0x${chainId.toString(16)}`;
+  try {
+    await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hex }] });
+  } catch (e) {
+    const add = ADD_CHAIN[chainId];
+    if (isUserRejection(e) || busy(e) || !add) throw asIssue(e, 'network');
+    // 4902 (or a wrapped error) = the wallet doesn't know this network yet: add it.
+    try {
+      await p.request({ method: 'wallet_addEthereumChain', params: [add] });
+      if ((await settledChain(p, chainId)) !== chainId) await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hex }] });
+    } catch (err) {
+      throw asIssue(err, 'network');
+    }
+  }
+  const now = await settledChain(p, chainId);
+  if (now !== null && now !== chainId) throw new WalletIssue('network');
+}
+
+function bigFromHex(v: unknown): bigint | null {
+  return typeof v === 'string' && /^0x[0-9a-fA-F]+$/.test(v) ? BigInt(v) : null;
+}
+
+/** Base units → amount, rounded down to the cent. */
+export function rawToAmount(raw: bigint, decimals: number): number {
+  const scale = 10n ** BigInt(Math.max(0, decimals - 2));
+  return Number(raw / scale) / 100;
+}
+
+/** How much of a token `owner` holds, in base units (null when the wallet can't tell). */
+export async function tokenBalance(p: Eip1193, token: string, owner: string): Promise<bigint | null> {
+  try {
+    const { balanceOfData } = await import('./chain-calls');
+    return bigFromHex(await p.request({ method: 'eth_call', params: [{ to: token, data: balanceOfData(owner) }, 'latest'] }));
+  } catch {
+    return null;
+  }
+}
+
+/** BNB (for the network fee) held by `owner`, in base units (null when the wallet can't tell). */
+export async function feeBalance(p: Eip1193, owner: string): Promise<bigint | null> {
+  try {
+    return bigFromHex(await p.request({ method: 'eth_getBalance', params: [owner, 'latest'] }));
+  } catch {
+    return null;
+  }
+}
+
+async function sendTransaction(p: Eip1193, tx: { from: string; to: string; data: string }): Promise<string> {
+  let hash: unknown;
+  try {
+    hash = await p.request({ method: 'eth_sendTransaction', params: [{ ...tx, value: '0x0' }] });
+  } catch (e) {
+    if (busy(e)) throw new WalletIssue('busy');
+    throw e;
+  }
+  if (typeof hash !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new Error('The wallet returned no transaction hash');
+  return hash;
+}
+
+export interface TokenRef {
+  address: string;
+  decimals: number;
+}
+
+/**
+ * Deposit step: checks the wallet holds `amount` of the token and some BNB for the fee
+ * (skipped when the wallet can't tell), then asks it to send transfer(to, amount).
+ * Resolves with the transaction hash as soon as the wallet has sent it.
+ */
+export async function sendTokenTransfer(p: Eip1193, from: string, token: TokenRef, to: string, amount: number, onAsk?: () => void): Promise<string> {
+  const { toRaw, transferData } = await import('./chain-calls');
+  const raw = toRaw(amount, token.decimals);
+  const [have, fee] = await Promise.all([tokenBalance(p, token.address, from), feeBalance(p, from)]);
+  if (have !== null && have < raw) throw new WalletIssue('low-balance', rawToAmount(have, token.decimals));
+  if (fee !== null && fee === 0n) throw new WalletIssue('no-fee');
+  onAsk?.();
+  return sendTransaction(p, { from, to: token.address, data: transferData(to, raw) });
+}
+
+/** Test network: the token's public faucet() mints test coins to `from` (needs a little test BNB for the fee). */
+export async function mintTestTokens(p: Eip1193, from: string, token: string, onAsk?: () => void): Promise<string> {
+  const { faucetData } = await import('./chain-calls');
+  const fee = await feeBalance(p, from);
+  if (fee !== null && fee === 0n) throw new WalletIssue('no-fee');
+  onAsk?.();
+  return sendTransaction(p, { from, to: token, data: faucetData() });
+}
+
+/** Ask the wallet for the transaction's result until `timeoutMs`: 'success' | 'reverted', or null (still waiting). */
+export async function waitForReceipt(p: Eip1193, hash: string, timeoutMs = 60_000): Promise<'success' | 'reverted' | null> {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    try {
+      const r = (await p.request({ method: 'eth_getTransactionReceipt', params: [hash] })) as { status?: unknown } | null;
+      if (r && typeof r.status === 'string') return r.status === '0x1' ? 'success' : 'reverted';
+    } catch {
+      /* not mined yet, or the wallet is busy */
+    }
+    await new Promise((res) => setTimeout(res, 2000));
+  }
+  return null;
 }

@@ -96,6 +96,8 @@ const O = {
       <path d="M12 16.4V8M8.6 11.2 12 7.8l3.4 3.4" />
     </>
   ),
+  'arrow.down': <path d="M12 4.8v14M6.4 13.4l5.6 5.6 5.6-5.6" />,
+  'arrow.up': <path d="M12 19.2v-14M6.4 10.6 12 5l5.6 5.6" />,
   'list.bullet': (
     <>
       <circle cx="5.2" cy="7" r="1.2" fill="currentColor" stroke="none" />

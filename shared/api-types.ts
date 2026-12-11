@@ -52,6 +52,35 @@ export interface ConfigDTO {
   buybackHours: number;
   faucet: { amount: number; cooldownMinutes: number } | null;
   paused: boolean;
+  /** On-chain deposits and withdrawals; null when turned off. */
+  money: MoneyConfigDTO | null;
+}
+
+export interface MoneyTokenDTO {
+  /** e.g. 'USDT'. Every token counts 1:1 toward the USDT balance. */
+  symbol: string;
+  /** Token contract (checksummed). */
+  address: string;
+  decimals: number;
+}
+
+export interface MoneyConfigDTO {
+  chainId: number;
+  chainName: string;
+  /** Block explorer, e.g. https://testnet.bscscan.com (append /tx/<hash>). */
+  explorer: string;
+  /** Deposits = a token transfer from your signed-in wallet to this address. */
+  depositAddress: string;
+  tokens: MoneyTokenDTO[];
+  /** Blocks to wait before a deposit counts. */
+  confirmations: number;
+  minDeposit: number;
+  minWithdraw: number;
+  /** Withdrawals up to this amount, within dailyWithdrawMax per 24 h, are paid automatically; larger ones wait for review. */
+  autoWithdrawMax: number;
+  dailyWithdrawMax: number;
+  /** Test network: each token has a public faucet() that mints test coins to the caller (needs a little test BNB for gas). */
+  testTokens: boolean;
 }
 
 export interface StatsDTO {
@@ -194,7 +223,7 @@ export interface ClientSeedRequest { clientSeed: string }
 
 export interface LedgerEntryDTO {
   id: string;
-  kind: 'grant' | 'faucet' | 'bet' | 'buyback' | 'adjust';
+  kind: 'grant' | 'faucet' | 'bet' | 'buyback' | 'adjust' | 'deposit' | 'withdraw' | 'withdraw_refund';
   /** Signed amount. */
   amount: number;
   balanceAfter: number;
@@ -203,6 +232,67 @@ export interface LedgerEntryDTO {
 }
 export interface LedgerResponse { ok: true; entries: LedgerEntryDTO[]; nextCursor: string | null }
 export interface FaucetResponse { ok: true; balance: number; nextClaimAt: number }
+
+// ---------- money (on-chain deposits and withdrawals) ----------
+
+export interface DepositDTO {
+  id: string;
+  token: string;
+  amount: number;
+  txHash: string;
+  /** credited: added to the balance. unmatched: held for the operator (sent from an address that isn't this account's wallet). */
+  status: 'credited' | 'unmatched';
+  createdAt: number;
+}
+
+/** A deposit transaction the app reported, still being checked. */
+export interface PendingDepositDTO {
+  txHash: string;
+  status: 'pending' | 'failed';
+  createdAt: number;
+}
+
+/** review: waits for the operator · queued/signed/sent: being paid · done · failed/rejected/cancelled: refunded to the balance. */
+export type WithdrawalStatus = 'review' | 'queued' | 'signed' | 'sent' | 'done' | 'failed' | 'rejected' | 'cancelled';
+
+export interface WithdrawalDTO {
+  id: string;
+  token: string;
+  amount: number;
+  /** Always the account's own wallet. */
+  toAddress: string;
+  status: WithdrawalStatus;
+  txHash: string | null;
+  createdAt: number;
+  doneAt: number | null;
+}
+
+/** GET /api/wallet/money */
+export interface MoneyResponse {
+  ok: true;
+  /** This account may deposit and withdraw (wallet account, and on the allow list when there is one). */
+  allowed: boolean;
+  balance: number;
+  deposits: DepositDTO[];
+  pending: PendingDepositDTO[];
+  withdrawals: WithdrawalDTO[];
+}
+
+/** POST /api/wallet/deposits — right after the wallet broadcast the transfer. */
+export interface DepositReportRequest { txHash: string }
+export interface DepositReportResponse {
+  ok: true;
+  /** pending: not confirmed yet (ask GET /api/wallet/money again in a few seconds). */
+  status: 'pending' | 'done' | 'failed';
+  /** Deposits credited by this transaction (status done). */
+  credited: DepositDTO[];
+  balance: number;
+}
+
+/** POST /api/wallet/withdrawals */
+export interface WithdrawRequest { token: string; amount: number }
+/** Also POST /api/wallet/withdrawals/:id/cancel (only while review or queued). */
+export interface WithdrawResponse { ok: true; withdrawal: WithdrawalDTO; balance: number }
 
 export interface WinFeedItem { game: GameId; displayName: string; stake: number; mult: number; payout: number; at: number }
 export interface WinFeedResponse { ok: true; wins: WinFeedItem[] }

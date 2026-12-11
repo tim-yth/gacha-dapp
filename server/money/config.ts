@@ -1,0 +1,126 @@
+// On-chain money settings (deposits and withdrawals), read from the environment.
+// Turned on with MONEY=on; everything else has testnet-friendly defaults except the
+// deposit address and the token list, which must be set.
+import { getAddress, isAddress } from 'viem';
+import type { MoneyConfigDTO } from '../../shared/api-types';
+import type { Env } from '../env';
+
+export interface MoneyToken {
+  symbol: string;
+  /** Checksummed contract address. */
+  address: `0x${string}`;
+  decimals: number;
+}
+
+export interface MoneySettings {
+  chainId: number;
+  chainName: string;
+  explorer: string;
+  rpcUrl: string;
+  depositAddress: `0x${string}`;
+  tokens: MoneyToken[];
+  confirmations: number;
+  minDepositCents: number;
+  minWithdrawCents: number;
+  autoWithdrawMaxCents: number;
+  dailyWithdrawMaxCents: number;
+  /** Lowercase wallet addresses allowed to deposit and withdraw; null = every wallet account. */
+  allowlist: Set<string> | null;
+  /** Test network tokens with a public faucet(). */
+  testTokens: boolean;
+}
+
+const CHAINS: Record<number, { name: string; explorer: string; rpc: string; testnet: boolean }> = {
+  97: { name: 'BNB Smart Chain 測試網', explorer: 'https://testnet.bscscan.com', rpc: 'https://bsc-testnet-rpc.publicnode.com', testnet: true },
+  56: { name: 'BNB Smart Chain', explorer: 'https://bscscan.com', rpc: 'https://bsc-rpc.publicnode.com', testnet: false },
+};
+
+function cents(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return raw !== undefined && raw.trim() !== '' && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : fallback;
+}
+
+/** Money settings, or null when MONEY is not 'on' or the settings are incomplete (logged once per isolate). */
+export function moneySettings(env: Env): MoneySettings | null {
+  if ((env.MONEY ?? '').trim().toLowerCase() !== 'on') return null;
+  try {
+    const chainId = Number(env.CHAIN_ID ?? 97);
+    const chain = CHAINS[chainId];
+    if (!chain) throw new Error(`unsupported CHAIN_ID ${env.CHAIN_ID}`);
+    if (!env.DEPOSIT_ADDRESS || !isAddress(env.DEPOSIT_ADDRESS)) throw new Error('DEPOSIT_ADDRESS missing or invalid');
+    const list = JSON.parse(env.MONEY_TOKENS ?? '[]') as { symbol?: unknown; address?: unknown; decimals?: unknown }[];
+    const tokens: MoneyToken[] = list.map((t) => {
+      if (typeof t.symbol !== 'string' || !/^[A-Z0-9]{2,10}$/.test(t.symbol)) throw new Error('MONEY_TOKENS: bad symbol');
+      if (typeof t.address !== 'string' || !isAddress(t.address)) throw new Error(`MONEY_TOKENS: bad address for ${t.symbol}`);
+      const decimals = Number(t.decimals);
+      if (!Number.isInteger(decimals) || decimals < 2 || decimals > 36) throw new Error(`MONEY_TOKENS: bad decimals for ${t.symbol}`);
+      return { symbol: t.symbol, address: getAddress(t.address), decimals };
+    });
+    if (tokens.length === 0) throw new Error('MONEY_TOKENS is empty');
+    const allow = (env.MONEY_ALLOWLIST ?? '')
+      .split(/[\s,]+/)
+      .map((a) => a.trim().toLowerCase())
+      .filter(Boolean);
+    return {
+      chainId,
+      chainName: chain.name,
+      explorer: chain.explorer,
+      rpcUrl: env.CHAIN_RPC_URL?.trim() || chain.rpc,
+      depositAddress: getAddress(env.DEPOSIT_ADDRESS),
+      tokens,
+      confirmations: Math.max(1, Math.floor(Number(env.MONEY_CONFIRMATIONS ?? 12)) || 12),
+      minDepositCents: cents(env.MONEY_MIN_DEPOSIT, 100),
+      minWithdrawCents: cents(env.MONEY_MIN_WITHDRAW, 100),
+      autoWithdrawMaxCents: cents(env.MONEY_AUTO_WITHDRAW_MAX, 50_000),
+      dailyWithdrawMaxCents: cents(env.MONEY_DAILY_WITHDRAW_MAX, 500_000),
+      allowlist: allow.length ? new Set(allow) : null,
+      testTokens: chain.testnet,
+    };
+  } catch (e) {
+    console.error('[money] settings', e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+export function moneyConfigDto(s: MoneySettings | null): MoneyConfigDTO | null {
+  if (!s) return null;
+  return {
+    chainId: s.chainId,
+    chainName: s.chainName,
+    explorer: s.explorer,
+    depositAddress: s.depositAddress,
+    tokens: s.tokens.map((t) => ({ symbol: t.symbol, address: t.address, decimals: t.decimals })),
+    confirmations: s.confirmations,
+    minDeposit: s.minDepositCents / 100,
+    minWithdraw: s.minWithdrawCents / 100,
+    autoWithdrawMax: s.autoWithdrawMaxCents / 100,
+    dailyWithdrawMax: s.dailyWithdrawMaxCents / 100,
+    testTokens: s.testTokens,
+  };
+}
+
+/** May this wallet address deposit and withdraw? */
+export function moneyAllowed(s: MoneySettings, address: string | null): boolean {
+  if (!address) return false;
+  return !s.allowlist || s.allowlist.has(address.toLowerCase());
+}
+
+export function tokenBySymbol(s: MoneySettings, symbol: unknown): MoneyToken | null {
+  return s.tokens.find((t) => t.symbol === symbol) ?? null;
+}
+
+export function tokenByAddress(s: MoneySettings, address: string): MoneyToken | null {
+  const a = address.toLowerCase();
+  return s.tokens.find((t) => t.address.toLowerCase() === a) ?? null;
+}
+
+/** Token base units → cents, rounded down (dust below a cent is not credited). */
+export function rawToCents(raw: bigint, decimals: number): number {
+  const c = raw / 10n ** BigInt(decimals - 2);
+  // Anything this large is not a real deposit; refuse rather than lose precision.
+  return c > BigInt(Number.MAX_SAFE_INTEGER) ? -1 : Number(c);
+}
+
+export function centsToRaw(cents: number, decimals: number): bigint {
+  return BigInt(cents) * 10n ** BigInt(decimals - 2);
+}

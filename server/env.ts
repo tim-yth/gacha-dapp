@@ -3,6 +3,8 @@ import type { Context } from 'hono';
 import type { GameId } from '../shared/catalog';
 import type { GameEngine } from '../shared/engine';
 import type { Session } from './session';
+import type { ChainClient } from './money/chain';
+import type { MoneySettings } from './money/config';
 
 export interface Env {
   DB: D1Database;
@@ -12,6 +14,27 @@ export interface Env {
   GEO_BLOCK?: string;
   /** Secret for /api/admin/* (header x-admin-key). Admin routes are closed when unset. */
   ADMIN_KEY?: string;
+  // ---- on-chain money (server/money/config.ts) ----
+  /** on: deposits and withdrawals; anything else: off. */
+  MONEY?: string;
+  /** 97 (BNB Smart Chain testnet, default) or 56. */
+  CHAIN_ID?: string;
+  /** JSON-RPC endpoint (default: a public node for CHAIN_ID). */
+  CHAIN_RPC_URL?: string;
+  /** Where players send deposits. */
+  DEPOSIT_ADDRESS?: string;
+  /** JSON list: [{"symbol":"USDT","address":"0x…","decimals":18}]. */
+  MONEY_TOKENS?: string;
+  MONEY_CONFIRMATIONS?: string;
+  /** Comma-separated wallet addresses that may deposit and withdraw (empty: every wallet account). */
+  MONEY_ALLOWLIST?: string;
+  /** Limits in USDT. */
+  MONEY_MIN_DEPOSIT?: string;
+  MONEY_MIN_WITHDRAW?: string;
+  MONEY_AUTO_WITHDRAW_MAX?: string;
+  MONEY_DAILY_WITHDRAW_MAX?: string;
+  /** Public address of the withdrawal wallet (shown in the operator report). The key itself lives only in the cron worker. */
+  HOT_WALLET_ADDRESS?: string;
 }
 
 /** Clock and pacing for time-based games (crash). */
@@ -32,6 +55,8 @@ export interface Deps {
   waitMaxMs: number;
   /** How often a waiting request re-checks the round (catches a cash-out made elsewhere). */
   waitPollMs: number;
+  /** Chain access for deposits and withdrawals (tests pass a fake chain). `hotKey` only in the cron worker. */
+  chain(settings: MoneySettings, hotKey?: string): ChainClient;
 }
 
 export interface AppEnv {

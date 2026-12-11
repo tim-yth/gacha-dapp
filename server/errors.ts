@@ -24,6 +24,8 @@ export const MSG = {
   noSession: '連線已過期，請重新整理頁面。',
   badJson: '資料格式不正確。',
   crossSite: '請直接在星匣網站上操作。',
+  moneyOff: '儲值和提領還沒開放。',
+  moneyWallet: '請先用錢包登入，才能從錢包儲值或提領。',
   notFound: '找不到這個項目。',
   gameNotFound: '找不到這款遊戲。',
   playNotFound: '找不到這一局。',

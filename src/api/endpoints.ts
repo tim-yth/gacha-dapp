@@ -3,9 +3,9 @@
 import type { GameId } from '../../shared/catalog';
 import type {
   ActiveRoundsResponse, AdminReportResponse, CardStatus, CardSummaryResponse, CardsResponse, ConfigResponse,
-  FairnessResponse, FaucetResponse, KeepRequest, LedgerResponse, MeResponse, NonceRequest, NonceResponse, OkResponse,
-  PlayDetailResponse, PlaysResponse, RoundResponse, SellRequest, SellResponse, StartRoundRequest, VerifyRequest,
-  WinFeedResponse,
+  DepositReportRequest, DepositReportResponse, FairnessResponse, FaucetResponse, KeepRequest, LedgerResponse, MeResponse,
+  MoneyResponse, NonceRequest, NonceResponse, OkResponse, PlayDetailResponse, PlaysResponse, RoundResponse, SellRequest,
+  SellResponse, StartRoundRequest, VerifyRequest, WinFeedResponse, WithdrawRequest, WithdrawResponse,
 } from '../../shared/api-types';
 import { api } from './client';
 
@@ -90,6 +90,22 @@ export const getLedger = (cursor?: string | null, signal?: AbortSignal) =>
   api.get<LedgerResponse>(`/api/wallet/ledger${qs({ cursor })}`, signal);
 
 export const getWinFeed = (signal?: AbortSignal) => api.get<WinFeedResponse>('/api/feed/wins', signal);
+
+// ---------- money (on-chain deposits and withdrawals; config.money must be set) ----------
+// 403 FORBIDDEN = this account may not use money (guest, or not on the allow list).
+
+/** Deposits, deposits still being checked and withdrawals of this account. Also re-checks its pending deposits. */
+export const getMoney = (signal?: AbortSignal) => api.get<MoneyResponse>('/api/wallet/money', signal);
+
+/** Call right after the wallet sent the deposit transfer; `pending` = ask getMoney() again in a few seconds. */
+export const reportDeposit = (txHash: string) =>
+  api.post<DepositReportResponse>('/api/wallet/deposits', { txHash } satisfies DepositReportRequest);
+
+/** Pays `amount` (USDT, 2 decimals) of `token` to the signed-in wallet's own address. 402 INSUFFICIENT_FUNDS, 400 LIMIT. */
+export const requestWithdrawal = (req: WithdrawRequest) => api.post<WithdrawResponse>('/api/wallet/withdrawals', req);
+
+/** Only while the withdrawal is review or queued; the amount goes back to the balance. */
+export const cancelWithdrawal = (id: string) => api.post<WithdrawResponse>(`/api/wallet/withdrawals/${seg(id)}/cancel`);
 
 // ---------- operator ----------
 

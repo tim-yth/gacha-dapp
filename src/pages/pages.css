@@ -206,6 +206,15 @@
   .balance-actions .btn {
     flex: 1;
   }
+  /* 儲值／提領／明細 still fit on the narrowest phones */
+  @media (max-width: 340px) {
+    .balance-actions {
+      gap: 6px;
+    }
+    .balance-actions .btn {
+      --btn-px: 8px;
+    }
+  }
   .balance-card .btn.on-color {
     color: #fff;
     background: rgba(255, 255, 255, 0.2);

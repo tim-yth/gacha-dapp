@@ -1,6 +1,7 @@
 // Limits, mode and the public ConfigDTO.
 import type { ConfigDTO } from '../shared/api-types';
 import type { Env } from './env';
+import { moneyConfigDto, moneySettings } from './money/config';
 
 export const LIMITS = {
   minBetCents: 10,
@@ -18,6 +19,9 @@ export const LIMITS = {
   roundRequests: { limit: 20, windowMs: 10_000 },
   /** Per IP: new guest accounts per window. */
   newGuests: { limit: 30, windowMs: 3_600_000 },
+  /** Per account: deposit reports / withdrawal requests / money list reads. */
+  moneyWrites: { limit: 10, windowMs: 60_000 },
+  moneyReads: { limit: 40, windowMs: 60_000 },
 } as const;
 
 export function isTestnet(env: Env): boolean {
@@ -49,5 +53,6 @@ export function configDto(env: Env, paused: boolean): ConfigDTO {
     buybackHours: LIMITS.buybackMs / 3_600_000,
     faucet: testnet ? { amount: LIMITS.faucetCents / 100, cooldownMinutes: LIMITS.faucetCooldownMs / 60_000 } : null,
     paused,
+    money: moneyConfigDto(moneySettings(env)),
   };
 }

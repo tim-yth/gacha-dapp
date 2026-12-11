@@ -1,0 +1,279 @@
+// 提領 sheet: send part of the balance to the signed-in wallet's own address. Small amounts are
+// paid automatically within minutes; larger ones (or over the 24-hour total) wait for a person to
+// check them first. Recent withdrawals refresh while one is on its way; 取消 until it is being paid.
+import { useEffect, useRef, useState } from 'react';
+import type { WithdrawalDTO, WithdrawalStatus } from '../../shared/api-types';
+import { Sheet } from '../ui/Sheet';
+import { Button } from '../ui/Button';
+import { Icon } from '../ui/icons';
+import { Badge, NumberTicker } from '../ui/display';
+import { List, Row, Section } from '../ui/List';
+import { AmountField, Segmented } from '../ui/controls';
+import { showAlert, showBanner } from '../ui/feedback';
+import { useAccount } from '../api/account';
+import { cancelWithdrawal, requestWithdrawal } from '../api/endpoints';
+import { ApiFailure } from '../api/client';
+import { fmtMoney, fmtTime } from '../lib/format';
+import { haptic } from '../lib/haptics';
+import { sfx } from '../lib/sound';
+import { bumpData } from '../lib/data';
+import { WalletSheet } from './WalletSheet';
+import {
+  canCancelWithdrawal, copyText, explorerTxUrl, MoneyHero, MoneyNotice, openExternal, shortAddress, useMoney, usePoll, useTokenChoice,
+  WITHDRAW_STATUS, withdrawalInProgress,
+} from './money';
+
+const NONE: WithdrawalDTO[] = [];
+
+/** LIMIT / BAD_INPUT explain themselves (shown in full); anything else is a short banner. */
+function showMoneyError(e: unknown, title: string, fallback: string): void {
+  if (e instanceof ApiFailure && (e.code === 'LIMIT' || e.code === 'BAD_INPUT')) {
+    void showAlert({ title, message: e.message, actions: [{ label: '好', value: true, tone: 'primary' }] });
+    return;
+  }
+  showBanner({ title: e instanceof ApiFailure ? e.message : fallback, tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
+}
+
+/** Banner when a withdrawal on its way arrives or is refunded while the sheet is open. */
+function useStatusNotices(open: boolean, list: WithdrawalDTO[]): void {
+  const seen = useRef<Map<string, WithdrawalStatus> | null>(null);
+  useEffect(() => {
+    if (!open) {
+      seen.current = null;
+      return;
+    }
+    const before = seen.current;
+    seen.current = new Map(list.map((w) => [w.id, w.status]));
+    if (!before) return;
+    for (const w of list) {
+      const was = before.get(w.id);
+      if (!was || was === w.status || !withdrawalInProgress({ ...w, status: was })) continue;
+      if (w.status === 'done') {
+        haptic('success');
+        sfx('coin');
+        showBanner({ title: `已到帳 ${fmtMoney(w.amount)} ${w.token}`, subtitle: '提領已轉到你的錢包', tone: 'win', icon: 'checkmark', iconColor: 'var(--win)' });
+      } else if (w.status === 'failed' || w.status === 'rejected') {
+        haptic('error');
+        showBanner({
+          title: w.status === 'failed' ? '提領沒有成功' : '提領未通過',
+          subtitle: `${fmtMoney(w.amount)} ${w.token} 已退回餘額`,
+          tone: 'error',
+          icon: 'arrow.uturn.left',
+          iconColor: 'var(--loss)',
+        });
+        bumpData();
+      }
+    }
+  }, [open, list]);
+}
+
+export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { account, config } = useAccount();
+  const state = useMoney(open);
+  const { money, data, mutate, reload } = state;
+  const [token, setToken] = useTokenChoice(money);
+  const [amount, setAmount] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [walletOpen, setWalletOpen] = useState(false);
+
+  const balance = account?.balance ?? 0;
+  const min = money?.minWithdraw ?? 0;
+  const all = Math.floor(balance * 100 + 1e-6) / 100;
+  const max = Math.max(min, all);
+  const enough = all > 0 && all >= min;
+  const value = Math.min(max, Math.max(min, amount ?? Math.min(max, Math.max(min, 10))));
+  const address = account?.kind === 'wallet' ? account.address : null;
+  const ready = state.gate === 'ready' && !!money && !!token && !!address;
+  const withdrawals = data?.withdrawals ?? NONE;
+  usePoll(open && ready && withdrawals.some(withdrawalInProgress), 5000, reload);
+  useStatusNotices(open && ready, withdrawals);
+
+  const submit = async () => {
+    if (!ready || busy || !enough) return;
+    const symbol = token!.symbol;
+    const reviewed = value > money!.autoWithdrawMax;
+    const ok = await showAlert({
+      title: `提領 ${fmtMoney(value)} ${symbol}？`,
+      message: `會轉到你登入的錢包 ${shortAddress(address!)}（${money!.chainName}）。${reviewed ? '這筆金額較大，會先人工確認再出款。' : '通常幾分鐘內到帳。'}`,
+      actions: [
+        { label: '取消', value: false, tone: 'cancel' },
+        { label: '提領', value: true, tone: 'primary' },
+      ],
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const res = await requestWithdrawal({ token: symbol, amount: value });
+      const w = res.withdrawal;
+      haptic('success');
+      mutate((d) => (d ? { ...d, balance: res.balance, withdrawals: [w, ...d.withdrawals.filter((x) => x.id !== w.id)] } : d));
+      showBanner({
+        title: `已送出提領 ${fmtMoney(w.amount)} ${w.token}`,
+        subtitle: w.status === 'review' ? '等待確認，確認後就會出款' : '出款中，通常幾分鐘內到帳',
+        icon: 'arrow.up',
+        iconColor: 'var(--tint)',
+      });
+      setAmount(null);
+      bumpData();
+    } catch (e) {
+      haptic('error');
+      showMoneyError(e, '沒辦法提領', '提領沒有送出，請再試一次');
+      if (e instanceof ApiFailure && (e.code === 'FORBIDDEN' || e.code === 'INSUFFICIENT_FUNDS')) {
+        reload();
+        bumpData();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancel = async (w: WithdrawalDTO) => {
+    const ok = await showAlert({
+      title: '取消這筆提領？',
+      message: `${fmtMoney(w.amount)} ${w.token} 會退回餘額。`,
+      actions: [
+        { label: '不要', value: false, tone: 'cancel' },
+        { label: '取消提領', value: true, tone: 'destructive' },
+      ],
+    });
+    if (!ok) return;
+    setCancelling(w.id);
+    try {
+      const res = await cancelWithdrawal(w.id);
+      mutate((d) => (d ? { ...d, balance: res.balance, withdrawals: d.withdrawals.map((x) => (x.id === res.withdrawal.id ? res.withdrawal : x)) } : d));
+      haptic('success');
+      showBanner({ title: '已取消提領', subtitle: `${fmtMoney(w.amount)} ${w.token} 已退回餘額`, icon: 'arrow.uturn.left', iconColor: 'var(--tint)' });
+      bumpData();
+    } catch (e) {
+      haptic('error');
+      showMoneyError(e, '沒辦法取消', '沒有取消成功，請再試一次');
+      reload();
+    } finally {
+      setCancelling(null);
+    }
+  };
+
+  const footer = ready ? (
+    <div className="money-foot">
+      {!enough ? (
+        <div className="money-status" role="status">
+          餘額至少要有 {fmtMoney(min)} USDT 才能提領
+        </div>
+      ) : null}
+      <Button size="large" full icon="arrow.up" loading={busy} disabled={!enough} onClick={() => void submit()} feedback={false}>
+        {enough ? `提領 ${fmtMoney(value)} ${token!.symbol}` : '提領'}
+      </Button>
+    </div>
+  ) : undefined;
+
+  const testnet = config?.mode !== 'mainnet';
+
+  return (
+    <>
+      <Sheet open={open} onClose={onClose} detents={['fit', 'large']} title="提領" footer={footer} dismissible={!busy}>
+        {!money ? (
+          <MoneyHero
+            icon="arrow.up"
+            color="var(--sys-gray)"
+            title="目前不能提領"
+            text={testnet ? '現在是測試版本，餘額是測試額度，只能用來試玩。' : '提領功能正式上線後開放。'}
+          >
+            <Button size="large" full tone="secondary" onClick={onClose}>
+              好
+            </Button>
+          </MoneyHero>
+        ) : !ready ? (
+          <MoneyNotice state={state} purpose="withdraw" onSignIn={() => setWalletOpen(true)} />
+        ) : (
+          <>
+            <div className="money-hero">
+              {money.testTokens ? <Badge color="var(--tint)">測試網</Badge> : null}
+              <div className="t-subhead t-2">可提領</div>
+              <div className="money-balance">
+                <NumberTicker value={balance} format={fmtMoney} />
+                <small>USDT</small>
+              </div>
+            </div>
+            <List>
+              {money.tokens.length > 1 ? (
+                <Section header="幣別" footer="不管領哪一種，都從 USDT 餘額 1:1 扣除。">
+                  <div className="money-pad">
+                    <Segmented value={token!.symbol} onChange={setToken} options={money.tokens.map((t) => ({ value: t.symbol, label: t.symbol }))} label="幣別" disabled={busy} />
+                  </div>
+                </Section>
+              ) : null}
+              <Section header="金額" footer={`最少 ${fmtMoney(min)} USDT`}>
+                <div className="money-pad">
+                  <div className="money-amount">
+                    <AmountField value={value} onChange={setAmount} min={min} max={max} unit={token!.symbol} disabled={!enough || busy} label="提領金額" compact />
+                    <button
+                      type="button"
+                      className="amount-chip glass"
+                      data-press="glass"
+                      disabled={!enough || busy || value >= max}
+                      onClick={() => {
+                        haptic('light');
+                        setAmount(max);
+                      }}
+                    >
+                      全部
+                    </button>
+                  </div>
+                </div>
+              </Section>
+              <Section
+                header="轉到你登入的錢包"
+                footer={`小額通常幾分鐘內到帳；超過 ${fmtMoney(money.autoWithdrawMax)} USDT，或 24 小時內累計超過 ${fmtMoney(money.dailyWithdrawMax)} USDT，會先人工確認再出款。`}
+              >
+                <Row
+                  icon="wallet"
+                  iconColor="var(--tint)"
+                  title={<span className="t-num">{shortAddress(address!)}</span>}
+                  subtitle={money.chainName}
+                  trailing={<Icon name="copy" size={18} className="money-ext" />}
+                  onClick={() => void copyText(address!)}
+                  ariaLabel={`收款錢包 ${address}，點一下複製`}
+                />
+              </Section>
+              {withdrawals.length > 0 ? (
+                <Section header="最近提領">
+                  {withdrawals.slice(0, 10).map((w) => {
+                    const s = WITHDRAW_STATUS[w.status] ?? WITHDRAW_STATUS.queued;
+                    const cancellable = canCancelWithdrawal(w);
+                    const view = !cancellable && w.txHash ? () => openExternal(explorerTxUrl(money.explorer, w.txHash!)) : undefined;
+                    return (
+                      <Row
+                        key={w.id}
+                        icon={s.icon}
+                        iconColor={s.color}
+                        title={`${fmtMoney(w.amount)} ${w.token}`}
+                        subtitle={
+                          <>
+                            <span style={{ color: s.color }}>{s.label}</span> · {fmtTime(w.createdAt)}
+                          </>
+                        }
+                        trailing={
+                          cancellable ? (
+                            <Button size="small" tone="gray" loading={cancelling === w.id} disabled={cancelling !== null && cancelling !== w.id} onClick={() => void cancel(w)}>
+                              取消
+                            </Button>
+                          ) : view ? (
+                            <Icon name="arrow.up.right" size={16} weight={2} className="money-ext" />
+                          ) : null
+                        }
+                        onClick={view}
+                        ariaLabel={`${fmtMoney(w.amount)} ${w.token}，${s.label}${view ? '，查看交易' : ''}`}
+                      />
+                    );
+                  })}
+                </Section>
+              ) : null}
+            </List>
+          </>
+        )}
+      </Sheet>
+      <WalletSheet open={walletOpen} onClose={() => setWalletOpen(false)} />
+    </>
+  );
+}

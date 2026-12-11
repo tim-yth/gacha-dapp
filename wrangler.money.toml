@@ -1,0 +1,34 @@
+# Cloudflare Worker `gacha-dapp-money`: the money cron (worker/money-cron.ts →
+# server/money/jobs.ts). Every minute: re-check reported deposits, scan for unreported
+# ones, pay queued withdrawals. Deploy: npx wrangler deploy -c wrangler.money.toml
+#
+# It is the only place with the withdrawal wallet's key:
+#   npx wrangler secret put HOT_WALLET_KEY -c wrangler.money.toml
+# Keep the MONEY_* settings below the same as in wrangler.toml (the website reads them too).
+name = "gacha-dapp-money"
+main = "worker/money-cron.ts"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gacha-dapp-db"
+database_id = "f56272d0-23e0-479a-84e8-f0ec65bcfe88"
+migrations_dir = "migrations"
+
+[vars]
+MODE = "testnet"
+MONEY = "off"
+CHAIN_ID = "97"
+DEPOSIT_ADDRESS = "0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B"
+MONEY_TOKENS = "[]"
+MONEY_CONFIRMATIONS = "12"
+MONEY_MIN_DEPOSIT = "1"
+MONEY_MIN_WITHDRAW = "1"
+MONEY_AUTO_WITHDRAW_MAX = "500"
+MONEY_DAILY_WITHDRAW_MAX = "5000"
+MONEY_ALLOWLIST = ""

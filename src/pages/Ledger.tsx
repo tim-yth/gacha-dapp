@@ -17,6 +17,9 @@ const KIND: Record<LedgerEntryDTO['kind'], { label: string; icon: IconName; colo
   bet: { label: '開局', icon: 'gamecontroller', color: 'var(--sys-indigo)' },
   buyback: { label: '賣回', icon: 'banknote', color: 'var(--sys-green)' },
   adjust: { label: '調整', icon: 'slider', color: 'var(--sys-gray)' },
+  deposit: { label: '儲值', icon: 'arrow.down', color: 'var(--sys-teal)' },
+  withdraw: { label: '提領', icon: 'arrow.up', color: 'var(--sys-orange)' },
+  withdraw_refund: { label: '提領退回', icon: 'arrow.uturn.left', color: 'var(--sys-purple)' },
 };
 
 export default function Ledger() {

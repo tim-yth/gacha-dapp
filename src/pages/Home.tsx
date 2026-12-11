@@ -19,6 +19,7 @@ import { fmtCountdown, fmtLongDate, fmtMoney, fmtMult, fmtSigned } from '../lib/
 import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
 import { DepositSheet } from './DepositSheet';
+import { WithdrawSheet } from './WithdrawSheet';
 import { LoginCard } from './LoginCard';
 import { ConnectionError, GameShelf, SectionTitle, openGame } from './parts';
 
@@ -27,6 +28,7 @@ const FEATURED = GAMES.filter((g) => g.featured);
 export default function Home() {
   const { status, account, config, error } = useAccount();
   const [deposit, setDeposit] = useState(false);
+  const [withdraw, setWithdraw] = useState(false);
   const now = useNow(30_000);
   const summary = useResource('cards/summary', (s) => getCardSummary(s));
   const wins = useResource('feed/wins', (s) => getWinFeed(s));
@@ -86,6 +88,11 @@ export default function Home() {
               <Button size="small" icon="plus" className="on-color-strong" tone="gray" onClick={() => setDeposit(true)}>
                 儲值
               </Button>
+              {config?.money ? (
+                <Button size="small" icon="arrow.up" className="on-color" tone="gray" onClick={() => setWithdraw(true)}>
+                  提領
+                </Button>
+              ) : null}
               <Button size="small" icon="list.bullet" className="on-color" tone="gray" onClick={() => push('/account/ledger')}>
                 明細
               </Button>
@@ -183,6 +190,7 @@ export default function Home() {
         ) : null}
       </div>
       <DepositSheet open={deposit} onClose={() => setDeposit(false)} />
+      <WithdrawSheet open={withdraw} onClose={() => setWithdraw(false)} />
     </Page>
   );
 }

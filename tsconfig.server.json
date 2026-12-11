@@ -17,6 +17,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["server", "functions", "shared"],
+  "include": ["server", "functions", "shared", "worker"],
   "exclude": ["**/*.test.ts"]
 }

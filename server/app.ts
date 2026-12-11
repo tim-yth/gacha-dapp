@@ -19,6 +19,13 @@ import { winFeed } from './feed';
 import { enforceGeo, recordCountry } from './geo';
 import { listPlays, playDetail } from './plays';
 import { enforce } from './ratelimit';
+import { viemChain } from './money/chain';
+import { moneyAllowed, moneySettings } from './money/config';
+import type { MoneyCtx } from './money/deposits';
+import { checkPendingReports, isTxHash, listDeposits, reportDeposit } from './money/deposits';
+import { moneyReport } from './money/report';
+import { approveWithdrawal, cancelWithdrawal, listWithdrawals, rejectWithdrawal, requestWithdrawal } from './money/withdrawals';
+import { usdt } from './util';
 import { activeRounds, advanceRound, settleDue, startRound, waitRound } from './rounds';
 import { createGuestSession, findSession, renewSession, requireAccount } from './session';
 import { claimFaucet, listLedger } from './wallet';
@@ -38,6 +45,7 @@ export function defaultDeps(): Deps {
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     waitMaxMs: 55_000,
     waitPollMs: 1_000,
+    chain: viemChain,
   };
 }
 
@@ -74,6 +82,18 @@ function parseStep(raw: unknown): number | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 0) fail(400, 'BAD_INPUT', MSG.badJson);
   return raw;
+}
+
+/** Money context for this request (403 when deposits and withdrawals are turned off). The website never holds the hot wallet key. */
+function moneyCtx(c: C): MoneyCtx {
+  const settings = moneySettings(c.env);
+  if (!settings) fail(403, 'FORBIDDEN', MSG.moneyOff);
+  return { db: c.env.DB, settings, chain: c.var.deps.chain(settings), now: c.var.deps.now };
+}
+
+async function balanceCents(db: D1Database, accountId: string): Promise<number> {
+  const r = await db.prepare(`SELECT balance_cents FROM accounts WHERE id = ?`).bind(accountId).first<{ balance_cents: number }>();
+  return r?.balance_cents ?? 0;
 }
 
 async function limitRounds(c: C, accountId: string): Promise<void> {
@@ -232,7 +252,76 @@ export function createApp(overrides: Partial<Deps> = {}) {
 
   app.get('/feed/wins', async (c) => c.json(await winFeed(c)));
 
+  // ---------- money (on-chain deposits and withdrawals, server/money/) ----------
+
+  app.get('/wallet/money', async (c) => {
+    const account = await requireAccount(c);
+    const m = moneyCtx(c);
+    await enforce(c.env.DB, 'money-read', account.id, LIMITS.moneyReads, m.now(), MSG.rateLimited);
+    const allowed = account.kind === 'wallet' && moneyAllowed(m.settings, account.address);
+    // A chain hiccup must not break the list; the cron checks again.
+    if (allowed) await checkPendingReports(m, account.id).catch((e) => console.error('[money] pending', e));
+    const [{ deposits, pending }, withdrawals, cents] = await Promise.all([
+      listDeposits(m, account.id),
+      listWithdrawals(m, account.id),
+      balanceCents(c.env.DB, account.id),
+    ]);
+    return c.json({ ok: true, allowed, balance: usdt(cents), deposits, pending, withdrawals });
+  });
+
+  app.post('/wallet/deposits', async (c) => {
+    enforceGeo(c);
+    const account = await requireAccount(c);
+    const m = moneyCtx(c);
+    if (account.kind !== 'wallet' || !moneyAllowed(m.settings, account.address)) fail(403, 'FORBIDDEN', MSG.moneyWallet);
+    const body = await readBody(c);
+    if (!isTxHash(body.txHash)) fail(400, 'BAD_INPUT', '這筆轉帳的編號不正確。');
+    await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
+    const r = await reportDeposit(m, account.id, body.txHash);
+    return c.json({ ok: true, status: r.status, credited: r.credited, balance: usdt(await balanceCents(c.env.DB, account.id)) });
+  });
+
+  app.post('/wallet/withdrawals', async (c) => {
+    enforceGeo(c);
+    const account = await requireAccount(c);
+    const m = moneyCtx(c);
+    const body = await readBody(c);
+    await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
+    const r = await requestWithdrawal(m, account, body.token, body.amount);
+    return c.json({ ok: true, withdrawal: r.withdrawal, balance: usdt(r.balanceCents) });
+  });
+
+  app.post('/wallet/withdrawals/:id/cancel', async (c) => {
+    const id = idParam(c);
+    const account = await requireAccount(c);
+    const m = moneyCtx(c);
+    await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
+    const r = await cancelWithdrawal(m, account.id, id);
+    return c.json({ ok: true, withdrawal: r.withdrawal, balance: usdt(r.balanceCents) });
+  });
+
   // ---------- operator ----------
+
+  app.get('/admin/money', async (c) => {
+    requireAdmin(c);
+    return c.json(await moneyReport(moneyCtx(c), c.env.HOT_WALLET_ADDRESS));
+  });
+
+  app.post('/admin/withdrawals/:id/approve', async (c) => {
+    requireAdmin(c);
+    const ok = await approveWithdrawal(moneyCtx(c), idParam(c));
+    if (!ok) fail(409, 'BAD_INPUT', '這筆提領不在等待確認的狀態。');
+    return c.json({ ok: true });
+  });
+
+  app.post('/admin/withdrawals/:id/reject', async (c) => {
+    requireAdmin(c);
+    const body = await readBody(c);
+    const reason = typeof body.reason === 'string' ? body.reason.slice(0, 200) : null;
+    const ok = await rejectWithdrawal(moneyCtx(c), idParam(c), reason);
+    if (!ok) fail(409, 'BAD_INPUT', '這筆提領已經開始出款或已結束。');
+    return c.json({ ok: true });
+  });
 
   app.get('/admin/report', async (c) => {
     requireAdmin(c);

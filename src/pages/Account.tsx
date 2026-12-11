@@ -15,6 +15,7 @@ import { bumpData } from '../lib/data';
 import { fmtMoney, fmtPct, fmtSigned } from '../lib/format';
 import { haptic } from '../lib/haptics';
 import { DepositSheet } from './DepositSheet';
+import { WithdrawSheet } from './WithdrawSheet';
 import { WalletSheet } from './WalletSheet';
 import { ConnectionError } from './parts';
 import './account.css';
@@ -40,7 +41,9 @@ export default function Account() {
   const settings = useSettings();
   const [wallet, setWallet] = useState(false);
   const [deposit, setDeposit] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
   const testnet = config?.mode !== 'mainnet';
+  const money = config?.money ?? null;
   const stats = account?.stats;
   const winRate = stats && stats.plays > 0 ? (stats.wins / stats.plays) * 100 : 0;
 
@@ -67,6 +70,10 @@ export default function Account() {
   };
 
   const withdraw = () => {
+    if (money) {
+      setWithdrawOpen(true);
+      return;
+    }
     void showAlert({
       title: '目前不能提領',
       message: testnet ? '現在是測試版本，餘額是測試額度，只能用來試玩。' : '提領功能正式上線後開放。',
@@ -106,10 +113,14 @@ export default function Account() {
           )}
         </Section>
 
-        <Section header="資產" footer={testnet ? '測試網的額度只能試玩，不能提領。' : undefined}>
+        <Section header="資產" footer={testnet ? (money ? '測試網的錢沒有實際價值，只能用來試玩。' : '測試網的額度只能試玩，不能提領。') : undefined}>
           <Row icon="banknote" iconColor="var(--sys-green)" title="餘額" detail={account ? `${fmtMoney(account.balance)} USDT` : '—'} />
           <Row icon="plus.circle" iconColor="var(--sys-blue)" title="儲值" chevron onClick={() => setDeposit(true)} />
-          <Row icon="arrow.up.circle" iconColor="var(--sys-gray)" title="提領" detail={testnet ? '不可用' : '即將開放'} onClick={withdraw} />
+          {money ? (
+            <Row icon="arrow.up.circle" iconColor="var(--sys-orange)" title="提領" chevron onClick={withdraw} />
+          ) : (
+            <Row icon="arrow.up.circle" iconColor="var(--sys-gray)" title="提領" detail={testnet ? '不可用' : '即將開放'} onClick={withdraw} />
+          )}
           <Row icon="list.bullet" iconColor="var(--sys-indigo)" title="餘額明細" chevron onClick={() => push('/account/ledger')} />
         </Section>
 
@@ -167,6 +178,7 @@ export default function Account() {
 
       <WalletSheet open={wallet} onClose={() => setWallet(false)} />
       <DepositSheet open={deposit} onClose={() => setDeposit(false)} />
+      <WithdrawSheet open={withdrawOpen} onClose={() => setWithdrawOpen(false)} />
     </Page>
   );
 }
