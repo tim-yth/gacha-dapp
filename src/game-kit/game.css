@@ -75,10 +75,6 @@
     color: var(--label);
     font-weight: 600;
   }
-  .gs-err {
-    color: var(--loss);
-    font-weight: 600;
-  }
   .gs-controls {
     display: flex;
     flex-direction: column;

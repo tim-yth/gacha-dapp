@@ -14,6 +14,7 @@ import { setSetting, useSettings } from '../lib/settings';
 import { back, push } from '../app/nav';
 import { betLimits, useBet } from './bet';
 import { RevealHost } from './reveal';
+import { DepositSheet } from '../pages/DepositSheet';
 import type { GameScreenProps } from './types';
 import './game.css';
 
@@ -25,6 +26,8 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
   const { min, max } = betLimits(config);
   const tone = stageTone ?? (stageBackground ? 'dark' : undefined);
   const showError = !!bet.error && !roundActive;
+  const short = showError && !!account && bet.amount > account.balance + 1e-9;
+  const [deposit, setDeposit] = useState(false);
 
   useEffect(() => {
     const prev = document.title;
@@ -47,11 +50,7 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
       <section className="gs-panel glass glass-strong in-glass" aria-label="下注">
         <div className="gs-line">
           <span>金額</span>
-          {showError ? (
-            <span className="gs-err" role="status">
-              {bet.error}
-            </span>
-          ) : status === 'ready' && account ? (
+          {status === 'ready' && account ? (
             <span>
               餘額 <NumberTicker className="t-num" value={account.balance} format={fmtMoney} /> USDT
             </span>
@@ -61,15 +60,29 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
         </div>
         <AmountField value={bet.amount} onChange={bet.setAmount} min={min} max={max} disabled={!!roundActive || status !== 'ready'} invalid={showError} />
         {controls ? <div className="gs-controls">{controls}</div> : null}
-        <div className="gs-actions" data-count={Math.min(actions.length, 4)}>
-          {actions.slice(0, 4).map((a, i) => (
-            <Button key={i} tone={a.tone ?? 'primary'} size="large" detail={a.detail} loading={a.loading} disabled={a.disabled} onClick={a.onPress}>
-              {a.label}
-            </Button>
-          ))}
+        <div className="gs-actions" data-count={showError ? 1 : Math.min(actions.length, 4)}>
+          {showError ? (
+            // The amount can't be played: say why on the button (short of money → straight to 儲值).
+            short ? (
+              <Button tone="primary" size="large" detail={`這次下注 ${fmtMoney(bet.amount)} · 去儲值`} onClick={() => setDeposit(true)}>
+                餘額不足
+              </Button>
+            ) : (
+              <Button tone="primary" size="large" disabled>
+                {bet.error}
+              </Button>
+            )
+          ) : (
+            actions.slice(0, 4).map((a, i) => (
+              <Button key={i} tone={a.tone ?? 'primary'} size="large" detail={a.detail} loading={a.loading} disabled={a.disabled} onClick={a.onPress}>
+                {a.label}
+              </Button>
+            ))
+          )}
         </div>
       </section>
 
+      <DepositSheet open={deposit} onClose={() => setDeposit(false)} />
       <GameInfoSheet open={info} onClose={() => setInfo(false)} meta={meta} rules={rules} />
       <RevealHost />
     </div>
