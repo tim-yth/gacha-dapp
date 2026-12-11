@@ -98,6 +98,7 @@ export default function Game() {
   const [target, setTarget] = useState(2);
   const [live, setLive] = useState(1);
   const [collected, setCollected] = useState<number | null>(null);
+  const [cashingOut, setCashingOut] = useState(false);
   const [boom, setBoom] = useState<{ x: number; y: number; cp: number; key: number; lost: boolean } | null>(null);
   const [inFlight, setInFlight] = useState(false);
   const [history, setHistory] = useState<number[]>([]);
@@ -273,15 +274,32 @@ export default function Game() {
   async function cashout() {
     if (phase !== 'flying' || settled.current || cashing.current) return;
     cashing.current = true;
+    // 立即給回饋：按鈕進 loading（Button 在 loading 時不接受點擊）、
+    // 數字凍結在點下去當下的倍率、文案說明已送出。
+    // 舊版這裡是 ref 守衛，沒有任何 state 變化，React 不會 re-render，
+    // 按鈕看起來還能按、但點了沒反應，使用者就會連點好幾下；
+    // 同時火箭還在照伺服器時鐘往上飛，等 round.act 來回一趟才結算，
+    // 慢一點就真的在送出後爆掉。錢的結算仍以伺服器為準
+    //（server/rounds.ts crashAction 會用伺服器當下倍率封頂，過了 ends_at
+    // 就直接判爆），這裡凍結的只是畫面上的數字。
+    setCashingOut(true);
     haptic('heavy');
     const at = flight.current!.shown();
+    flight.current!.freezeHero(at.toFixed(2) + 'x');
+    setCaption(`領取 ${at.toFixed(2)}x 已送出，等伺服器確認…`);
     try {
       const r = await round.act({ type: 'cashout', at });
       if (r.done) settle(r);
     } catch {
       // Already over or a hiccup: wait() settles it.
+      // 還沒結算的話把數字還給曲線，免得火箭繼續飛、數字卻停在舊倍率。
+      if (!settled.current) {
+        flight.current!.resumeHero();
+        setCaption('隨時按下領取');
+      }
     } finally {
       cashing.current = false;
+      setCashingOut(false);
     }
   }
 
@@ -408,11 +426,12 @@ export default function Game() {
 
   const actions = flying
     ? [{
-        label: phase === 'igniting' ? '點火中' : `領取 ${fmtMult(shownLive)}`,
+        label: cashingOut ? '領取中…' : phase === 'igniting' ? '點火中' : `領取 ${fmtMult(shownLive)}`,
         detail: `回購 ${fmtMoney(bet.amount * shownLive)}`,
         tone: 'success' as const,
         onPress: cashout,
-        disabled: phase !== 'flying',
+        loading: cashingOut,
+        disabled: phase !== 'flying' || cashingOut,
       }]
     : inFlight
       ? [{ label: `已領取 ${fmtMult(collected ?? 0)}`, detail: `回購 ${fmtMoney(bet.amount * (collected ?? 0))}`, tone: 'success' as const, onPress: () => {}, disabled: true }]

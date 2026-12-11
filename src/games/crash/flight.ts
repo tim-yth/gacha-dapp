@@ -99,6 +99,11 @@ export class Flight {
     this.els.hero.textContent = text;
   }
 
+  /** Cash-out request failed before the server settled: let the hero follow the curve again. */
+  resumeHero() {
+    this.heroFollows = true;
+  }
+
   /** Multiplier currently shown (what a cash-out right now asks for). */
   shown(): number {
     return crashMultAt(this.displayMs);
