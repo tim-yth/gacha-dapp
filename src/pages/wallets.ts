@@ -330,16 +330,20 @@ export type WalletProblem =
   | 'network' // the wallet can't switch to the right network
   | 'busy' // the wallet still has an unanswered request open
   | 'low-balance' // not enough of the token in the wallet (`have`)
-  | 'no-fee'; // no BNB for the network fee
+  | 'no-fee' // no BNB for the network fee
+  | 'faucet-cooldown'; // test coins already claimed this hour (`have` = wallet balance, `until` = next claim, ms)
 
 export class WalletIssue extends Error {
   problem: WalletProblem;
-  /** low-balance: what the wallet holds (2 decimals). */
+  /** low-balance / faucet-cooldown: what the wallet holds (2 decimals). */
   have?: number;
-  constructor(problem: WalletProblem, have?: number) {
+  /** faucet-cooldown: when the next claim opens (ms). */
+  until?: number;
+  constructor(problem: WalletProblem, have?: number, until?: number) {
     super(problem);
     this.problem = problem;
     this.have = have;
+    this.until = until;
   }
 }
 
@@ -538,7 +542,17 @@ export async function sendTokenTransfer(p: Eip1193, from: string, token: TokenRe
 
 /** Test network: the token's public faucet() mints test coins to `from` (needs a little test BNB for the fee). */
 export async function mintTestTokens(p: Eip1193, from: string, token: string, onAsk?: () => void): Promise<string> {
-  const { faucetData } = await import('./chain-calls');
+  const { faucetData, nextFaucetAtData } = await import('./chain-calls');
+  // Claimed within the hour: the transaction would fail (wallets then show no fee and a disabled button), so say so instead.
+  try {
+    const next = bigFromHex(await p.request({ method: 'eth_call', params: [{ to: token, data: nextFaucetAtData(from) }, 'latest'] }));
+    if (next !== null && Number(next) * 1000 > Date.now()) {
+      const have = await tokenBalance(p, token, from);
+      throw new WalletIssue('faucet-cooldown', have === null ? undefined : rawToAmount(have, 18), Number(next) * 1000);
+    }
+  } catch (e) {
+    if (e instanceof WalletIssue) throw e; // otherwise the wallet can't read it: just try
+  }
   const fee = await feeBalance(p, from);
   if (fee !== null && fee === 0n) throw new WalletIssue('no-fee');
   onAsk?.();

@@ -375,6 +375,13 @@ export async function showWalletError(e: unknown, ctx: WalletErrorContext): Prom
       await alertOk(`錢包裡的 ${ctx.symbol} 不夠`, `你的錢包目前有 ${fmtMoney(have)} ${ctx.symbol}。${tip}`);
       return;
     }
+    case 'faucet-cooldown': {
+      const issue = e as WalletIssue;
+      const at = issue.until ? new Date(issue.until).toLocaleTimeString('zh-TW', { hour: 'numeric', minute: '2-digit' }) : '一小時';
+      const have = issue.have !== undefined ? `你的錢包已經有 ${fmtMoney(issue.have)} 測試 ${ctx.symbol}，可以直接儲值。` : '';
+      await alertOk('這小時已經領過了', `${have}每個錢包每小時可以領一次，${at} 後可以再領。`);
+      return;
+    }
     case 'no-fee': {
       const test = ctx.money.testTokens;
       const go = await showAlert({

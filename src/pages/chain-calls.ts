@@ -5,7 +5,10 @@ import { encodeFunctionData, erc20Abi, parseUnits } from 'viem';
 
 type Hex = `0x${string}`;
 
-const FAUCET_ABI = [{ type: 'function', name: 'faucet', inputs: [], outputs: [], stateMutability: 'nonpayable' }] as const;
+const FAUCET_ABI = [
+  { type: 'function', name: 'faucet', inputs: [], outputs: [], stateMutability: 'nonpayable' },
+  { type: 'function', name: 'nextFaucetAt', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }], stateMutability: 'view' },
+] as const;
 
 /** 12.5 USDT (2 decimals) → token base units. */
 export function toRaw(amount: number, decimals: number): bigint {
@@ -27,4 +30,9 @@ export function balanceOfData(owner: string): Hex {
 /** faucet() — test tokens only: mints test coins to the caller. */
 export function faucetData(): Hex {
   return encodeFunctionData({ abi: FAUCET_ABI, functionName: 'faucet' });
+}
+
+/** Call data for nextFaucetAt(owner): when this wallet may use faucet() again (unix seconds). */
+export function nextFaucetAtData(owner: string): Hex {
+  return encodeFunctionData({ abi: FAUCET_ABI, functionName: 'nextFaucetAt', args: [owner as Hex] });
 }
