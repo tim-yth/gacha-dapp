@@ -5,6 +5,7 @@ import type { GameEngine } from '../shared/engine';
 import type { Session } from './session';
 import type { ChainClient } from './money/chain';
 import type { MoneySettings } from './money/config';
+import type { TelegramClient } from './notify/telegram';
 
 export interface Env {
   DB: D1Database;
@@ -44,6 +45,17 @@ export interface Env {
   ANCHOR_CHAIN_ID?: string;
   /** Minutes between anchor batches (default 10). The key (ANCHOR_KEY) lives only in the cron worker. */
   ANCHOR_INTERVAL_MINUTES?: string;
+  // ---- Telegram messages to the owner (server/notify/) ----
+  /** on: the cron worker messages the owner and POST /api/telegram/webhook takes taps and commands; anything else: off. */
+  NOTIFY?: string;
+  /** off: no daily summary at 09:00 Asia/Taipei (default on while NOTIFY is on). */
+  NOTIFY_DAILY?: string;
+  /** Telegram user id of the owner: messages go to this chat, and the webhook ignores everyone else. */
+  TELEGRAM_OWNER_ID?: string;
+  /** Secret (website and cron worker). */
+  TELEGRAM_BOT_TOKEN?: string;
+  /** Secret (website only): Telegram sends it in X-Telegram-Bot-Api-Secret-Token (set by scripts/telegram-setup.mjs). */
+  TELEGRAM_WEBHOOK_SECRET?: string;
 }
 
 /** Clock and pacing for time-based games (crash). */
@@ -66,6 +78,8 @@ export interface Deps {
   waitPollMs: number;
   /** Chain access for deposits and withdrawals (tests pass a fake chain). `hotKey` only in the cron worker. */
   chain(settings: MoneySettings, hotKey?: string): ChainClient;
+  /** Telegram Bot API client (tests pass a fake one). */
+  telegram(token: string): TelegramClient;
 }
 
 export interface AppEnv {

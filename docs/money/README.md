@@ -1,6 +1,6 @@
 # 星匣 · 鏈上儲值與提領
 
-程式在 `server/money/`、`worker/money-cron.ts`、`migrations/0004_money.sql`；測試在 `test/money.test.ts`（假鏈，15 項）。
+程式在 `server/money/`、`worker/money-cron.ts`、`migrations/0004_money.sql`；測試在 `test/money.test.ts`（假鏈，15 項）。Telegram 通知與一鍵核准見下面「Telegram 通知與一鍵核准」。
 
 ## 怎麼運作
 
@@ -63,6 +63,47 @@ curl -s -H "x-admin-key: $K" $B/api/admin/money | jq          # 待核准、出�
 curl -s -X POST -H "x-admin-key: $K" $B/api/admin/withdrawals/<id>/approve
 curl -s -X POST -H "x-admin-key: $K" -H 'content-type: application/json' -d '{"reason":"…"}' $B/api/admin/withdrawals/<id>/reject
 ```
+
+## Telegram 通知與一鍵核准
+
+程式在 `server/notify/`（`telegram.ts` Bot API、`format.ts` 訊息文字、`jobs.ts` 排程通知、`webhook.ts` 按鈕與指令）、`migrations/0006_notify.sql`；測試在 `test/notify.test.ts`（假 Telegram）。Bot 是 @llbbeettbot，訊息只傳到 `TELEGRAM_OWNER_ID`（你和 bot 的私人對話）。
+
+**你會收到什麼**（測試網的訊息標題後面有「（測試網）」）
+- **提領等你核准**：金額、玩家錢包（短地址，連到區塊瀏覽器）、原因（超過自動出款金額／超過每日自動出款額度／幣不在出款清單）、申請時間，以及這位玩家的儲值、已提領、其他待出款、遊戲輸贏（幾局）、贈送／調整、目前餘額。下面兩個按鈕「✅ 核准」「❌ 拒絕」：按了訊息會改成「已核准，下一分鐘出款」或「已拒絕，已退回玩家餘額」，按鈕消失；已經處理過的（例如玩家自己取消了）會顯示目前狀態，不會再動。
+- **出款錢包不夠付**：幣不夠付「等核准＋排隊中」的提領，或手續費 BNB 低於 0.002（低於 0.0005 會停止出款）。同一種狀況最多每 6 小時通知一次。
+- **提領失敗，已退回玩家餘額**（附交易連結）、**提領卡住了**（出款超過 15 分鐘還沒完成）。
+- **收到不明來源的儲值**：1.00 以上、不是玩家錢包（或不在名單）轉進來的，需要人工退回或補登。更小的多半是灰塵或地址污染，只在管理報表看得到。
+- **每日摘要**：每天 09:00（台灣時間），過去 24 小時的儲值、出款、失敗，加上現在待出款、玩家餘額合計、出款錢包餘額。不要的話設 `NOTIFY_DAILY = "off"`。
+- **指令**：`/status` 現況（和 `GET /api/admin/money` 同樣的數字）；`/pending` 列出等你核准的提領，每筆附按鈕。
+
+**不漏、不重複**：排程 Worker 每分鐘出款之後跑一次通知（自己的 lease，不會兩個同時送）。Telegram 收下才記成「已通知」（提領與儲值的 `notified_at`，其他記在 `notify_state`），沒送成功的下一分鐘再送；一次最多 10 則。等核准的提領一律會通知（核准後又退回等核准的會再通知一次）；失敗和不明儲值只通知「第一次開啟通知之後、3 天內」的，更早的看管理報表。
+
+**安全**：webhook 只收帶正確 `X-Telegram-Bot-Api-Secret-Token`（＝`TELEGRAM_WEBHOOK_SECRET`）的請求，其他回 403；`NOTIFY` 不是 on 或沒有密語時回 404。只聽 `TELEGRAM_OWNER_ID` 本人在私人對話裡的按鈕和指令，別人或群組一律忽略。核准只對「等你核准」的提領有效，錢一律只付到玩家本人的錢包；每次核准／拒絕都寫進 `audit_logs`（actor `telegram`）。Telegram 不送 Origin／Sec-Fetch-Site，所以不會被跨站寫入保護擋下（有測試）。
+
+| 變數 | 說明 |
+|---|---|
+| `NOTIFY` | `on` 才通知、才收按鈕（兩個 toml 都要設） |
+| `TELEGRAM_OWNER_ID` | 你的 Telegram 使用者 ID（`6093096032`） |
+| `NOTIFY_DAILY` | 選填；`off` 不送每日摘要 |
+| `TELEGRAM_BOT_TOKEN` | **secret**，網站和排程 Worker 都要放（`~/.config/gacha-dapp/telegram-bot-token`） |
+| `TELEGRAM_WEBHOOK_SECRET` | **secret**，只放網站（`~/.config/gacha-dapp/telegram-webhook-secret`，由設定腳本產生） |
+
+**開啟步驟**（secret 都從檔案讀進去，不會出現在畫面或對話）
+0. 在 Telegram 打開 https://t.me/llbbeettbot 按「開始」。沒按過，bot 不能傳訊息給你（`chat not found`）。
+1. `npx wrangler d1 migrations apply gacha-dapp-db --remote`（0006）
+2. `node scripts/telegram-setup.mjs --secret`（產生 webhook 密語檔，權限 600）
+3. 放 secret：
+   ```
+   npx wrangler pages secret put TELEGRAM_BOT_TOKEN --project-name gacha-dapp < ~/.config/gacha-dapp/telegram-bot-token
+   npx wrangler pages secret put TELEGRAM_WEBHOOK_SECRET --project-name gacha-dapp < ~/.config/gacha-dapp/telegram-webhook-secret
+   npx wrangler secret put TELEGRAM_BOT_TOKEN -c wrangler.money.toml < ~/.config/gacha-dapp/telegram-bot-token
+   ```
+4. `wrangler.toml` 改 `NOTIFY = "on"`，`npm run deploy`（網站先能收按鈕）。
+5. `node scripts/telegram-setup.mjs`（setWebhook＋只有你看得到的指令選單；只印非機密結果）。
+6. `wrangler.money.toml` 改 `NOTIFY = "on"`，`npx wrangler deploy -c wrangler.money.toml`（開始通知）。
+7. 驗證：`node scripts/telegram-setup.mjs --test`（收到測試訊息）、在 Telegram 傳 `/status`、`node scripts/telegram-setup.mjs --check`（webhook 有沒有錯誤）。
+
+關掉：兩個 toml 改回 `NOTIFY = "off"` 再部署。換 webhook 密語：`node scripts/telegram-setup.mjs --secret --rotate` → 照第 3 步重放 `TELEGRAM_WEBHOOK_SECRET`、`npm run deploy` → `node scripts/telegram-setup.mjs`。
 
 ## 正式網小額內測（之後）
 

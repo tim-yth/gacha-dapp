@@ -5,6 +5,7 @@
 # It is the only place with the withdrawal wallet's key and the anchor wallet's key:
 #   npx wrangler secret put HOT_WALLET_KEY -c wrangler.money.toml
 #   npx wrangler secret put ANCHOR_KEY -c wrangler.money.toml
+# It also sends the owner's Telegram messages (NOTIFY below; secret TELEGRAM_BOT_TOKEN).
 # Keep the MONEY_* settings below the same as in wrangler.toml (the website reads them too).
 name = "gacha-dapp-money"
 main = "worker/money-cron.ts"
@@ -40,3 +41,8 @@ ANCHOR = "on"
 ANCHOR_CONTRACT = "0x1E01BCC84Fc8FA3E7D573dB86A661557e3f547D8"
 ANCHOR_CHAIN_ID = "97"
 ANCHOR_INTERVAL_MINUTES = "10"
+# Telegram messages to the owner and one-tap approval of withdrawals (server/notify/,
+# docs/money/README.md → Telegram). Keep the same values in both toml files. Secrets:
+# TELEGRAM_BOT_TOKEN (website and cron worker), TELEGRAM_WEBHOOK_SECRET (website only).
+NOTIFY = "off"
+TELEGRAM_OWNER_ID = "6093096032"

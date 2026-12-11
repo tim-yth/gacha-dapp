@@ -31,7 +31,8 @@ function adminWithdrawal(w: WithdrawalRow): AdminWithdrawal {
   };
 }
 
-async function balances(m: MoneyCtx, owner: `0x${string}`): Promise<Record<string, string>> {
+/** BNB and every money token held by `owner` (formatUnits strings); `error` when the chain can't be read. */
+export async function balances(m: MoneyCtx, owner: `0x${string}`): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
     out.BNB = formatUnits(await m.chain.nativeBalance(owner), 18);

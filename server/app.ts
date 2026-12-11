@@ -26,6 +26,8 @@ import type { MoneyCtx } from './money/deposits';
 import { checkPendingReports, isTxHash, listDeposits, reportDeposit } from './money/deposits';
 import { moneyReport } from './money/report';
 import { approveWithdrawal, cancelWithdrawal, listWithdrawals, rejectWithdrawal, requestWithdrawal } from './money/withdrawals';
+import { telegramClient } from './notify/telegram';
+import { telegramWebhook } from './notify/webhook';
 import { usdt } from './util';
 import { activeRounds, advanceRound, settleDue, startRound, waitRound } from './rounds';
 import { createGuestSession, findSession, renewSession, requireAccount } from './session';
@@ -47,6 +49,7 @@ export function defaultDeps(): Deps {
     waitMaxMs: 55_000,
     waitPollMs: 1_000,
     chain: viemChain,
+    telegram: (token) => telegramClient(token),
   };
 }
 
@@ -335,6 +338,10 @@ export function createApp(overrides: Partial<Deps> = {}) {
     requireAdmin(c);
     return c.json(await setPaused(c, await readBody(c)));
   });
+
+  // ---------- Telegram (owner's buttons and commands, server/notify/webhook.ts) ----------
+
+  app.post('/telegram/webhook', (c) => telegramWebhook(c));
 
   return app;
 }

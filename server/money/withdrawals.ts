@@ -175,8 +175,9 @@ export async function rejectWithdrawal(m: MoneyCtx, id: string, reason: string |
 
 // ---------- paying (cron worker) ----------
 
+/** Note why a withdrawal waits. Doesn't touch updated_at, which times how long it has been in flight. */
 async function setReason(m: MoneyCtx, id: string, reason: string): Promise<void> {
-  await m.db.prepare(`UPDATE withdrawals SET reason = ?, updated_at = ? WHERE id = ?`).bind(reason, m.now(), id).run();
+  await m.db.prepare(`UPDATE withdrawals SET reason = ? WHERE id = ?`).bind(reason, id).run();
 }
 
 /** Follow an in-flight withdrawal. True once it is finished (done, or failed and refunded). */

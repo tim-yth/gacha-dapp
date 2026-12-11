@@ -235,7 +235,9 @@ describe('dictionaries', () => {
   it('cover every Chinese text in server/**', () => {
     const missing: string[] = [];
     let count = 0;
-    for (const file of tsFiles(join(ROOT, 'server'))) {
+    // server/notify/ only talks to the owner in Telegram (always Traditional Chinese), never to players.
+    const ownerOnly = join(ROOT, 'server', 'notify');
+    for (const file of tsFiles(join(ROOT, 'server')).filter((f) => !f.startsWith(ownerOnly))) {
       for (const s of chinese(readFileSync(file, 'utf8'))) {
         count++;
         if (!KEYS.has(shape(s)) && !NOT_FOR_PLAYERS.has(shape(s))) missing.push(`${file.slice(ROOT.length)}: ${s}`);

@@ -37,6 +37,11 @@ ANCHOR = "on"
 ANCHOR_CONTRACT = "0x1E01BCC84Fc8FA3E7D573dB86A661557e3f547D8"
 ANCHOR_CHAIN_ID = "97"
 ANCHOR_INTERVAL_MINUTES = "10"
+# Telegram messages to the owner and one-tap approval of withdrawals (server/notify/,
+# docs/money/README.md → Telegram). Keep the same values in both toml files. Secrets:
+# TELEGRAM_BOT_TOKEN (website and cron worker), TELEGRAM_WEBHOOK_SECRET (website only).
+NOTIFY = "off"
+TELEGRAM_OWNER_ID = "6093096032"
 
 # Preview deployments (any branch other than main) use their own database so
 # smoke tests never touch production data.
