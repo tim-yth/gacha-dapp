@@ -1,4 +1,37 @@
-# 星匣重建 · 暫停交接（2026-12-10）
+# 星匣 · 交接（最新：2026-12-12）
+
+> 使用者說「繼續星匣」：先讀「零」，再看下面舊的章節（一～七是 12/10 的紀錄，部分已過時）。
+
+## 零、12/12 最新狀態（從這裡開始）
+
+**正式站** https://gacha-dapp.pages.dev（仍是 MODE=testnet，餘額與 U 都是測試用）＝ GitHub main。已上線：
+- 21 點分牌（六副牌）、首頁錢包登入卡（6 個錢包）、預設深色＋自動賣回＋快速開卡、餘額不足顯示在遊戲按鈕（去儲值）。
+- **測試網儲值／提領**（docs/money/README.md）：測試 USDT `0x06bd0caf16d057f23ec326392996070958c4d260`、測試 USDC `0xcf678387463304976c4807d8a6f916aed1172cba`（每小時 faucet() 1,000）；營運錢包＝儲值地址＝出款錢包 `0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B`。自動出款上限單筆 500、24h 5,000。
+- **每局上鏈存證**（docs/anchor/README.md）：合約 `0x1E01BCC84Fc8FA3E7D573dB86A661557e3f547D8`、上鏈錢包 0x0bf6…016A，每 10 分鐘一批，局詳情「核對鏈上紀錄」。
+- **多語言**：繁中／简中／English（帳戶→語言；字典 src/i18n、server/i18n）。
+- **WalletConnect**（Project ID fa76a3db6512681f3740e35ac0d0db85）：手機 Safari 登入保持；Trust 在測試網只能登入（沒有 BSC 測試網）；Coinbase 仍開 App 內瀏覽器。
+- **Telegram**（@llbbeettbot，擁有者 6093096032）：等待核准的提領附核准／拒絕按鈕、出款錢包不足、失敗／卡住、不明儲值、每日 9 點摘要、/status、/pending。
+
+**Cloudflare**：Pages `gacha-dapp`（secret：ADMIN_KEY、TELEGRAM_BOT_TOKEN、TELEGRAM_WEBHOOK_SECRET）；D1 `gacha-dapp-db`（migrations 0001–0006）＋ `gacha-dapp-db-preview`；排程 Worker `gacha-dapp-money`（wrangler.money.toml，每分鐘：出款→上鏈→通知；secret：HOT_WALLET_KEY、ANCHOR_KEY、TELEGRAM_BOT_TOKEN）。兩個 toml 的 MONEY/ANCHOR/NOTIFY 設定要一致。
+**本機金鑰**（~/.config/gacha-dapp/，皆 600，絕不貼到對話）：admin-key、testnet-operator.key、testnet-player.key（自動測試用玩家）、testnet-anchor.key、telegram-bot-token、telegram-webhook-secret、walletconnect-project-id、backups/（每次遠端 migration 前的 D1 匯出）。
+**部署習慣**：有子代理在改檔時，用 `git worktree add /tmp/gd-deploy HEAD`＋symlink node_modules 從乾淨副本部署；遠端 migration 前先 `wrangler d1 export` 備份。commit 不加 Claude 署名。
+**使用者錢包**：0x44ce90098aE2Dc3888306AE4f874F7A88895162D（OKX；正式網約有 0.0067 BNB、準備約 10U 內測）。
+
+**待辦（照優先序）**
+1. 使用者手機實測 WalletConnect（OKX／MetaMask 儲值提領；Bitget、Coinbase 結果補進 docs/money/README.md 的錢包表）。
+2. **正式網小額內測**：另開一套（新 Pages 專案＋新 D1＋新排程 Worker），MODE=mainnet、CHAIN_ID=56、MONEY_TOKENS＝BSC USDT `0x55d398326f99059fF775485246999027B3197955`（USDC `0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d` 可選）、MONEY_ALLOWLIST＝使用者錢包、儲值地址＝使用者自己的錢包（之後換 Safe 多簽）、新熱錢包（使用者放約 5U＋0.002 BNB）、上限：單局最高賠付 5U、單局最多下注 1U、自動出款 5U；正式網上鏈錢包＋合約（deploy-anchor 目前只允許測試網，要放寬）；NOTIFY；GEO_BLOCK 名單換成使用者要封鎖的地區（含台灣）。單局最高賠付要改成可用環境變數設定（server/config.ts LIMITS 目前寫死 mainnet 100,000）。
+3. **每日虧損熔斷**：24h 平台淨虧超過資金池一定比例 → 自動暫停遊戲＋Telegram 通知。
+4. Coinbase 智慧錢包登入（Base Account SDK）＋伺服器支援合約錢包簽名（ERC-1271／6492）；先查是否支援 BSC。
+5. MoonPay／Swapped 刷卡買 U：使用者要先申請商家帳號（博弈類需核准）。
+6. 多鏈＋每人專屬儲值地址（Stake 模式，可從交易所直接儲值）＋Email 登入：TRON 優先、再 Base；規模大再評估托管服務（Fireblocks／Cobo）。
+7. 管理後台網頁（目前用 Telegram＋/api/admin/money 就夠）。
+8. 審查留下的 nice_to_have：伺服器種子先公開「下一組」指紋、換種子與 /auth/verify 加速率限制、IPv6 訪客限制、SIWE 檢查 chainId。
+
+**資金池原則**（已跟使用者說明）：單局最高賠付 ≤ 資金池 2–5%；資金池永遠 > 玩家餘額總和＋待出款。例：10U→最高賠付 5U／最多下注 1U；5,000U→100–250U／50U；50,000U→1,000–2,500U／500U。
+
+---
+
+# （舊）星匣重建 · 暫停交接（2026-12-10）
 
 > 下次接手：先讀這份，再讀 `BRIEF.md`（規格）與 `STATUS.md`（各組進度）。
 > 使用者說「繼續星匣」／「繼續 gacha-dapp」就從「四、下一步」開始。
