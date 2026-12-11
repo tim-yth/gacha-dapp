@@ -7,7 +7,7 @@
 **正式站** https://gacha-dapp.pages.dev（仍是 MODE=testnet，餘額與 U 都是測試用）＝ GitHub main。已上線：
 - 21 點分牌（六副牌）、首頁錢包登入卡（6 個錢包）、預設深色＋自動賣回＋快速開卡、餘額不足顯示在遊戲按鈕（去儲值）。
 - **測試網儲值／提領**（docs/money/README.md）：測試 USDT `0x06bd0caf16d057f23ec326392996070958c4d260`、測試 USDC `0xcf678387463304976c4807d8a6f916aed1172cba`（每小時 faucet() 1,000）；營運錢包＝儲值地址＝出款錢包 `0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B`。自動出款上限單筆 500、24h 5,000。
-- **每局上鏈存證**（docs/anchor/README.md）：合約 `0x1E01BCC84Fc8FA3E7D573dB86A661557e3f547D8`、上鏈錢包 0x0bf6…016A，每 10 分鐘一批，局詳情「核對鏈上紀錄」。
+- **每局上鏈存證**（docs/anchor/README.md）：合約 `0x1E01BCC84Fc8FA3E7D573dB86A661557e3f547D8`、上鏈錢包 0x0bf6…016A，每 60 分鐘一批（12/12 改），局詳情「核對鏈上紀錄」。
 - **多語言**：繁中／简中／English（帳戶→語言；字典 src/i18n、server/i18n）。
 - **WalletConnect**（Project ID fa76a3db6512681f3740e35ac0d0db85）：手機 Safari 登入保持；Trust 在測試網只能登入（沒有 BSC 測試網）；Coinbase 仍開 App 內瀏覽器。
 - **Telegram**（@llbbeettbot，擁有者 6093096032）：等待核准的提領附核准／拒絕按鈕、出款錢包不足、失敗／卡住、不明儲值、每日 9 點摘要、/status、/pending。
