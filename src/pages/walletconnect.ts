@@ -23,6 +23,7 @@ const PROJECT_ID = 'fa76a3db6512681f3740e35ac0d0db85';
 const READ_RPC: Record<number, string> = {
   56: 'https://bsc-rpc.publicnode.com',
   97: 'https://bsc-testnet-rpc.publicnode.com',
+  1: 'https://ethereum-rpc.publicnode.com',
 };
 
 /** What StarBox asks the wallet for: sign in, send transfers, switch to / add the network. */
@@ -124,7 +125,9 @@ async function dropSession(up: UniversalProvider): Promise<void> {
 
 function chainIds(): number[] {
   const c = accountStore.getSnapshot().config;
-  const ids = [c?.network.chainId ?? appChainId(), c?.money?.chainId];
+  // StarBox's network first, then BNB Smart Chain and Ethereum: wallets without the test network
+  // (e.g. Trust Wallet) refuse a connection that offers no chain they know, but signing in works on any.
+  const ids = [c?.network.chainId ?? appChainId(), c?.money?.chainId, 56, 1];
   return [...new Set(ids.filter((n): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0))];
 }
 
