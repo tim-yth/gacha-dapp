@@ -1,19 +1,23 @@
-// 21 點 screen: deal → hit / stand / double → dealer plays → card reveal.
+// 21 點 screen: deal → hit / stand / double / split → dealer plays → card reveal.
 import { useEffect, useRef, useState } from 'react';
-import type { RoundResponse } from '../../../shared/api-types';
-import type { BlackjackResult, BlackjackView, Card } from '../../../shared/games/blackjack';
-import { BLACKJACK_PAYOUTS, handTotal } from '../../../shared/games/blackjack';
+import type { ApiError, RoundResponse } from '../../../shared/api-types';
+import type { BlackjackHandView, BlackjackResult, BlackjackView, Card } from '../../../shared/games/blackjack';
+import { BLACKJACK_PAYOUTS, handTotal, SHOE_DECKS } from '../../../shared/games/blackjack';
+import { r2 } from '../../../shared/engine';
+import { ApiFailure } from '../../api/client';
 import { fmtMoney, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game-kit';
 import type { GameAction } from '../../game-kit';
-import { feltBackground, toneForMult, useAlive, wait } from '../_cards';
-import type { HandSlot } from '../_cards';
+import { cardBoxOf, feltBackground, toneForMult, useAlive, wait } from '../_cards';
+import type { HandSlot, ResultTone } from '../_cards';
 import { BlackjackStage, EMPTY_TABLE } from './Stage';
-import type { BjTable } from './Stage';
+import type { BjHand, BjTable } from './Stage';
 
 /** dealing: opening cards · playing: your move · acting: a move is resolving (incl. the dealer's turn). */
 type Phase = 'idle' | 'dealing' | 'playing' | 'acting' | 'settling';
+type Move = 'hit' | 'stand' | 'double' | 'split';
 
 const BACKGROUND = feltBackground('var(--sys-green)');
+const PARAMS = { decks: SHOE_DECKS };
 
 const RESULT_TITLE: Record<BlackjackResult, string> = {
   blackjack: 'Blackjack！',
@@ -26,24 +30,54 @@ const RESULT_TITLE: Record<BlackjackResult, string> = {
   lose: '莊家贏了',
 };
 
-/** Chip text: 18, 7 / 17 for a soft hand, Blackjack for a natural. */
-export function totalText(cards: readonly Card[]): string {
+/** Chip text: 18, 7 / 17 for a soft hand, Blackjack for a natural (never after a split). */
+export function totalText(cards: readonly Card[], split = false): string {
   if (!cards.length) return '—';
   const { total, soft } = handTotal(cards);
-  if (cards.length === 2 && total === 21) return 'Blackjack';
+  if (!split && cards.length === 2 && total === 21) return 'Blackjack';
   if (soft && total < 21) return `${total - 10} / ${total}`;
   return String(total);
 }
 
-function slot(prefix: 'p' | 'd', i: number, card: Card | null, faceUp: boolean, dealt: boolean, sideways = false): HandSlot {
-  return { id: `${prefix}${i}`, card, faceUp, dealt, sideways };
+/** Hands of a view (a round saved before split existed only has `player`). */
+function handsOf(v: BlackjackView): BlackjackHandView[] {
+  return v.hands ?? [{ cards: v.player, total: v.playerTotal, soft: v.playerSoft, doubled: v.doubled, result: v.result, payoutMult: v.payoutMult }];
+}
+
+/** Slot id of card j in hand i: p0, p1… before a split, a0… / b0… after (new ids so the cards glide to their new hand). */
+function slotId(split: boolean, hand: number, j: number): string {
+  return `${split ? 'ab'[hand] : 'p'}${j}`;
+}
+
+function slot(id: string, card: Card | null, faceUp: boolean, dealt: boolean, sideways = false): HandSlot {
+  return { id, card, faceUp, dealt, sideways };
+}
+
+function handSlot(v: BlackjackView, hand: number, j: number, dealt: boolean): HandSlot {
+  const h = handsOf(v)[hand];
+  return slot(slotId(!!v.split, hand, j), h.cards[j], true, dealt, h.doubled && j === 2);
 }
 
 function restoreTable(v: BlackjackView): BjTable {
-  const player = v.player.map((c, i) => slot('p', i, c, true, false, v.doubled && i === 2));
-  const dealer = v.dealer.map((c, i) => slot('d', i, c, true, false));
-  if (v.holeHidden) dealer.push(slot('d', 1, null, false, false));
-  return { ...EMPTY_TABLE, player, dealer, playerTotal: totalText(v.player), dealerTotal: totalText(v.dealer) };
+  const split = !!v.split;
+  const hands: BjHand[] = handsOf(v).map((h, i) => ({
+    slots: h.cards.map((_, j) => handSlot(v, i, j, false)),
+    total: totalText(h.cards, split),
+    tone: 'neutral',
+  }));
+  const dealer = v.dealer.map((c, i) => slot(`d${i}`, c, true, false));
+  if (v.holeHidden) dealer.push(slot('d1', null, false, false));
+  return { ...EMPTY_TABLE, hands, active: split && v.holeHidden ? v.active : null, dealer, dealerTotal: totalText(v.dealer) };
+}
+
+/** "一手贏、一手輸" for a split round. */
+function splitTitle(tones: ResultTone[]): string {
+  const word: Record<ResultTone, string> = { win: '贏', push: '平', loss: '輸' };
+  const [a, b] = tones;
+  if (a === b) return a === 'push' ? '兩手平手' : `兩手都${word[a]}`;
+  const order: ResultTone[] = ['win', 'push', 'loss'];
+  const [x, y] = order.indexOf(a) < order.indexOf(b) ? [a, b] : [b, a];
+  return `一手${word[x]}、一手${word[y]}`;
 }
 
 function Rules() {
@@ -52,7 +86,8 @@ function Rules() {
       <p>比莊家更接近 21 點就贏，超過 21 點就爆牌。A 算 1 或 11，J、Q、K 算 10。</p>
       <p>頭兩張就是 21 點叫 Blackjack，回購 2.50x；雙方都是 Blackjack 算平手。莊家發完牌會先看底牌，是 Blackjack 就直接開牌，你只輸這一注。</p>
       <p>叫牌：再拿一張。停牌：不拿了，換莊家補牌。加倍：只在頭兩張時可以，下注加倍、只再拿一張。莊家 17 點以上停牌（A 當 11 的 17 點也停）。</p>
-      <p>每一局都用一副重新洗好的 52 張牌。</p>
+      <p>分牌：頭兩張點數一樣（例如兩張 8，或 K 和 10）時，可以再下一注，把牌分成兩手，從左邊那手開始，各自補牌、各自跟莊家比。每局只能分一次，分開的兩手也可以加倍。分開的 A 各補一張就停。分牌後湊到 21 點不算 Blackjack，贏了是 2.00x。</p>
+      <p>每一局都用六副牌（312 張）重新洗牌，所以同一張牌可能出現兩次。</p>
       <table className="cards-rules-table">
         <tbody>
           {BLACKJACK_PAYOUTS.map((r) => (
@@ -78,6 +113,7 @@ export default function BlackjackScreen() {
     tableRef.current = fn(tableRef.current);
     setTableState(tableRef.current);
   };
+  const setHand = (i: number, fn: (h: BjHand) => BjHand) => setTable((t) => ({ ...t, hands: t.hands.map((h, k) => (k === i ? fn(h) : h)) }));
 
   // Resume a round that is still in progress (on open, or handed back when a start was refused).
   const shownPlay = useRef<string | null>(null);
@@ -90,31 +126,59 @@ export default function BlackjackScreen() {
   }, [round.round, phase]);
 
   async function dealOpening(v: BlackjackView) {
-    if (tableRef.current.player.length || tableRef.current.dealer.length) {
+    if (tableRef.current.hands.length || tableRef.current.dealer.length) {
       setTable((t) => ({ ...t, clearing: true }));
       await wait(230);
     }
-    setTable(() => EMPTY_TABLE);
+    setTable(() => ({ ...EMPTY_TABLE, hands: [{ slots: [], total: null, tone: 'neutral' }] }));
     const order: ['p' | 'd', number][] = [['p', 0], ['d', 0], ['p', 1], ['d', 1]];
     for (const [who, i] of order) {
       if (!alive.current) return;
-      if (who === 'p') setTable((t) => ({ ...t, player: [...t.player, slot('p', i, v.player[i], true, true)] }));
-      else setTable((t) => ({ ...t, dealer: [...t.dealer, i === 1 ? slot('d', 1, null, false, true) : slot('d', 0, v.dealer[0], true, true)] }));
+      if (who === 'p') setHand(0, (h) => ({ ...h, slots: [...h.slots, handSlot(v, 0, i, true)] }));
+      else setTable((t) => ({ ...t, dealer: [...t.dealer, i === 1 ? slot('d1', null, false, true) : slot('d0', v.dealer[0], true, true)] }));
       sfx('deal');
       await wait(230);
     }
     await wait(200);
-    setTable((t) => ({ ...t, playerTotal: totalText(v.player), dealerTotal: totalText(v.dealer.slice(0, 1)) }));
+    setHand(0, (h) => ({ ...h, total: totalText(handsOf(v)[0].cards) }));
+    setTable((t) => ({ ...t, dealerTotal: totalText(v.dealer.slice(0, 1)) }));
   }
 
-  async function dealPlayer(v: BlackjackView) {
-    for (let i = tableRef.current.player.length; i < v.player.length; i++) {
-      if (!alive.current) return;
-      setTable((t) => ({ ...t, player: [...t.player, slot('p', i, v.player[i], true, true, v.doubled && i === 2)] }));
-      sfx('deal');
-      await wait(380);
+  /** The pair slides apart into two hands. */
+  async function splitApart(v: BlackjackView) {
+    const root = document.querySelector('.bj');
+    const from = [cardBoxOf(root, 'p0'), cardBoxOf(root, 'p1')];
+    const hands = handsOf(v);
+    setTable((t) => ({
+      ...t,
+      active: 0,
+      hands: [0, 1].map((i) => ({
+        slots: [{ ...slot(slotId(true, i, 0), hands[i].cards[0], true, false), moveFrom: from[i] }],
+        total: totalText(hands[i].cards.slice(0, 1), true),
+        tone: 'neutral',
+      })),
+    }));
+    sfx('deal');
+    await wait(420);
+  }
+
+  /** Deal every card the view has that the table doesn't, hand by hand (the engine's order). */
+  async function dealHands(v: BlackjackView) {
+    const split = !!v.split;
+    const hands = handsOf(v);
+    for (let i = 0; i < hands.length; i++) {
+      const have = tableRef.current.hands[i]?.slots.length ?? 0;
+      if (have >= hands[i].cards.length) continue;
+      if (split) setTable((t) => ({ ...t, active: i }));
+      for (let j = have; j < hands[i].cards.length; j++) {
+        if (!alive.current) return;
+        setHand(i, (h) => ({ ...h, slots: [...h.slots, handSlot(v, i, j, true)] }));
+        sfx('deal');
+        await wait(380);
+      }
+      setHand(i, (h) => ({ ...h, total: totalText(hands[i].cards, split) }));
     }
-    setTable((t) => ({ ...t, playerTotal: totalText(v.player) }));
+    setTable((t) => ({ ...t, active: split && v.holeHidden ? v.active : null }));
   }
 
   async function revealDealer(v: BlackjackView) {
@@ -129,7 +193,7 @@ export default function BlackjackScreen() {
     for (let i = tableRef.current.dealer.length; i < v.dealer.length; i++) {
       if (!alive.current) return;
       await wait(180);
-      setTable((t) => ({ ...t, dealer: [...t.dealer, slot('d', i, v.dealer[i], true, true)] }));
+      setTable((t) => ({ ...t, dealer: [...t.dealer, slot(`d${i}`, v.dealer[i], true, true)] }));
       sfx('deal');
       await wait(420);
       setTable((t) => ({ ...t, dealerTotal: totalText(v.dealer.slice(0, i + 1)) }));
@@ -138,17 +202,23 @@ export default function BlackjackScreen() {
 
   async function settle(r: RoundResponse<BlackjackView>) {
     const v = r.view;
-    const mult = v.payoutMult ?? 0;
-    const units = v.doubled ? 2 : 1;
-    const tone = toneForMult(mult, units);
-    const pTone = tone === 'win' ? 'win' : tone === 'push' ? 'push' : 'loss';
-    const dTone = tone === 'loss' ? 'win' : tone === 'push' ? 'push' : 'neutral';
+    const hands = handsOf(v);
+    // Shown as payout ÷ everything you put in (same as the card), so a doubled or split round reads like any other.
+    const units = hands.reduce((n, h) => n + (h.doubled ? 2 : 1), 0);
+    const mult = r2((v.payoutMult ?? 0) / units);
+    const tone = toneForMult(mult);
+    const handTones = hands.map((h) => toneForMult(h.payoutMult ?? 0, h.doubled ? 2 : 1));
+    const chip = (t: ResultTone) => (t === 'win' ? 'win' : t === 'push' ? 'push' : 'loss');
     setTable((t) => ({
       ...t,
-      playerTone: pTone,
-      dealerTone: dTone,
-      result: { mult, title: RESULT_TITLE[v.result ?? 'lose'], tone },
-      player: t.player.map((s) => ({ ...s, emphasis: tone === 'loss' ? 'dim' : null })),
+      active: null,
+      dealerTone: tone === 'loss' ? 'win' : tone === 'push' ? 'push' : 'neutral',
+      result: { mult, title: v.split ? splitTitle(handTones) : RESULT_TITLE[v.result ?? 'lose'], tone },
+      hands: t.hands.map((h, i) => ({
+        ...h,
+        tone: chip(handTones[i] ?? tone),
+        slots: h.slots.map((s) => ({ ...s, emphasis: (handTones[i] ?? tone) === 'loss' ? 'dim' : null })),
+      })),
       dealer: t.dealer.map((s) => ({ ...s, emphasis: tone === 'win' ? 'dim' : null })),
     }));
     await wait(520);
@@ -163,7 +233,7 @@ export default function BlackjackScreen() {
     setPhase('dealing');
     let r: RoundResponse<BlackjackView>;
     try {
-      r = await round.start({});
+      r = await round.start(PARAMS);
     } catch {
       if (alive.current) setPhase('idle');
       return;
@@ -177,17 +247,25 @@ export default function BlackjackScreen() {
     } else setPhase('playing');
   }
 
-  async function act(type: 'hit' | 'stand' | 'double') {
+  async function act(type: Move) {
     if (phase !== 'playing' || round.busy) return;
     setPhase('acting');
     let r: RoundResponse<BlackjackView>;
     try {
       r = await round.act({ type });
-    } catch {
-      if (alive.current) setPhase('playing');
+    } catch (e) {
+      if (!alive.current) return;
+      // Finished elsewhere (another tab or device): show how it ended and get ready for a new deal.
+      const over = e instanceof ApiFailure && e.code === 'ROUND_OVER' ? ((e.body as ApiError | null)?.round as RoundResponse<BlackjackView> | undefined) : undefined;
+      if (over?.done) {
+        setTable(() => restoreTable(over.view));
+        setPhase('idle');
+      } else setPhase('playing');
       return;
     }
-    await dealPlayer(r.view);
+    if (type === 'split') await splitApart(r.view);
+    if (!alive.current) return;
+    await dealHands(r.view);
     if (!alive.current) return;
     if (r.done) {
       await revealDealer(r.view);
@@ -203,7 +281,8 @@ export default function BlackjackScreen() {
     actions = [
       { label: '叫牌', onPress: () => void act('hit'), disabled: !live },
       { label: '停牌', tone: 'secondary', onPress: () => void act('stand'), disabled: !live },
-      { label: '加倍', tone: 'secondary', detail: `再下 ${fmtMoney(amount)}`, onPress: () => void act('double'), disabled: !live || !view?.canDouble },
+      { label: '加倍', tone: 'secondary', detail: '再下一注', onPress: () => void act('double'), disabled: !live || !view?.canDouble },
+      { label: '分牌', tone: 'secondary', detail: '再下一注', onPress: () => void act('split'), disabled: !live || !view?.canSplit },
     ];
   } else {
     actions = [

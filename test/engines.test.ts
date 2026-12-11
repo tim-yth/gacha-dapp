@@ -9,7 +9,9 @@ import { EngineError, replay } from '../shared/engine';
 import type { RtpCase } from '../shared/engine';
 import * as crashModule from '../shared/games/crash';
 import { ENGINES } from '../shared/games/index';
-import { createHarness } from './helpers';
+import { basicStrategy, SHOE_DECKS } from '../shared/games/blackjack';
+import type { BlackjackView } from '../shared/games/blackjack';
+import { createHarness, expectLedgerConsistent } from './helpers';
 import type { Harness, TestClient } from './helpers';
 
 const ROUNDS_PER_CASE = 2;
@@ -81,4 +83,37 @@ describe('real engines through the API', () => {
       }
     });
   }
+});
+
+describe('blackjack split through the API', () => {
+  it('charges each extra base bet, settles both hands and replays', async () => {
+    const p = h.client();
+    const acct = await p.boot();
+    // Split whenever allowed so a few rounds are enough.
+    const c: RtpCase = {
+      label: 'split',
+      params: { decks: SHOE_DECKS },
+      policy: (v: BlackjackView) => ({ type: v.canSplit ? 'split' : basicStrategy(v.player, v.dealer[0], v.canDouble) }),
+    };
+    const split: string[] = [];
+    for (let i = 0; i < 400 && split.length < 3; i++) {
+      if (i % 40 === 0) await p.post('/api/wallet/faucet');
+      const id = await playRound(p, 'blackjack', c);
+      const d = (await p.get(`/api/plays/${id}`)).body;
+      if (d.view.split) split.push(id);
+    }
+    expect(split.length).toBe(3);
+    await p.post('/api/fairness/rotate');
+    for (const id of split) {
+      const d = (await p.get(`/api/plays/${id}`)).body;
+      expect(d.actions[0]).toEqual({ type: 'split' });
+      const units = d.view.hands.reduce((n: number, hand: { doubled: boolean }) => n + (hand.doubled ? 2 : 1), 0);
+      expect(d.play.stake).toBe(units);
+      const f = d.play.fairness;
+      const step = replay(ENGINES.blackjack, { serverSeed: f.serverSeed, clientSeed: f.clientSeed, nonce: f.nonce }, d.play.params, d.actions);
+      expect(step.view).toEqual(d.view);
+      expect(Math.round(step.outcome!.payoutMult * 100) / 100).toBe(d.play.payout);
+    }
+    await expectLedgerConsistent(h.db, acct.id);
+  }, 120_000);
 });

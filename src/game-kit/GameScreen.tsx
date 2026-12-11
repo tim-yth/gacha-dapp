@@ -61,8 +61,8 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
         </div>
         <AmountField value={bet.amount} onChange={bet.setAmount} min={min} max={max} disabled={!!roundActive || status !== 'ready'} invalid={showError} />
         {controls ? <div className="gs-controls">{controls}</div> : null}
-        <div className="gs-actions">
-          {actions.slice(0, 3).map((a, i) => (
+        <div className="gs-actions" data-count={Math.min(actions.length, 4)}>
+          {actions.slice(0, 4).map((a, i) => (
             <Button key={i} tone={a.tone ?? 'primary'} size="large" detail={a.detail} loading={a.loading} disabled={a.disabled} onClick={a.onPress}>
               {a.label}
             </Button>

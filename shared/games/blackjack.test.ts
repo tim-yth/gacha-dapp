@@ -3,7 +3,7 @@ import type { Rng } from '../fair';
 import { createRng } from '../fair';
 import { replay } from '../engine';
 import type { BlackjackView, Card } from './blackjack';
-import { basicStrategy, cardOf, engine, handTotal, settleBlackjack } from './blackjack';
+import { basicStrategy, cardOf, engine, handTotal, settleBlackjack, SHOE_DECKS } from './blackjack';
 
 // mulberry32: fast seeded rng for long simulations.
 function fastRng(seed: number): Rng {
@@ -37,12 +37,12 @@ function scripted(ints: number[]): Rng {
 const code = (rank: number, suit = 0) => suit * 13 + rank - 1;
 const C = (rank: number, suit = 0): Card => ({ rank, suit });
 
-/** Rng that makes fair.shuffle produce a deck starting with `top` (rest in code order). */
-function deckRng(top: number[]): Rng {
-  const target = top.concat(Array.from({ length: 52 }, (_, i) => i).filter((c) => !top.includes(c)));
-  const a = Array.from({ length: 52 }, (_, i) => i);
+/** Rng that makes fair.shuffle produce a deck of `size` cards starting with `top` (rest in code order). */
+function deckRng(top: number[], size = 52): Rng {
+  const target = top.concat(Array.from({ length: size }, (_, i) => i).filter((c) => !top.includes(c)));
+  const a = Array.from({ length: size }, (_, i) => i);
   const ints: number[] = [];
-  for (let i = 51; i > 0; i--) {
+  for (let i = size - 1; i > 0; i--) {
     const j = a.indexOf(target[i]);
     ints.push(j);
     [a[i], a[j]] = [a[j], a[i]];
@@ -50,12 +50,22 @@ function deckRng(top: number[]): Rng {
   return scripted(ints);
 }
 
-/** Deck order: player 1, dealer up, player 2, dealer hole, then the rest. */
+/** Old table (one deck, no params). Deck order: player 1, dealer up, player 2, dealer hole, then the rest. */
 function startWith(p1: number, up: number, p2: number, hole: number, ...rest: number[]) {
-  return engine.start(deckRng([p1, up, p2, hole, ...rest]), {});
+  return engine.start(deckRng([p1, up, p2, hole, ...rest]), engine.parseParams({}));
 }
 
-describe('blackjack engine', () => {
+/** Six-deck shoe, same deal order. Codes 52 × k + c are the k-th copy of card c. */
+function shoeWith(p1: number, up: number, p2: number, hole: number, ...rest: number[]) {
+  return engine.start(deckRng([p1, up, p2, hole, ...rest], 52 * SHOE_DECKS), engine.parseParams({ decks: SHOE_DECKS }));
+}
+
+const SHOE = { decks: SHOE_DECKS };
+const copy = (k: number, c: number) => 52 * k + c;
+const rng0 = createRng('unused', 'unused', 0);
+const act = (s: ReturnType<typeof shoeWith>, type: string) => engine.act!(rng0, s.state, engine.parseAction!({ type }));
+
+describe('blackjack engine (old table: one deck, no split)', () => {
   it('is deterministic for the same seeds, params and actions', () => {
     const seeds = { serverSeed: 'srv-1', clientSeed: 'cli', nonce: 3 };
     const a = replay(engine, seeds, {}, [{ type: 'hit' }, { type: 'stand' }]);
@@ -67,12 +77,22 @@ describe('blackjack engine', () => {
   });
 
   it('validates params and actions', () => {
-    expect(engine.parseParams(undefined)).toEqual({});
-    expect(engine.parseParams({})).toEqual({});
+    expect(engine.parseParams(undefined)).toEqual({ decks: 1 });
+    expect(engine.parseParams({})).toEqual({ decks: 1 });
+    expect(engine.parseParams({ decks: 6 })).toEqual({ decks: 6 });
+    expect(() => engine.parseParams({ decks: 2 })).toThrow();
+    expect(() => engine.parseParams({ decks: '6' })).toThrow();
     expect(() => engine.parseParams(5)).toThrow();
     expect(engine.parseAction!({ type: 'hit' })).toEqual({ type: 'hit' });
-    expect(() => engine.parseAction!({ type: 'split' })).toThrow();
+    expect(engine.parseAction!({ type: 'split' })).toEqual({ type: 'split' });
+    expect(() => engine.parseAction!({ type: 'surrender' })).toThrow();
     expect(() => engine.parseAction!(null)).toThrow();
+    expect(engine.maxPayoutMult({ decks: 1 })).toBe(4);
+    expect(engine.maxPayoutMult({ decks: 6 })).toBe(8);
+    // the old table never splits
+    const pair = startWith(code(8), code(9), code(8, 1), code(7));
+    expect(pair.view.canSplit).toBe(false);
+    expect(() => engine.act!(createRng('x', 'y', 0), pair.state, { type: 'split' })).toThrow();
     // double only on the first two cards
     const s = startWith(code(5), code(9), code(3), code(7), code(2), code(4, 1));
     expect(s.done).toBe(false);
@@ -154,7 +174,7 @@ describe('blackjack engine', () => {
   it('never shows the hole card or the next cards while active', () => {
     for (let n = 0; n < 400; n++) {
       const rng = createRng('hidden-check', 'c', n);
-      let step = engine.start(rng, {});
+      let step = engine.start(rng, engine.parseParams({}));
       let guard = 0;
       while (!step.done && guard++ < 12) {
         const v = step.view as BlackjackView;
@@ -182,25 +202,181 @@ describe('blackjack engine', () => {
   });
 
   it('basic strategy RTP stays below 1 (300k rounds)', () => {
-    const rng = fastRng(20261201);
-    let paid = 0;
-    let staked = 0;
-    let doubles = 0;
-    const N = 300_000;
-    for (let i = 0; i < N; i++) {
-      let step = engine.start(rng, {});
-      while (!step.done) {
-        const v = step.view;
-        step = engine.act!(rng, step.state, { type: basicStrategy(v.player, v.dealer[0], v.canDouble) });
-      }
-      paid += step.outcome!.payoutMult;
-      staked += step.stakeUnits;
-      if (step.stakeUnits === 2) doubles++;
-    }
-    const perBase = paid / N; // what simulate.ts measures (payout ÷ base bet)
-    const perStake = paid / staked;
-    console.log(`blackjack basic strategy: payout/base ${perBase.toFixed(4)} · payout/stake ${perStake.toFixed(4)} · doubles ${(doubles / N * 100).toFixed(2)}%`);
-    expect(perStake).toBeLessThan(1);
-    expect(perStake).toBeGreaterThan(0.98);
+    expect(simulateRtp({}, 20261201)).toBeLessThan(1);
   }, 30_000);
+});
+
+/** Basic strategy over 300k rounds; returns payout ÷ stake (what simulate.ts reports). */
+function simulateRtp(params: unknown, seed: number): number {
+  const rng = fastRng(seed);
+  const parsed = engine.parseParams(params);
+  let paid = 0;
+  let staked = 0;
+  let splits = 0;
+  const N = 300_000;
+  for (let i = 0; i < N; i++) {
+    let step = engine.start(rng, parsed);
+    while (!step.done) {
+      const v = step.view;
+      step = engine.act!(rng, step.state, { type: basicStrategy(v.player, v.dealer[0], v.canDouble, v.canSplit) });
+    }
+    paid += step.outcome!.payoutMult;
+    staked += step.stakeUnits;
+    if (step.view.split) splits++;
+  }
+  const perStake = paid / staked;
+  console.log(`blackjack ${JSON.stringify(params)}: payout/base ${(paid / N).toFixed(4)} · payout/stake ${perStake.toFixed(4)} · splits ${(splits / N * 100).toFixed(2)}%`);
+  expect(perStake).toBeGreaterThan(0.98);
+  return perStake;
+}
+
+describe('blackjack engine (six-deck shoe, split)', () => {
+  it('deals from six decks, so the same card can show up twice', () => {
+    const s = shoeWith(copy(0, code(8)), code(6, 1), copy(3, code(8)), code(10, 2));
+    expect((s.state as unknown as { deck: number[] }).deck).toHaveLength(312);
+    expect(s.view.player).toEqual([C(8), C(8)]);
+    expect(s.view.canSplit).toBe(true);
+    expect(s.view.hands).toHaveLength(1);
+    expect(s.view.split).toBe(false);
+  });
+
+  it('splits a pair into two hands played left to right', () => {
+    // 8♠ 8♥ vs 6 (hole 10 → 16). Then: 3♠ to hand 1, double gets 10♣, 2♣ to hand 2, hit 9♦, dealer draws 10♥.
+    let s = shoeWith(code(8), code(6, 1), code(8, 1), code(10, 2), code(3), code(10, 3), code(2, 3), code(9, 2), code(10, 1));
+    s = act(s, 'split');
+    expect(s.done).toBe(false);
+    expect(s.stakeUnits).toBe(2);
+    expect(s.view.split).toBe(true);
+    expect(s.view.active).toBe(0);
+    expect(s.view.hands.map((h) => h.cards)).toEqual([[C(8), C(3)], [C(8, 1)]]); // hand 2 waits for its card
+    expect(s.view.player).toEqual([C(8), C(3)]);
+    expect(s.view.canSplit).toBe(false);
+    expect(s.view.canDouble).toBe(true); // double after split
+    s = act(s, 'double');
+    expect(s.done).toBe(false);
+    expect(s.stakeUnits).toBe(3);
+    expect(s.view.active).toBe(1);
+    expect(s.view.hands[0]).toMatchObject({ total: 21, doubled: true, result: null });
+    expect(s.view.hands[1].cards).toEqual([C(8, 1), C(2, 3)]);
+    s = act(s, 'hit');
+    expect(s.view.playerTotal).toBe(19);
+    expect(s.view.canDouble).toBe(false);
+    s = act(s, 'stand');
+    expect(s.done).toBe(true);
+    expect(s.view.dealerTotal).toBe(26);
+    expect(s.view.hands.map((h) => [h.result, h.payoutMult])).toEqual([['dealerBust', 4], ['dealerBust', 2]]);
+    expect(s.outcome!.payoutMult).toBe(6);
+    expect(s.stakeUnits).toBe(3);
+    expect(s.view.result).toBe('win');
+    expect(s.outcome!.summary).toBe('分牌 · 莊家 26 爆牌 · 你 21（加倍）／19');
+  });
+
+  it('split aces take one card each and stand; 21 after a split is not Blackjack', () => {
+    // A♠ A♥ vs 9 (hole 8 → 17). K♠ to hand 1, 7♥ to hand 2.
+    let s = shoeWith(code(1), code(9, 3), code(1, 1), code(8, 2), code(13), code(7, 1));
+    expect(s.view.canSplit).toBe(true);
+    s = act(s, 'split');
+    expect(s.done).toBe(true);
+    expect(s.view.hands.map((h) => [h.total, h.result, h.payoutMult])).toEqual([[21, 'win', 2], [18, 'win', 2]]);
+    expect(s.view.dealer).toHaveLength(2);
+    expect(s.outcome!.payoutMult).toBe(4);
+    expect(s.stakeUnits).toBe(2);
+  });
+
+  it('splits any two ten-value cards; the dealer does not draw when both hands bust', () => {
+    // K♠ 10♥ vs 6 (hole 10 → 16). 6♠ to hand 1, hit 10♣ (bust), 5♥ to hand 2, hit 9♥ (bust).
+    let s = shoeWith(code(13), code(6, 3), code(10, 1), code(10, 2), code(6), code(10, 3), code(5, 1), code(9, 1));
+    expect(s.view.canSplit).toBe(true);
+    s = act(s, 'split');
+    s = act(s, 'hit');
+    expect(s.view.hands[0].total).toBe(26);
+    expect(s.view.active).toBe(1);
+    s = act(s, 'hit');
+    expect(s.done).toBe(true);
+    expect(s.view.dealer).toHaveLength(2);
+    expect(s.view.hands.map((h) => h.result)).toEqual(['bust', 'bust']);
+    expect(s.outcome!.payoutMult).toBe(0);
+    expect(s.view.result).toBe('lose');
+    expect(s.outcome!.summary).toBe('分牌 · 莊家 16 · 你 26 爆牌／24 爆牌');
+  });
+
+  it('one hand winning and one losing is a push overall', () => {
+    // 9♠ 9♥ vs 7 (hole 10 → 17). Q♠ to hand 1 (19), 7♥ to hand 2 (16), stand both.
+    let s = shoeWith(code(9), code(7, 3), code(9, 1), code(10, 2), code(12), code(7, 1));
+    s = act(s, 'split');
+    s = act(s, 'stand');
+    s = act(s, 'stand');
+    expect(s.view.hands.map((h) => h.result)).toEqual(['win', 'lose']);
+    expect(s.outcome!.payoutMult).toBe(2);
+    expect(s.view.result).toBe('push');
+  });
+
+  it('a split hand dealt 21 stands by itself', () => {
+    // 10♠ 10♥ vs 5 (hole 10 → 15). A♠ to hand 1 (21, stands), 9♥ to hand 2, stand; dealer draws 10♣ → 25.
+    let s = shoeWith(code(10), code(5, 3), code(10, 1), code(10, 2), code(1), code(9, 1), code(10, 3));
+    s = act(s, 'split');
+    expect(s.view.active).toBe(1);
+    expect(s.view.hands[0]).toMatchObject({ total: 21 });
+    expect(s.view.hands[1].cards).toHaveLength(2);
+    s = act(s, 'stand');
+    expect(s.view.hands.map((h) => [h.result, h.payoutMult])).toEqual([['dealerBust', 2], ['dealerBust', 2]]);
+  });
+
+  it('allows one split per round, only on the first two cards of equal value', () => {
+    // 8♠ 8♥ vs 6, split, hand 1 gets 8♦: no second split.
+    let s = shoeWith(code(8), code(6, 3), code(8, 1), code(10, 2), code(8, 2), code(2));
+    s = act(s, 'split');
+    expect(s.view.hands[0].cards).toEqual([C(8), C(8, 2)]);
+    expect(s.view.canSplit).toBe(false);
+    expect(() => act(s, 'split')).toThrow('每局只能分牌一次');
+    // no split after a hit
+    let h = shoeWith(code(8), code(6, 3), code(8, 1), code(10, 2), code(2));
+    h = act(h, 'hit');
+    expect(h.view.canSplit).toBe(false);
+    expect(() => act(h, 'split')).toThrow();
+    // different values
+    const d = shoeWith(code(8), code(6, 3), code(9, 1), code(10, 2));
+    expect(d.view.canSplit).toBe(false);
+    expect(() => act(d, 'split')).toThrow('只有頭兩張點數一樣時可以分牌');
+  });
+
+  it('never shows the hole card or undealt cards while active, split rounds included', () => {
+    let splits = 0;
+    for (let n = 0; n < 600; n++) {
+      const rng = createRng('hidden-check-shoe', 'c', n);
+      let step = engine.start(rng, engine.parseParams(SHOE));
+      let guard = 0;
+      while (!step.done && guard++ < 16) {
+        const v = step.view as BlackjackView;
+        const st = step.state as unknown as { hands: number[][]; dealer: number[] };
+        expect(v.dealer).toEqual([cardOf(st.dealer[0])]);
+        expect(v.holeHidden).toBe(true);
+        expect(v.hands.map((h) => h.cards)).toEqual(st.hands.map((h) => h.map(cardOf)));
+        expect(JSON.stringify(v)).not.toMatch(/deck|pos/);
+        if (v.split) {
+          splits++;
+          if (v.active === 0) expect(v.hands[1].cards).toHaveLength(1);
+        }
+        const a = basicStrategy(v.player, v.dealer[0], v.canDouble, v.canSplit || n % 3 === 0);
+        step = engine.act!(rng, step.state, { type: a === 'split' && !v.canSplit ? 'hit' : a });
+      }
+      expect(step.done).toBe(true);
+      expect(step.view.holeHidden).toBe(false);
+    }
+    expect(splits).toBeGreaterThan(0);
+  }, 30_000);
+
+  it('continues rounds stored before split existed', () => {
+    const fresh = startWith(code(10), code(10, 1), code(7), code(8, 1));
+    const st = fresh.state as unknown as { deck: number[]; pos: number; hands: number[][]; dealer: number[] };
+    const legacy = { deck: st.deck, pos: st.pos, player: st.hands[0], dealer: st.dealer, doubled: false, done: false };
+    const done = engine.act!(rng0, legacy as never, { type: 'stand' });
+    expect(done.done).toBe(true);
+    expect(done.outcome).toEqual(engine.act!(rng0, fresh.state, { type: 'stand' }).outcome);
+    expect(done.view.canSplit).toBe(false);
+  });
+
+  it('basic strategy RTP stays below 1 (300k rounds)', () => {
+    expect(simulateRtp(SHOE, 20261211)).toBeLessThan(1);
+  }, 60_000);
 });

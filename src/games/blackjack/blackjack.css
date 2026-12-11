@@ -24,6 +24,25 @@
     height: calc(var(--card-w) * 1.4);
     opacity: 0.9;
   }
+  /* After a split: two hands side by side, the one waiting its turn dimmed. */
+  .bj-player[data-split] {
+    --card-w: min(19cqw, 19cqh);
+    grid-template-columns: 1fr 1fr;
+    column-gap: 3cqw;
+    padding: 0 3cqw;
+    box-sizing: border-box;
+  }
+  .bj-hand {
+    display: grid;
+    justify-items: center;
+    gap: max(1.6cqh, 8px);
+    min-width: 0;
+    width: 100%;
+    transition: opacity 260ms ease;
+  }
+  .bj-hand[data-waiting] {
+    opacity: 0.5;
+  }
   .bj-mid {
     width: min(84cqw, 340px);
     display: grid;

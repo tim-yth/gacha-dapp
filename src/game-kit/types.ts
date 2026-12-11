@@ -27,7 +27,7 @@ export interface GameScreenProps {
   /** Game-specific inputs inside the bet panel above the buttons
    *  (segmented controls, sliders, number pickers). Keep it to ≤ 2 rows. */
   controls?: ReactNode;
-  /** 1–3 buttons laid out in one row at the bottom of the bet panel. */
+  /** 1–4 buttons laid out in one row at the bottom of the bet panel (4 get tighter padding). */
   actions: GameAction[];
   /** A round is in progress: the amount control is locked. */
   roundActive?: boolean;

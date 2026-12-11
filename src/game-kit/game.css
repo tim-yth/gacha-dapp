@@ -92,6 +92,12 @@
     flex: 1 1 0;
     min-width: 0;
   }
+  .gs-actions[data-count="4"] {
+    gap: 8px;
+  }
+  .gs-actions[data-count="4"] > .btn {
+    --btn-px: 6px;
+  }
   .gs-fallback {
     position: absolute;
     inset: 0;

@@ -78,11 +78,28 @@ export interface DealtCardProps {
   emphasis?: 'win' | 'dim' | null;
   /** Rotate the card a quarter turn (baccarat third card). */
   sideways?: boolean;
+  /** Glide in from this spot instead (a card moving to another hand, e.g. a blackjack split). */
+  moveFrom?: CardBox | null;
   onLand?: () => void;
 }
 
+/** Where a card sat on screen: centre (viewport px) and width. */
+export interface CardBox {
+  x: number;
+  y: number;
+  w: number;
+}
+
+/** Screen box of the card in the hand slot `slotId` inside `root`, for `moveFrom`. */
+export function cardBoxOf(root: ParentNode | null, slotId: string): CardBox | null {
+  const el = root?.querySelector<HTMLElement>(`[data-slot="${CSS.escape(slotId)}"] .dealt`);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: el.offsetWidth };
+}
+
 /** A card that, on mount, flies from the shoe (face down) and turns over as it lands. */
-export function DealtCard({ card, faceUp, dealt = true, delay = 0, tilt = 0, emphasis, sideways, onLand }: DealtCardProps): ReactElement {
+export function DealtCard({ card, faceUp, dealt = true, delay = 0, tilt = 0, emphasis, sideways, moveFrom, onLand }: DealtCardProps): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   const ctx = useContext(DealContext);
   const landed = useRef(!dealt);
@@ -91,7 +108,18 @@ export function DealtCard({ card, faceUp, dealt = true, delay = 0, tilt = 0, emp
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (!dealt) {
+    if (moveFrom && fullMotionNow()) {
+      const r = el.getBoundingClientRect();
+      const dx = moveFrom.x - (r.left + r.width / 2);
+      const dy = moveFrom.y - (r.top + r.height / 2);
+      const scale = el.offsetWidth ? moveFrom.w / el.offsetWidth : 1;
+      const a = animate(el, { x: [dx, 0], y: [dy, 0], scale: [scale, 1], rotate: [rest, rest] }, { type: 'spring', visualDuration: 0.42, bounce: 0.12, delay, onComplete: () => { landed.current = true; onLand?.(); } });
+      return () => {
+        a.stop();
+        el.style.transform = '';
+      };
+    }
+    if (!dealt || moveFrom) {
       el.style.transform = `rotate(${rest}deg)`;
       return;
     }
@@ -111,7 +139,11 @@ export function DealtCard({ card, faceUp, dealt = true, delay = 0, tilt = 0, emp
       { x: [dx, 0], y: [dy, 0], rotate: [rest - 24, rest], scale: [0.72, 1], opacity: [1, 1] },
       { type: 'spring', visualDuration: 0.46, bounce: 0.16, delay, onComplete: () => { landed.current = true; onLand?.(); } },
     );
-    return () => a.stop();
+    // Clear the start offset so a re-run (React StrictMode in development) measures the resting spot.
+    return () => {
+      a.stop();
+      el.style.transform = '';
+    };
     // Mount-only: the flight happens once per card.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -154,6 +186,8 @@ export interface HandSlot {
   delay?: number;
   emphasis?: 'win' | 'dim' | null;
   sideways?: boolean;
+  /** Glide in from this spot when mounted (see DealtCard). */
+  moveFrom?: CardBox | null;
 }
 
 export interface HandProps {
@@ -181,8 +215,8 @@ export function Hand({ slots, maxWidth = '84cqw', spread = 0.56, align = 'center
       style={{ '--n': n, '--hand-w': maxWidth, '--spread': spread, ...style } as CSSProperties}
     >
       {slots.map((s, i) => (
-        <div key={s.id} className="hand-slot" style={{ '--i': i } as CSSProperties}>
-          <DealtCard card={s.card} faceUp={s.faceUp} dealt={s.dealt} delay={s.delay} tilt={restTilt(s.card, i)} emphasis={s.emphasis} sideways={s.sideways} />
+        <div key={s.id} className="hand-slot" data-slot={s.id} style={{ '--i': i } as CSSProperties}>
+          <DealtCard card={s.card} faceUp={s.faceUp} dealt={s.dealt} delay={s.delay} tilt={restTilt(s.card, i)} emphasis={s.emphasis} sideways={s.sideways} moveFrom={s.moveFrom} />
         </div>
       ))}
     </div>
