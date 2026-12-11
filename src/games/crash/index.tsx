@@ -3,7 +3,7 @@
 // outcome while the curve runs locally; 領取 sends the multiplier on screen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
+import { GameScreen, fmtMoney, payoutOf, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
 import type { RoundResponse } from '../../../shared/api-types';
 import { ApiFailure } from '../../api/client';
 import { Switch } from '../../ui/controls';
@@ -320,7 +320,7 @@ export default function Game() {
   }, [round.round]);
 
   const shownLive = phase === 'flying' ? live : 1;
-  const idleCaption = auto ? t('到 {mult} 自動領取 · 回購 {amount}', { mult: `${target.toFixed(2)}x`, amount: fmtMoney(bet.amount * target) }) : t('倍率一路往上，爆炸前記得領取');
+  const idleCaption = auto ? t('到 {mult} 自動領取 · 回購 {amount}', { mult: `${target.toFixed(2)}x`, amount: fmtMoney(payoutOf(bet.amount, target)) }) : t('倍率一路往上，爆炸前記得領取');
   const stageState = phase;
 
   const stage = (
@@ -430,7 +430,7 @@ export default function Game() {
   const actions = flying
     ? [{
         label: cashingOut ? t('領取中…') : phase === 'igniting' ? t('點火中') : t('領取 {mult}', { mult: fmtMult(shownLive) }),
-        detail: t('回購 {amount}', { amount: fmtMoney(bet.amount * shownLive) }),
+        detail: t('回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, shownLive)) }),
         tone: 'success' as const,
         onPress: cashout,
         loading: cashingOut,
@@ -440,7 +440,7 @@ export default function Game() {
       ? [{ label: t('已領取 {mult}', { mult: fmtMult(collected ?? 0) }), detail: t('回購 {amount}', { amount: fmtMoney(bet.amount * (collected ?? 0)) }), tone: 'success' as const, onPress: () => {}, disabled: true }]
       : [{
           label: t('開始'),
-          detail: auto ? t('到 {mult} 自動領取 · 回購 {amount}', { mult: `${target.toFixed(2)}x`, amount: fmtMoney(bet.amount * target) }) : t('回購 = 金額 × 領取倍率'),
+          detail: auto ? t('到 {mult} 自動領取 · 回購 {amount}', { mult: `${target.toFixed(2)}x`, amount: fmtMoney(payoutOf(bet.amount, target)) }) : t('回購 = 金額 × 領取倍率'),
           onPress: launch,
           disabled: !bet.valid,
         }];

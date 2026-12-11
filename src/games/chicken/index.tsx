@@ -1,6 +1,6 @@
 // 小雞過馬路: cross up to 8 lanes; every safe lane raises the collect value, a car ends the round.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
+import { GameScreen, fmtMoney, payoutOf, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
 import { Segmented } from '../../ui/controls';
 import { CHICKEN_DIFFICULTIES, CHICKEN_LANES, chickenMultipliers, chickenStep } from '../../../shared/games/chicken';
 import type { ChickenDifficulty, ChickenView } from '../../../shared/games/chicken';
@@ -219,8 +219,8 @@ export default function Game() {
   if (result) {
     tone = result.multiplier > 0 ? 'win' : 'lose';
     if (result.hitLane != null) caption = t('第 {n} 條有車，這局沒過', { n: result.hitLane + 1 });
-    else if (result.lane >= CHICKEN_LANES) caption = t('{n} 條全過，回購 {amount}', { n: CHICKEN_LANES, amount: fmtMoney(stake * result.multiplier) });
-    else caption = t('過了 {n} 條，回購 {amount}', { n: result.lane, amount: fmtMoney(stake * result.multiplier) });
+    else if (result.lane >= CHICKEN_LANES) caption = t('{n} 條全過，回購 {amount}', { n: CHICKEN_LANES, amount: fmtMoney(payoutOf(stake, result.multiplier)) });
+    else caption = t('過了 {n} 條，回購 {amount}', { n: result.lane, amount: fmtMoney(payoutOf(stake, result.multiplier)) });
   } else if (phase === 'active') {
     caption = lane === 0 ? t('下一條 {mult}', { mult: fmtMult(next ?? 1) }) : t('已過 {n} 條 · 下一條 {mult}', { n: lane, mult: next != null ? fmtMult(next) : '—' });
   }
@@ -268,7 +268,7 @@ export default function Game() {
           },
           {
             label: lane >= 1 ? t('領取 {mult}', { mult: fmtMult(table[lane]) }) : t('領取'),
-            detail: lane >= 1 ? t('回購 {amount}', { amount: fmtMoney(stake * table[lane]) }) : t('先過一條'),
+            detail: lane >= 1 ? t('回購 {amount}', { amount: fmtMoney(payoutOf(stake, table[lane])) }) : t('先過一條'),
             tone: 'success' as const,
             onPress: cashout,
             disabled: settling || lane < 1,

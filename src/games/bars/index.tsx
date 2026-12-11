@@ -15,6 +15,7 @@ import {
   fmtMoney,
   GameScreen,
   haptic,
+  payoutOf,
   useBet,
   useFullMotion,
   useRound,
@@ -145,7 +146,7 @@ export default function BarsGame() {
       key: r.play.id,
       mult: v.mult,
       caption: v.win
-        ? t("回購 {amount}", { amount: fmtMoney(r.card?.buyback ?? bet.amount * v.mult) })
+        ? t("回購 {amount}", { amount: fmtMoney(r.card?.buyback ?? payoutOf(bet.amount, v.mult)) })
         : where,
     });
     await sleep(full ? 650 : 200);
@@ -219,7 +220,7 @@ export default function BarsGame() {
           label: t("開始"),
           onPress: () => void play(),
           disabled: running || !bet.valid,
-          detail: t("押 {bar} · 中了回購 {amount}", { bar: BAR_LABEL[pick], amount: fmtMoney(bet.amount * info.mult) }),
+          detail: t("押 {bar} · 中了回購 {amount}", { bar: BAR_LABEL[pick], amount: fmtMoney(payoutOf(bet.amount, info.mult)) }),
         },
       ]}
       roundActive={running}

@@ -1,7 +1,7 @@
 // Dev-only sample game (/kit/game): exercises GameScreen, the bet panel and the
 // card reveal with a fake local round (no server, no balance change).
 import { useState } from 'react';
-import { GameScreen, revealCard, useBet, fmtMoney, fmtMult, sfx, haptic } from '../game-kit';
+import { GameScreen, revealCard, useBet, fmtMoney, payoutOf, fmtMult, sfx, haptic } from '../game-kit';
 import { Segmented } from '../ui';
 import { cardForMult } from '../../shared/cards';
 import type { CardDTO } from '../../shared/api-types';
@@ -54,7 +54,7 @@ export default function KitGame() {
               {mult === null ? '—' : fmtMult(mult)}
             </div>
             <div className="t-subhead t-2" style={{ marginTop: 12 }}>
-              {phase === 'running' ? '開獎中…' : mult === null ? '示範用的假局，不會扣款' : `回購價 ${fmtMoney(bet.amount * mult)} USDT`}
+              {phase === 'running' ? '開獎中…' : mult === null ? '示範用的假局，不會扣款' : `回購價 ${fmtMoney(payoutOf(bet.amount, mult))} USDT`}
             </div>
           </div>
         </div>

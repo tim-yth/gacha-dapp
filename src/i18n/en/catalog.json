@@ -72,7 +72,7 @@
   "RTP 約 98.75% · 莊家優勢 約 1.25%": "RTP about 98.75% · House edge about 1.25%",
   "RTP 約 99.40%（安達）· 約 98.94%（巴哈）": "RTP about 99.40% (Andar) · about 98.94% (Bahar)",
   "RTP 約 99.06% · 莊家優勢 約 0.94%": "RTP about 99.06% · House edge about 0.94%",
-  "RTP 閒 98.76% · 莊 98.94%（8 副牌標準）": "RTP Player 98.76% · Banker 98.94% (standard 8 decks)",
+  "RTP 閒 98.76% · 莊 98.94% · 和 85.64%（8 副牌標準）": "RTP Player 98.76% · Banker 98.94% · Tie 85.64% (standard 8 decks)",
   "RTP 98.96%–99.17%（依押法）": "RTP 98.96%–99.17% (by bet)",
   "RTP 約 99.04% · 莊家優勢 約 0.96%": "RTP about 99.04% · House edge about 0.96%",
   "RTP 約 98.93% · 莊家優勢 約 1.07%": "RTP about 98.93% · House edge about 1.07%",
@@ -105,5 +105,6 @@
   "櫻花鶴": "Sakura Crane",
   "雷鳴鷹": "Thunder Hawk",
   "雪原狼": "Snowfield Wolf",
-  "珊瑚魚": "Coral Fish"
+  "珊瑚魚": "Coral Fish",
+  "RTP 99.05% · 莊家優勢 0.95%": "RTP 99.05% · House edge 0.95%"
 }

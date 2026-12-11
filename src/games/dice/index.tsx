@@ -1,7 +1,7 @@
 // 骰子: pick a win chance, roll 0–99, win when the roll is below the chance.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
+import { GameScreen, fmtMoney, payoutOf, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
 import { Slider } from '../../ui/controls';
 import { DICE_CHANCE_MAX, DICE_CHANCE_MIN, diceMultiplier, diceRtp } from '../../../shared/games/dice';
 import type { DiceView } from '../../../shared/games/dice';
@@ -169,7 +169,7 @@ export default function Game() {
         </div>
         <div className="dice-stat">
           <span className="dice-stat-label">{t('贏了回購')}</span>
-          <span className="dice-stat-value">{fmtMoney(bet.amount * mult)}</span>
+          <span className="dice-stat-value">{fmtMoney(payoutOf(bet.amount, mult))}</span>
         </div>
       </div>
     </div>
@@ -203,7 +203,7 @@ export default function Game() {
       stage={stage}
       controls={controls}
       roundActive={busy}
-      actions={[{ label: busy ? t('擲骰中') : t('擲骰'), detail: t('贏了回購 {amount}', { amount: fmtMoney(bet.amount * mult) }), onPress: roll, disabled: busy || !bet.valid }]}
+      actions={[{ label: busy ? t('擲骰中') : t('擲骰'), detail: t('贏了回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, mult)) }), onPress: roll, disabled: busy || !bet.valid }]}
       rules={
         <>
           <p>{t('拖動勝率，擲出 0 到 99 的數字；數字小於勝率就贏。')}</p>

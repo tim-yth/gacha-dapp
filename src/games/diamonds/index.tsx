@@ -7,7 +7,7 @@ import { motion } from 'motion/react';
 import type { RoundResponse } from '../../../shared/api-types';
 import { DIAMOND_ODDS, DIAMOND_PAY, GEM_COUNT, GEM_NAMES, GEM_KINDS } from '../../../shared/games/diamonds';
 import type { DiamondsView } from '../../../shared/games/diamonds';
-import { fmtMoney, fmtMult, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, fmtMult, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
 import { chime, pop, whoosh } from '../_shared/audio';
 import { ResultBadge } from '../_shared/ResultBadge';
 import type { ResultInfo } from '../_shared/ResultBadge';
@@ -137,7 +137,7 @@ export default function DiamondsGame() {
       mult: v.mult,
       caption:
         v.mult > 0
-          ? t('{gem} {n} 顆 · 回購 {amount}', { gem: t(GEM_NAMES[top]), n: v.best, amount: fmtMoney(r.card?.buyback ?? bet.amount * v.mult) })
+          ? t('{gem} {n} 顆 · 回購 {amount}', { gem: t(GEM_NAMES[top]), n: v.best, amount: fmtMoney(r.card?.buyback ?? payoutOf(bet.amount, v.mult)) })
           : t('最多 {n} 顆相同', { n: v.best }),
     });
     await sleep(full ? (v.mult > 0 ? 900 : 550) : 200);
@@ -215,7 +215,7 @@ export default function DiamondsGame() {
           label: t('開始'),
           onPress: () => void play(),
           disabled: running || !bet.valid,
-          detail: t('7 顆全同 {amount}', { amount: fmtMoney(bet.amount * DIAMOND_PAY[7]) }),
+          detail: t('7 顆全同 {amount}', { amount: fmtMoney(payoutOf(bet.amount, DIAMOND_PAY[7])) }),
         },
       ]}
       roundActive={running}

@@ -98,7 +98,7 @@ export default function PlayDetail({ id }: { id: string }) {
     setChecking(true);
     const lines: Verdict[] = [];
     try {
-      const [{ replay }, { ENGINES }, { hashServerSeed }] = await Promise.all([
+      const [{ replay, payoutCents, legacyPayoutCents }, { ENGINES }, { hashServerSeed }] = await Promise.all([
         import('../../shared/engine'),
         import('../../shared/games/index'),
         import('../../shared/fair'),
@@ -108,8 +108,13 @@ export default function PlayDetail({ id }: { id: string }) {
         lines.push({ ok: false, text: t('公開的伺服器種子和當初的指紋對不起來。') });
       } else {
         const step = replay(ENGINES[p.game], { serverSeed: seed, clientSeed: p.fairness.clientSeed, nonce: p.fairness.nonce }, p.params, d.actions);
-        const payout = Math.round(p.amount * (step.outcome?.payoutMult ?? 0) * 100) / 100;
-        const same = step.done && Math.abs(payout - (p.payout ?? 0)) < 0.005;
+        const amountCents = Math.round(p.amount * 100);
+        const recorded = Math.round((p.payout ?? 0) * 100);
+        const payoutMult = step.outcome?.payoutMult ?? 0;
+        // Rounds settled before 2026-12-12 rounded the payout to the nearest cent instead of down.
+        const legacy = legacyPayoutCents(amountCents, payoutMult);
+        const payout = (recorded === legacy ? legacy : payoutCents(amountCents, payoutMult)) / 100;
+        const same = step.done && Math.round(payout * 100) === recorded;
         const recomputed = step.stakeUnits > 0 ? payout / (p.amount * step.stakeUnits) : 0;
         lines.push(
           same

@@ -25,3 +25,21 @@
 }
 .tgt-row[data-disabled] .tgt-label b { color: var(--label-3); }
 .tgt-row .slider { flex: 1; }
+.tgt-field {
+  font-family: var(--font-rounded);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-headline);
+  font-weight: 600;
+  color: var(--label);
+  background: var(--fill-3);
+  border: 0;
+  border-radius: 8px;
+  padding: 3px 6px;
+  margin: -3px 0;
+  min-width: 0;
+  max-width: 13ch;
+  outline: none;
+  transition: box-shadow 160ms ease;
+}
+.tgt-field:focus { box-shadow: 0 0 0 2px var(--tint); }
+.tgt-row[data-disabled] .tgt-field { color: var(--label-3); }

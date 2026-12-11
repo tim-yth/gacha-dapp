@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { Card, VideoPokerView } from '../../../shared/games/videopoker';
 import { VIDEO_POKER_PAYTABLE } from '../../../shared/games/videopoker';
-import { fmtMoney, fmtMult, GameScreen, haptic, sfx, useBet, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, fmtMult, GameScreen, haptic, sfx, useBet, useRound } from '../../game-kit';
 import { feltBackground, toneForMult, useAlive, wait } from '../_cards';
 import type { HandSlot } from '../_cards';
 import { EMPTY_VP, VideoPokerStage } from './Stage';
@@ -179,7 +179,7 @@ export default function VideoPokerScreen() {
           : [
               {
                 label: t('發牌'),
-                detail: t('最高回購 {amount}', { amount: fmtMoney(amount * 800) }),
+                detail: t('最高回購 {amount}', { amount: fmtMoney(payoutOf(amount, 800)) }),
                 onPress: () => void start(),
                 disabled: !bet.valid || phase !== 'idle',
                 loading: phase === 'dealing',

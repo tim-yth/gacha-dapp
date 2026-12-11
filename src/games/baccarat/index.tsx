@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { BaccaratSide, BaccaratView, Card } from '../../../shared/games/baccarat';
 import { BACCARAT_PAY, BACCARAT_SIDE_LABEL, baccaratPoints } from '../../../shared/games/baccarat';
-import { fmtMoney, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game-kit';
 import { Segmented } from '../../ui';
 import { feltBackground, toneForMult, useAlive, wait } from '../_cards';
 import type { HandSlot } from '../_cards';
@@ -120,7 +120,7 @@ export default function BaccaratScreen() {
 
   const amount = bet.amount;
   const pay = BACCARAT_PAY[side];
-  const detail = side === 'tie' ? t('押和 · 中了回購 {amount}', { amount: fmtMoney(amount * pay) }) : t('押{side} · 贏了回購 {amount}', { side: t(BACCARAT_SIDE_LABEL[side]), amount: fmtMoney(amount * pay) });
+  const detail = side === 'tie' ? t('押和 · 中了回購 {amount}', { amount: fmtMoney(payoutOf(amount, pay)) }) : t('押{side} · 贏了回購 {amount}', { side: t(BACCARAT_SIDE_LABEL[side]), amount: fmtMoney(payoutOf(amount, pay)) });
 
   return (
     <GameScreen

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { crashTimingFrom } from '../server/app';
-import { replay } from '../shared/engine';
+import { payoutCents, replay } from '../shared/engine';
 import * as crashModule from '../shared/games/crash';
 import { ENGINES } from '../shared/games/index';
 import { createHarness, expectLedgerConsistent, row } from './helpers';
@@ -196,7 +196,7 @@ describe('crash timing (real engine)', () => {
         r.clock.now += 1000;
         const c = await p.post(`/api/plays/${m.body.play.id}/act`, { action: { type: 'cashout' } });
         const at = crashModule.crashMultAt(1000);
-        expect(c.body.play.payout).toBe(c.body.view.crashPoint > at ? Math.round(2 * at * 100) / 100 : 0);
+        expect(c.body.play.payout).toBe(c.body.view.crashPoint > at ? payoutCents(200, at) / 100 : 0);
       }
       await p.post('/api/fairness/rotate');
       for (const id of ids) {
@@ -205,7 +205,7 @@ describe('crash timing (real engine)', () => {
         const step = replay(ENGINES.crash, { serverSeed: f.serverSeed, clientSeed: f.clientSeed, nonce: f.nonce }, d.play.params, d.actions);
         expect(step.done).toBe(true);
         expect(step.view).toEqual(d.view);
-        expect(Math.round(d.play.amount * step.outcome!.payoutMult * 100) / 100).toBe(d.play.payout);
+        expect(payoutCents(Math.round(d.play.amount * 100), step.outcome!.payoutMult) / 100).toBe(d.play.payout);
       }
     } finally {
       await r.dispose();

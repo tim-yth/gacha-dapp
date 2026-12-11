@@ -48,7 +48,9 @@ export function cardDto(row: CardRow, now: number): CardDTO {
   };
 }
 
-export function accountDto(row: AccountRow, pending: { cents: number; count: number }, now: number, lang: Lang = DEFAULT_LANG): AccountDTO {
+export function accountDto(
+  row: AccountRow, pending: { cents: number; count: number }, play: AccountDTO['play'], now: number, lang: Lang = DEFAULT_LANG,
+): AccountDTO {
   return {
     id: row.id,
     kind: row.kind,
@@ -66,6 +68,7 @@ export function accountDto(row: AccountRow, pending: { cents: number; count: num
     },
     faucetNextAt: row.faucet_next_at !== null && row.faucet_next_at > now ? row.faucet_next_at : null,
     createdAt: row.created_at,
+    play,
   };
 }
 

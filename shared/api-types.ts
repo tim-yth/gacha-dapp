@@ -24,6 +24,9 @@ export type ErrorCode =
   | 'SIGNATURE' // 401: wallet signature invalid/expired
   | 'FORBIDDEN' // 403
   | 'NOT_READY' // 503: game not available yet
+  | 'AGE_REQUIRED' // 403: confirm 18+ first (POST /api/limits/adult)
+  | 'SELF_PAUSED' // 403: the player's own break or self-exclusion (body.pause)
+  | 'PLAY_LIMIT' // 403: over a limit the player set (body.limit, body.left)
   | 'INTERNAL'; // 500
 
 export interface ApiError {
@@ -33,6 +36,11 @@ export interface ApiError {
   round?: RoundResponse;
   /** COOLDOWN: when the faucet can be claimed again. */
   nextClaimAt?: number;
+  /** SELF_PAUSED: the break or self-exclusion in force. */
+  pause?: PlayPauseDTO;
+  /** PLAY_LIMIT: which limit, and how much can still be staked within it (USDT). */
+  limit?: PlayLimitKey;
+  left?: number;
 }
 
 /** Plain success (logout, admin pause). */
@@ -110,7 +118,45 @@ export interface AccountDTO {
   /** Next faucet claim time (testnet), null = available now. */
   faucetNextAt: number | null;
   createdAt: number;
+  /** Responsible play: 18+ confirmed, play-time reminder, break or self-exclusion in force. */
+  play: { adult: boolean; reminderMinutes: number; pause: PlayPauseDTO | null };
 }
+
+// ---------- responsible play ----------
+
+/** Rolling windows: day = the last 24 hours, week = the last 7 days. Loss = staked − paid out. */
+export type PlayLimitKey = 'wagerDay' | 'wagerWeek' | 'lossDay' | 'lossWeek';
+export const PLAY_LIMIT_KEYS: readonly PlayLimitKey[] = ['wagerDay', 'wagerWeek', 'lossDay', 'lossWeek'];
+
+export interface PlayPauseDTO {
+  /** 'break' = cooling-off (24 h / 7 d / 30 d), 'exclude' = self-exclusion (6 months, 1 year, for good). */
+  kind: 'break' | 'exclude';
+  until: number;
+  forever: boolean;
+}
+
+export interface PlayLimitsDTO {
+  adult: boolean;
+  /** Limits in force now (USDT), null = none. */
+  limits: Record<PlayLimitKey, number | null>;
+  /** Raised or removed limits wait 24 hours: the new values (null = removed) and when they apply. */
+  pending: { limits: Partial<Record<PlayLimitKey, number | null>>; at: number } | null;
+  /** Staked / lost within each window so far (loss can be negative when ahead). */
+  used: Record<PlayLimitKey, number>;
+  pause: PlayPauseDTO | null;
+  /** Play-time reminder interval, 0 = off. */
+  reminderMinutes: number;
+}
+export interface PlayLimitsResponse { ok: true; limits: PlayLimitsDTO }
+
+/** Only the fields sent change. A limit: USDT amount or null (remove). */
+export interface SetPlayLimitsRequest extends Partial<Record<PlayLimitKey, number | null>> {
+  reminderMinutes?: number;
+}
+export const REMINDER_CHOICES: readonly number[] = [0, 15, 30, 60, 120];
+
+export type PausePeriod = '24h' | '7d' | '30d' | '6m' | '1y' | 'forever';
+export interface PauseSelfRequest { kind: 'break' | 'exclude'; period: PausePeriod }
 
 export interface MeResponse { ok: true; account: AccountDTO; config: ConfigDTO }
 export interface ConfigResponse { ok: true; config: ConfigDTO }
@@ -405,5 +451,9 @@ export interface AdminReportResponse {
 // POST /api/wallet/faucet              → FaucetResponse
 // GET  /api/wallet/ledger?cursor=      → LedgerResponse
 // GET  /api/feed/wins                  → WinFeedResponse
+// GET  /api/limits                     → PlayLimitsResponse
+// POST /api/limits/adult               → PlayLimitsResponse            (confirms 18+)
+// POST /api/limits  SetPlayLimitsRequest → PlayLimitsResponse
+// POST /api/limits/pause PauseSelfRequest → PlayLimitsResponse
 // GET  /api/admin/report               → AdminReportResponse (header x-admin-key)
 // POST /api/admin/pause  PauseRequest  → { ok, paused }      (header x-admin-key)

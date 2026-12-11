@@ -5,6 +5,7 @@ import type { Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ChainClient, TransferLog, TxReceipt } from '../server/money/chain';
+import { moneySettings } from '../server/money/config';
 import { runMoneyJobs } from '../server/money/jobs';
 import { createHarness, expectLedgerConsistent, row } from './helpers';
 import type { Harness, TestClient } from './helpers';
@@ -184,6 +185,15 @@ describe('money config', () => {
       dailyWithdrawMax: 80,
       testTokens: true,
     });
+  });
+
+  it('stays off when the chain and MODE disagree (a main chain needs MODE=mainnet spelled out)', () => {
+    const env = { ...h.env, ...MONEY_ENV };
+    expect(moneySettings({ ...env, CHAIN_ID: '56' })).toBeNull();
+    expect(moneySettings({ ...env, CHAIN_ID: '56', MODE: 'testnet' })).toBeNull();
+    expect(moneySettings({ ...env, CHAIN_ID: '56', MODE: 'mainnet' })?.chainId).toBe(56);
+    expect(moneySettings({ ...env, CHAIN_ID: '97', MODE: 'mainnet' })).toBeNull();
+    expect(moneySettings({ ...env, CHAIN_ID: '97', MODE: undefined })?.chainId).toBe(97);
   });
 });
 

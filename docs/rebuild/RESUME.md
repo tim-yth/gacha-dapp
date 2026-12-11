@@ -12,17 +12,20 @@
 - **WalletConnect**（Project ID fa76a3db6512681f3740e35ac0d0db85）：手機 Safari 登入保持；Trust 在測試網只能登入（沒有 BSC 測試網）；Coinbase 仍開 App 內瀏覽器。
 - **Telegram**（@llbbeettbot，擁有者 6093096032）：等待核准的提領附核准／拒絕按鈕、出款錢包不足、失敗／卡住、不明儲值、每日 9 點摘要、/status、/pending。
 
-**Cloudflare**：Pages `gacha-dapp`（secret：ADMIN_KEY、TELEGRAM_BOT_TOKEN、TELEGRAM_WEBHOOK_SECRET）；D1 `gacha-dapp-db`（migrations 0001–0006）＋ `gacha-dapp-db-preview`；排程 Worker `gacha-dapp-money`（wrangler.money.toml，每分鐘：出款→上鏈→通知；secret：HOT_WALLET_KEY、ANCHOR_KEY、TELEGRAM_BOT_TOKEN）。兩個 toml 的 MONEY/ANCHOR/NOTIFY 設定要一致。
+**Cloudflare**：Pages `gacha-dapp`（secret：ADMIN_KEY、TELEGRAM_BOT_TOKEN、TELEGRAM_WEBHOOK_SECRET）；D1 `gacha-dapp-db`（migrations 0001–0007）＋ `gacha-dapp-db-preview`；排程 Worker `gacha-dapp-money`（wrangler.money.toml，每分鐘：出款→上鏈→通知；secret：HOT_WALLET_KEY、ANCHOR_KEY、TELEGRAM_BOT_TOKEN）。兩個 toml 的 MONEY/ANCHOR/NOTIFY 設定要一致。
 **本機金鑰**（~/.config/gacha-dapp/，皆 600，絕不貼到對話）：admin-key、testnet-operator.key、testnet-player.key（自動測試用玩家）、testnet-anchor.key、telegram-bot-token、telegram-webhook-secret、walletconnect-project-id、backups/（每次遠端 migration 前的 D1 匯出）。
 **部署習慣**：有子代理在改檔時，用 `git worktree add /tmp/gd-deploy HEAD`＋symlink node_modules 從乾淨副本部署；遠端 migration 前先 `wrangler d1 export` 備份。commit 不加 Claude 署名。
 **使用者錢包**：0x44ce90098aE2Dc3888306AE4f874F7A88895162D（OKX；正式網約有 0.0067 BNB、準備約 10U 內測）。
 
+**12/12 下午完成（新對話）**
+- **派彩改無條件捨去到分**（`shared/engine.ts` payoutCents；舊規則 legacyPayoutCents 只給舊局驗算）。原本四捨五入讓小額下注穩賺（林波 0.10×1.05x RTP 103.7%、百家樂押莊 0.10 101.2%…），25 款都受影響。前端預覽金額同規則（`payoutOf`）。
+- **逐款數學漏洞審查**（三個子代理，報告 `docs/audit/A.md`、`B.md`、`C.md`）：派彩捨去後 25 款任何策略、參數、金額 RTP 都 < 100%。順手修：21 點新局不再接受舊單副牌 `{}`（`isLegacy`，舊局照舊驗算）、金流在 CHAIN_ID 與 MODE 不一致時不啟用（主網必須明寫 MODE=mainnet，避免測試額度可提領成真幣）、百家樂標示加「和 85.64%」、紅狗標示改 99.05%、猜大小最佳策略註解改 99.33%。
+- **林波上限** 20x → 1,000,000x（結果上限同步；32 位元亂數下最高 RTP 99.02%；目標絕不能超過約 4,200 萬倍）。目標可直接輸入、刻度跟著目標放大；單局最高賠付照舊限制可下金額。
+- **負責任博弈**（`server/limits.ts`、`migrations/0007_play_limits.sql`、`src/pages/Limits.tsx`、`src/lib/responsible.ts`、`test/limits.test.ts`）：第一次開局問 18 歲（伺服器 AGE_REQUIRED）；每日／每週下注與虧損上限（滾動 24h／7 天，降低立即生效、提高或取消等 24 小時，同批次防並發超限，加倍／分牌也算）；暫停 24h／7 天／30 天、自我排除 6 個月／1 年／永久（只能延長、不能縮短；期間仍可賣回卡片與提領）；遊戲時間提醒（關／15／30／60／120 分，預設 60）。帳戶 › 遊戲限制與暫停。
+
 **待辦（照優先序）**
 0. **（12/12 未解）用 WalletConnect 領測試 USDT／USDC 失敗**：使用者錢包冷卻已過、tBNB 足夠，所以不是冷卻或手續費。最可能是 WalletConnect 的連線裡沒有 BSC 測試網（97）：commit 為了讓 Trust 能連，把 56、1 也列為選填鏈（src/pages/walletconnect.ts chainIds），錢包若沒批准 97，交易會送到別條鏈或切換網路失敗。先請使用者給錯誤截圖，查 session 批准了哪些鏈（walletconnect.ts preferAppChain）；確認 OKX 透過 WalletConnect 是否支援 97；不支援時要明確提示「測試網請改用在錢包 App 裡打開星匣」。
-0b. **使用者 12/12 新要求（新對話優先做）**：
-   - **負責任博弈**：18 歲確認、自設每日／每週下注與虧損上限、冷靜期（暫停 24h／7 天）、自我排除、遊戲時間提醒；放在帳戶→設定，伺服器端強制執行。
-   - **Limbo 目標倍率上限**：目前 `LIMBO_TARGET_MAX = 20`（shared/games/limbo.ts，沿用舊版），結果最高 100。使用者想調高 → 評估單局最高賠付與資金池後改（Stake 的 Limbo 到 1,000,000x）。
-   - **逐款數學漏洞審查**：25 款各自找「玩家能穩賺」的策略（捨入誤差、跳過／加倍／分牌組合、領取時機與延遲、邊界參數、平手規則、多步遊戲的期望值累積），用精確計算或大量模擬驗證，RTP 必須 < 100%；之前的審查只確認過最高賠付與 RTP 模擬，這次要從「客人怎麼尻錢」的角度找。
+0b. ~~負責任博弈、林波上限、逐款數學漏洞審查~~：12/12 下午完成（見上）。審查留下可選項：猜大小每步倍率改捨去可壓回 99.00%（要參數版本）；派彩卡 72 小時沒賣回就過期，實際 RTP 會低於標示（要不要寫進說明由使用者決定）。
    - 營運缺口清單已列給使用者（一：上線前必須有；二：之後再做），順序：正式網內測 → 熔斷＋對帳＋監控 → Email 登入＋2FA＋管理後台 → 專屬儲值地址＋TRON → KYC／地址風險／負責任博弈／條款 → 小規模開放＋客服 → 成長功能。
 1. 使用者手機實測 WalletConnect（OKX／MetaMask 儲值提領；Bitget、Coinbase 結果補進 docs/money/README.md 的錢包表）。
 2. **正式網小額內測**：另開一套（新 Pages 專案＋新 D1＋新排程 Worker），MODE=mainnet、CHAIN_ID=56、MONEY_TOKENS＝BSC USDT `0x55d398326f99059fF775485246999027B3197955`（USDC `0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d` 可選）、MONEY_ALLOWLIST＝使用者錢包、儲值地址＝使用者自己的錢包（之後換 Safe 多簽）、新熱錢包（使用者放約 5U＋0.002 BNB）、上限：單局最高賠付 5U、單局最多下注 1U、自動出款 5U；正式網上鏈錢包＋合約（deploy-anchor 目前只允許測試網，要放寬）；NOTIFY；GEO_BLOCK 名單換成使用者要封鎖的地區（含台灣）。單局最高賠付要改成可用環境變數設定（server/config.ts LIMITS 目前寫死 mainnet 100,000）。

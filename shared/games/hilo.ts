@@ -222,7 +222,9 @@ function likelierSide(wins: number) {
   };
 }
 
-// Exact values (see hilo.test.ts): 1 win 0.99103 (also the best any strategy can do), 3 wins 0.97414.
+// Exact values (see hilo.test.ts): 1 win 0.99103, 3 wins 0.97414. With "skip this card" the best any
+// strategy can do is 99.33% (skip until a 5 or 9 shows, guess the long side, cash out at 1.49x;
+// docs/audit/B.md).
 export const rtpCases: RtpCase[] = [
   { label: '猜勝率高的一邊，對 1 次領取', params: {}, policy: likelierSide(1), expected: 0.991 },
   { label: '猜勝率高的一邊，對 3 次領取', params: {}, policy: likelierSide(3), expected: 0.974 },

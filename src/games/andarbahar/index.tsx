@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { AndarBaharSide, AndarBaharView } from '../../../shared/games/andarbahar';
 import { ANDAR_BAHAR_PAY, ANDAR_BAHAR_SIDE_LABEL, rankLabel } from '../../../shared/games/andarbahar';
-import { fmtMoney, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game-kit';
 import { Segmented } from '../../ui';
 import { feltBackground, toneForMult, useAlive, wait } from '../_cards';
 import type { HandSlot } from '../_cards';
@@ -101,7 +101,7 @@ export default function AndarBaharScreen() {
   }
 
   const amount = bet.amount;
-  const detail = t('押{side} · 贏了回購 {amount}', { side: t(ANDAR_BAHAR_SIDE_LABEL[side]), amount: fmtMoney(amount * ANDAR_BAHAR_PAY[side]) });
+  const detail = t('押{side} · 贏了回購 {amount}', { side: t(ANDAR_BAHAR_SIDE_LABEL[side]), amount: fmtMoney(payoutOf(amount, ANDAR_BAHAR_PAY[side])) });
 
   return (
     <GameScreen

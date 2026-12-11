@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { DragonTigerSide, DragonTigerView } from '../../../shared/games/dragontiger';
 import { DRAGON_TIGER_PAY, DRAGON_TIGER_SIDE_LABEL, rankLabel } from '../../../shared/games/dragontiger';
-import { fmtMoney, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game-kit';
 import { Segmented } from '../../ui';
 import { feltBackground, toneForMult, useAlive, wait } from '../_cards';
 import { DragonTigerStage, EMPTY_DT } from './Stage';
@@ -99,7 +99,7 @@ export default function DragonTigerScreen() {
 
   const amount = bet.amount;
   const pay = DRAGON_TIGER_PAY[side];
-  const detail = side === 'tie' ? t('押和 · 中了回購 {amount}', { amount: fmtMoney(amount * pay) }) : t('押{side} · 贏了回購 {amount}', { side: t(DRAGON_TIGER_SIDE_LABEL[side]), amount: fmtMoney(amount * pay) });
+  const detail = side === 'tie' ? t('押和 · 中了回購 {amount}', { amount: fmtMoney(payoutOf(amount, pay)) }) : t('押{side} · 贏了回購 {amount}', { side: t(DRAGON_TIGER_SIDE_LABEL[side]), amount: fmtMoney(payoutOf(amount, pay)) });
 
   return (
     <GameScreen

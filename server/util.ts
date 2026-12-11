@@ -44,7 +44,7 @@ export function usdt(cents: number): number {
   return Math.round(cents) / 100;
 }
 
-/** Cents for `units` × base bet, rounded half up (engine multipliers are 2-decimal floats). */
+/** Stake in cents for `units` × base bet (stake units are whole numbers; payouts use payoutCents in shared/engine.ts). */
 export function centsTimes(baseCents: number, units: number): number {
   return Math.round(baseCents * units + 1e-7);
 }

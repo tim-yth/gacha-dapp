@@ -47,6 +47,10 @@ export function moneySettings(env: Env): MoneySettings | null {
     const chainId = Number(env.CHAIN_ID ?? 97);
     const chain = CHAINS[chainId];
     if (!chain) throw new Error(`unsupported CHAIN_ID ${env.CHAIN_ID}`);
+    // A main chain needs MODE=mainnet spelled out: in test mode new accounts get free credits,
+    // which must never be withdrawable as real coins (and a test chain never runs in mainnet mode).
+    const testMode = (env.MODE ?? 'testnet').trim().toLowerCase() !== 'mainnet';
+    if (chain.testnet !== testMode) throw new Error(`CHAIN_ID ${chainId} does not match MODE ${env.MODE ?? '(unset)'}`);
     if (!env.DEPOSIT_ADDRESS || !isAddress(env.DEPOSIT_ADDRESS)) throw new Error('DEPOSIT_ADDRESS missing or invalid');
     const list = JSON.parse(env.MONEY_TOKENS ?? '[]') as { symbol?: unknown; address?: unknown; decimals?: unknown }[];
     const tokens: MoneyToken[] = list.map((t) => {

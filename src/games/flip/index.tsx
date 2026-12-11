@@ -1,7 +1,7 @@
 // 拋硬幣: call 正面 or 反面; the coin is tossed and a correct call pays 1.98x.
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
+import { GameScreen, fmtMoney, payoutOf, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
 import { Segmented } from '../../ui/controls';
 import { COIN_LABEL, FLIP_MULT } from '../../../shared/games/flip';
 import type { CoinSide, FlipView } from '../../../shared/games/flip';
@@ -182,7 +182,7 @@ export default function Game() {
   if (phase === 'tossing') caption = t('硬幣飛起來了');
   else if (phase === 'done' && last) {
     title = t(COIN_LABEL[last.result]);
-    caption = last.win ? t('猜中了 · 回購 {amount}', { amount: fmtMoney(bet.amount * FLIP_MULT) }) : t('你猜{side}，沒猜中', { side: t(COIN_LABEL[last.side]) });
+    caption = last.win ? t('猜中了 · 回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, FLIP_MULT)) }) : t('你猜{side}，沒猜中', { side: t(COIN_LABEL[last.side]) });
   }
 
   const stage = (
@@ -224,7 +224,7 @@ export default function Game() {
         </div>
         <div className="flip-stat">
           <span className="flip-stat-label">{t('猜中回購')}</span>
-          <span className="flip-stat-value">{fmtMoney(bet.amount * FLIP_MULT)}</span>
+          <span className="flip-stat-value">{fmtMoney(payoutOf(bet.amount, FLIP_MULT))}</span>
         </div>
       </div>
     </div>
@@ -251,7 +251,7 @@ export default function Game() {
         />
       }
       roundActive={busy}
-      actions={[{ label: busy ? t('拋硬幣中') : t('拋硬幣'), detail: t('猜中回購 {amount}', { amount: fmtMoney(bet.amount * FLIP_MULT) }), onPress: play, disabled: busy || !bet.valid }]}
+      actions={[{ label: busy ? t('拋硬幣中') : t('拋硬幣'), detail: t('猜中回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, FLIP_MULT)) }), onPress: play, disabled: busy || !bet.valid }]}
       rules={
         <>
           <p>{t('先選正面或反面，按下拋硬幣。猜中就回購 金額 × {mult}，沒猜中是 0。', { mult: fmtMult(FLIP_MULT) })}</p>

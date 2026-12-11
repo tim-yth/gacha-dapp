@@ -7,7 +7,7 @@ import { motion } from 'motion/react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { Hand, RpsResult, RpsView } from '../../../shared/games/rps';
 import { HAND_NAMES, HANDS, RPS_LADDER, RPS_MAX_WINS } from '../../../shared/games/rps';
-import { fmtMoney, fmtMult, GameScreen, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, fmtMult, GameScreen, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
 import { HandArt, HandDefs } from './Hand';
 import { ResultBadge } from '../_shared/ResultBadge';
 import { chime } from '../_shared/audio';
@@ -211,7 +211,7 @@ export default function RpsGame() {
               result={{
                 key: final.id,
                 mult: final.view.mult,
-                caption: final.view.mult > 0 ? t('回購 {amount}', { amount: fmtMoney(bet.amount * final.view.mult) }) : t('回購 {amount}', { amount: '0.00' }),
+                caption: final.view.mult > 0 ? t('回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, final.view.mult)) }) : t('回購 {amount}', { amount: '0.00' }),
               }}
             />
           ) : (
@@ -259,7 +259,7 @@ export default function RpsGame() {
           tone: 'success' as const,
           onPress: () => void cashout(),
           disabled: busy || view.wins === 0,
-          detail: view.wins ? t('回購 {amount}', { amount: fmtMoney(bet.amount * view.mult) }) : t('先贏一局才能領取'),
+          detail: view.wins ? t('回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, view.mult)) }) : t('先贏一局才能領取'),
         },
       ]
     : [

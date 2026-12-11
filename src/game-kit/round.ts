@@ -12,6 +12,7 @@ import { fmtMoney, fmtMult } from '../lib/format';
 import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
 import { getSettings } from '../lib/settings';
+import { ensureAdult, explainPlayBlock } from '../lib/responsible';
 import { bumpData } from '../lib/data';
 import { betError, betLimits, getBet } from './bet';
 import { revealCard } from './reveal';
@@ -26,6 +27,13 @@ function errorBanner(message: string) {
 
 function isAbort(e: unknown) {
   return (e as Error)?.name === 'AbortError';
+}
+
+/** The player said no (e.g. to the 18+ question): stop quietly, like an aborted request. */
+function cancelled(): Error {
+  const e = new Error('cancelled');
+  e.name = 'AbortError';
+  return e;
 }
 
 let refreshTimer = 0;
@@ -138,6 +146,7 @@ export function useRound<V>(gameId: GameId): RoundApi<V> {
       if (e instanceof ApiFailure) {
         const body = e.body as ApiError | null;
         if ((e.code === 'ROUND_ACTIVE' || e.code === 'ROUND_OVER') && body?.round) setRound(body.round as RoundResponse<V>, true);
+        if (explainPlayBlock(e)) return;
         errorBanner(e.code === 'ROUND_ACTIVE' ? t('這款遊戲還有一局沒結束，先把它完成') : e.message);
         if (e.code === 'ROUND_CHANGED') resyncGameScreen();
       } else if (e instanceof Error && e.message) errorBanner(e.message);
@@ -173,7 +182,17 @@ export function useRound<V>(gameId: GameId): RoundApi<V> {
         }
       }
       return tracked(async () => {
-        const r = await startRound<V>(gameId, { amount, params });
+        if (!(await ensureAdult())) throw cancelled();
+        let r: RoundResponse<V>;
+        try {
+          r = await startRound<V>(gameId, { amount, params });
+        } catch (e) {
+          // The account on screen was out of date: refresh it, ask, then try once more.
+          if (!(e instanceof ApiFailure && e.code === 'AGE_REQUIRED')) throw e;
+          await refreshAccount();
+          if (!(await ensureAdult())) throw cancelled();
+          r = await startRound<V>(gameId, { amount, params });
+        }
         setRound(r, true);
         return r;
       });

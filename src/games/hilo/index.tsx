@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { HiloView } from '../../../shared/games/hilo';
 import { HILO_MAX_MULT, hiloStepMult } from '../../../shared/games/hilo';
-import { fmtMoney, fmtMult, fmtPct, GameScreen, sfx, useBet, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, fmtMult, fmtPct, GameScreen, sfx, useBet, useRound } from '../../game-kit';
 import type { GameAction } from '../../game-kit';
 import { Button } from '../../ui/Button';
 import { feltBackground, toneForMult, useAlive, wait } from '../_cards';
@@ -164,7 +164,7 @@ export default function HiloScreen() {
     actions = [
       { label: t('猜大'), tone: 'secondary', detail: hi ? `${fmtPct(hi.chance * 100)} · ${fmtMult(hi.stepMult)}` : t('已經最大'), onPress: () => void act('hi'), disabled: !live || !hi },
       { label: t('猜小'), tone: 'secondary', detail: lo ? `${fmtPct(lo.chance * 100)} · ${fmtMult(lo.stepMult)}` : t('已經最小'), onPress: () => void act('lo'), disabled: !live || !lo },
-      { label: t('領取'), tone: 'success', detail: view && view.level > 0 ? t('回購 {amount}', { amount: fmtMoney(amount * view.mult) }) : t('猜對後可領'), onPress: () => void act('cashout'), disabled: !live || !view?.canCashOut },
+      { label: t('領取'), tone: 'success', detail: view && view.level > 0 ? t('回購 {amount}', { amount: fmtMoney(payoutOf(amount, view.mult)) }) : t('猜對後可領'), onPress: () => void act('cashout'), disabled: !live || !view?.canCashOut },
     ];
   }
 

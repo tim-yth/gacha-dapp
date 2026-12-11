@@ -11,6 +11,7 @@ import { haptic } from '../lib/haptics';
 import { fullMotionNow } from '../lib/motion';
 import { safeArea, isIOS } from '../lib/viewport';
 import { useAccount } from '../api/account';
+import { usePlayReminder } from '../lib/responsible';
 import { TABS, back, currentEntry, getNav, popToRoot, switchTab, useNav } from './nav';
 import type { Entry, TabId } from './nav';
 import { ScreenContext } from './Page';
@@ -26,6 +27,7 @@ const SPRING = { type: 'spring' as const, visualDuration: 0.48, bounce: 0 };
 /* ---------------- shell ---------------- */
 
 export function Shell() {
+  usePlayReminder();
   const nav = useNav();
   const visited = useRef(new Set<TabId>());
   visited.current.add(nav.tab);

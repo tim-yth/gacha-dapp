@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { crashTimingFrom } from '../server/app';
 import { GAME_IDS } from '../shared/catalog';
 import type { GameId } from '../shared/catalog';
-import { EngineError, replay } from '../shared/engine';
+import { EngineError, payoutCents, replay } from '../shared/engine';
 import type { RtpCase } from '../shared/engine';
 import * as crashModule from '../shared/games/crash';
 import { ENGINES } from '../shared/games/index';
@@ -77,12 +77,27 @@ describe('real engines through the API', () => {
         const step = replay(ENGINES[game], { serverSeed: f.serverSeed, clientSeed: f.clientSeed, nonce: f.nonce }, d.play.params, d.actions);
         expect(step.done).toBe(true);
         expect(step.view).toEqual(d.view);
-        expect(Math.round(d.play.amount * step.outcome!.payoutMult * 100) / 100).toBe(d.play.payout);
+        expect(payoutCents(Math.round(d.play.amount * 100), step.outcome!.payoutMult) / 100).toBe(d.play.payout);
         expect(Math.round(step.stakeUnits * d.play.amount * 100) / 100).toBe(d.play.stake);
         expect(d.card.buyback).toBe(d.play.payout);
       }
     });
   }
+});
+
+describe('old blackjack table', () => {
+  it('new rounds must use the six-deck shoe; the single-deck params only replay old rounds', async () => {
+    const p = h.client();
+    await p.boot();
+    for (const params of [{}, null, [], { decks: 1 }, undefined]) {
+      const r = await p.post('/api/games/blackjack/start', { amount: 1, params });
+      expect(r.status, JSON.stringify(params)).toBe(400);
+      expect(r.body.error.code).toBe('BAD_INPUT');
+    }
+    expect((await p.post('/api/games/blackjack/start', { amount: 1, params: { decks: SHOE_DECKS } })).status).toBe(200);
+    // Old rounds still replay with {} (single deck, no split).
+    expect(replay(ENGINES.blackjack, { serverSeed: 's', clientSeed: 'c', nonce: 0 }, {}).state.decks).toBe(1);
+  });
 });
 
 describe('blackjack split through the API', () => {
@@ -112,7 +127,7 @@ describe('blackjack split through the API', () => {
       const f = d.play.fairness;
       const step = replay(ENGINES.blackjack, { serverSeed: f.serverSeed, clientSeed: f.clientSeed, nonce: f.nonce }, d.play.params, d.actions);
       expect(step.view).toEqual(d.view);
-      expect(Math.round(step.outcome!.payoutMult * 100) / 100).toBe(d.play.payout);
+      expect(payoutCents(100, step.outcome!.payoutMult) / 100).toBe(d.play.payout);
     }
     await expectLedgerConsistent(h.db, acct.id);
   }, 120_000);

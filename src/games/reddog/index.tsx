@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { RedDogView } from '../../../shared/games/reddog';
 import { RED_DOG_TABLE } from '../../../shared/games/reddog';
-import { fmtMoney, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game-kit';
 import { feltBackground, rankLabel, toneForMult, useAlive, wait } from '../_cards';
 import { EMPTY_RD, RedDogStage } from './Stage';
 import type { RdTable } from './Stage';
@@ -110,7 +110,7 @@ export default function RedDogScreen() {
       actions={[
         {
           label: t('發牌'),
-          detail: t('最高回購 {amount}', { amount: fmtMoney(amount * 6.95) }),
+          detail: t('最高回購 {amount}', { amount: fmtMoney(payoutOf(amount, 6.95)) }),
           onPress: () => void start(),
           disabled: !bet.valid || phase !== 'idle',
           loading: phase === 'dealing',

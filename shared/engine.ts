@@ -53,6 +53,8 @@ export interface GameEngine<P = any, S = any, A = any, V = any> {
   act?(rng: Rng, state: S, action: A): Step<S, V>;
   /** Upper bound of payoutMult for these params (used for the max-payout limit). */
   maxPayoutMult(params: P): number;
+  /** Params kept only so old rounds still replay (e.g. blackjack's single-deck table); new rounds refuse them. */
+  isLegacy?(params: P): boolean;
 }
 
 /** Optional RTP check cases a game module exports as `rtpCases` (run by scripts/simulate.ts). */
@@ -77,6 +79,18 @@ export function replay<P, S, A, V>(engine: GameEngine<P, S, A, V>, seeds: SeedTr
     step = engine.act(rng, step.state, engine.parseAction(raw));
   }
   return step;
+}
+
+/** Payout of a settled round in cents: amount × payoutMult, rounded down to the cent.
+ *  Rounding to the nearest cent let tiny bets beat the house (0.10 × 1.05x = 0.105 → 0.11,
+ *  RTP 103.7%); rounds settled before 2026-12-12 used that rule (see legacyPayoutCents). */
+export function payoutCents(amountCents: number, payoutMult: number): number {
+  return Math.floor(amountCents * payoutMult + 1e-6);
+}
+
+/** The pre-2026-12-12 payout rule (nearest cent), kept so old rounds still verify. */
+export function legacyPayoutCents(amountCents: number, payoutMult: number): number {
+  return Math.round(amountCents * payoutMult + 1e-7);
 }
 
 /** Round to 2 decimals (money and displayed multipliers). */

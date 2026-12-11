@@ -22,7 +22,7 @@ describe('single-step rounds', () => {
     const cases: [number, number, number, string][] = [
       // amount, payoutMult, expected buyback, status
       [10, 2.5, 25, 'escrow'],
-      [3.33, 1.5, 5, 'escrow'], // 333 × 1.5 = 499.5 → 500 cents
+      [3.33, 1.5, 4.99, 'escrow'], // 333 × 1.5 = 499.5 → 499 cents (rounded down)
       [1, 0, 0, 'kept'],
       [0.1, 0.4, 0.04, 'escrow'],
       [2, 10, 20, 'escrow'],
@@ -48,7 +48,19 @@ describe('single-step rounds', () => {
     }
     const me = (await p.get('/api/me')).body.account;
     expect(me.balance).toBe(balance);
-    expect(me.stats).toMatchObject({ wagered: 21.43, returned: 0, net: -21.43, plays: 6, wins: 3, pendingCount: 5, pending: 55.04 });
+    expect(me.stats).toMatchObject({ wagered: 21.43, returned: 0, net: -21.43, plays: 6, wins: 3, pendingCount: 5, pending: 55.03 });
+    await expectLedgerConsistent(h.db, acct.id);
+  });
+
+  it('rounds payouts down to the cent so tiny bets cannot gain from rounding', async () => {
+    const p = h.client();
+    const acct = await p.boot();
+    // 10 × 1.05 = 10.5 → 10 cents (rounding to nearest made this bet pay 11 cents at a 94.3% win chance).
+    for (const [amount, payoutMult, payout] of [[0.1, 1.05, 0.1], [0.11, 1.5, 0.16], [0.19, 1.99, 0.37], [0.1, 1.09, 0.1]]) {
+      const r = await fixed(p, amount, payoutMult);
+      expect(r.body.play.payout).toBe(payout);
+      expect(r.body.card.buyback).toBe(payout);
+    }
     await expectLedgerConsistent(h.db, acct.id);
   });
 
@@ -314,6 +326,7 @@ describe('operator switches', () => {
       const us = { 'cf-ipcountry': 'US' };
       const p = g.client();
       const a = (await p.post('/api/session', {}, us)).body.account;
+      await p.adult();
       expect(await row(g.db, 'SELECT country FROM accounts WHERE id = ?', a.id)).toEqual({ country: 'US' });
       const start = await p.post('/api/games/dice/start', { amount: 1, params: { mult: 2 } }, us);
       expect(start.status).toBe(451);
@@ -333,6 +346,7 @@ describe('operator switches', () => {
     try {
       const p = l.client();
       const a = (await p.post('/api/session', {}, { 'cf-ipcountry': 'TW' })).body.account;
+      await p.adult();
       expect((await p.post('/api/games/dice/start', { amount: 1, params: { mult: 2 } }, { 'cf-ipcountry': 'TW' })).status).toBe(200);
       await p.get('/api/me', { 'cf-ipcountry': 'JP' });
       expect(await row(l.db, 'SELECT country FROM accounts WHERE id = ?', a.id)).toEqual({ country: 'JP' });

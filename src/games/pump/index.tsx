@@ -1,7 +1,7 @@
 // 氣球: pick a target; the balloon is pumped up from 1.00x and wins the target if it
 // reaches it before bursting. The scene is driven by PumpRig (rig.ts) through refs.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GameScreen, fmtMoney, fmtMult, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
+import { GameScreen, fmtMoney, payoutOf, fmtMult, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
 import { PUMP_TARGET_MAX, PUMP_TARGET_MIN } from '../../../shared/games/pump';
 import type { PumpView } from '../../../shared/games/pump';
 import { targetWinChance } from '../../../shared/games/limbo';
@@ -198,7 +198,7 @@ export default function Game() {
         </div>
         <div className="pump-stat">
           <span className="pump-stat-label">{t('贏了回購')}</span>
-          <span className="pump-stat-value">{fmtMoney(bet.amount * target)}</span>
+          <span className="pump-stat-value">{fmtMoney(payoutOf(bet.amount, target))}</span>
         </div>
       </div>
     </div>
@@ -224,7 +224,7 @@ export default function Game() {
         />
       }
       roundActive={busy}
-      actions={[{ label: busy ? t('充氣中') : t('充氣'), detail: t('贏了回購 {amount}', { amount: fmtMoney(bet.amount * target) }), onPress: play, disabled: busy || !bet.valid }]}
+      actions={[{ label: busy ? t('充氣中') : t('充氣'), detail: t('贏了回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, target)) }), onPress: play, disabled: busy || !bet.valid }]}
       rules={
         <>
           <p>{t('先選目標倍率，按下充氣後氣球會一路變大，倍率從 1.00x 往上。氣球撐到目標還沒爆就贏，回購 = 金額 × 目標倍率；提早爆掉就是 0。')}</p>

@@ -2,6 +2,7 @@
 // Dates and numbers follow the chosen language (zh-TW / zh-CN / en-US).
 import { getLocale, t } from './i18n';
 import type { Locale } from './i18n';
+import { payoutCents } from '../../shared/engine';
 
 const INTL_TAG: Record<Locale, string> = { 'zh-Hant': 'zh-TW', 'zh-Hans': 'zh-CN', en: 'en-US' };
 
@@ -25,6 +26,11 @@ export function cents(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
+/** 這局贏了能拿回的金額：金額 × 倍率，取到分、無條件捨去（和伺服器結算一樣） */
+export function payoutOf(amount: number, mult: number): number {
+  return payoutCents(Math.round(amount * 100), mult) / 100;
+}
+
 /** 135.9 → "135.90"、12345.6 → "12,345.60" */
 export function fmtMoney(n: number): string {
   return money.format(cents(n));
@@ -40,7 +46,7 @@ export function fmtSigned(n: number): string {
 
 /** 倍率：1.3 → "1.30x" */
 export function fmtMult(m: number): string {
-  return (Math.round(m * 100) / 100).toFixed(2) + 'x';
+  return money.format(Math.round(m * 100) / 100) + 'x';
 }
 
 /** 百分比：50 → "50%"，12.5 → "12.5%" */
@@ -49,6 +55,16 @@ export function fmtPct(p: number): string {
 }
 
 /** '12/2 14:05' (English: 'Dec 2, 14:05') */
+/** Date and time with the year, for far-off moments (when a self-exclusion ends). */
+export function fmtDateTime(ms: number): string {
+  const d = new Date(ms);
+  if (getLocale() === 'en') {
+    return d.toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  }
+  const p = (x: number) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 export function fmtTime(ms: number): string {
   const d = new Date(ms);
   if (getLocale() === 'en') {

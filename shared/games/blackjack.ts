@@ -337,6 +337,8 @@ export const engine: GameEngine<BlackjackParams, BlackjackState, BlackjackAction
   act,
   // Shoe: two hands, each won doubled (or not, without double after split). Old table: one doubled hand.
   maxPayoutMult: (p) => (p.decks === 1 ? 4 : DOUBLE_AFTER_SPLIT ? 8 : 4),
+  // The single-deck table (params {}) beats the six-deck shoe by 0.10% under perfect play (99.70%).
+  isLegacy: (p) => p.decks === 1,
 };
 
 /** Split a pair? Six decks, dealer stands on soft 17. `d` = up card value (A = 11). */

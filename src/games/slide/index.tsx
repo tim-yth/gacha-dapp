@@ -2,7 +2,7 @@
 // stops at or beyond the flag.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
+import { GameScreen, fmtMoney, payoutOf, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
 import { SLIDE_TARGET_MAX, SLIDE_TARGET_MIN, slideRailPosition } from '../../../shared/games/slide';
 import type { SlideView } from '../../../shared/games/slide';
 import { targetWinChance } from '../../../shared/games/limbo';
@@ -166,7 +166,7 @@ export default function Game() {
         </div>
         <div className="slide-stat">
           <span className="slide-stat-label">{t('贏了回購')}</span>
-          <span className="slide-stat-value">{fmtMoney(bet.amount * target)}</span>
+          <span className="slide-stat-value">{fmtMoney(payoutOf(bet.amount, target))}</span>
         </div>
       </div>
     </div>
@@ -189,7 +189,7 @@ export default function Game() {
         />
       }
       roundActive={busy}
-      actions={[{ label: busy ? t('滑動中') : t('開始'), detail: t('贏了回購 {amount}', { amount: fmtMoney(bet.amount * target) }), onPress: play, disabled: busy || !bet.valid }]}
+      actions={[{ label: busy ? t('滑動中') : t('開始'), detail: t('贏了回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, target)) }), onPress: play, disabled: busy || !bet.valid }]}
       rules={
         <>
           <p>{t('先選目標倍率，按下開始後圓盤會沿著滑軌滑出去；停在目標旗子上或更遠就贏，回購 = 金額 × 目標倍率。')}</p>

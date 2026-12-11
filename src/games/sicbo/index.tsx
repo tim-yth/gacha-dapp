@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { SicboBet, SicboView } from '../../../shared/games/sicbo';
 import { SICBO_BIG_SMALL_PAY, SICBO_COUNTS, SICBO_TOTAL_PAY, SICBO_TOTALS, SICBO_TRIPLE_PAY, sameSicboBet, sicboLabel, sicboPay, sicboWays, sicboWins } from '../../../shared/games/sicbo';
-import { fmtMoney, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
 import { ResultBadge } from '../_shared/ResultBadge';
 import { sleep, useAlive } from '../_shared/util';
 import '../_shared/g3.css';
@@ -143,7 +143,7 @@ export default function SicboGame() {
                 key: showResult.id,
                 mult: showResult.view.mult,
                 caption: showResult.view.win
-                  ? t('押{bet} · 回購 {amount}', { bet: betName(choice), amount: fmtMoney(bet.amount * showResult.view.mult) })
+                  ? t('押{bet} · 回購 {amount}', { bet: betName(choice), amount: fmtMoney(payoutOf(bet.amount, showResult.view.mult)) })
                   : t('押{bet} · 沒有中', { bet: betName(choice) }),
               }}
             />
@@ -180,7 +180,7 @@ export default function SicboGame() {
     <GameScreen
       gameId="sicbo"
       stage={stage}
-      actions={[{ label: t('開始'), onPress: () => void play(), disabled: running || !bet.valid, detail: t('押{bet} · 中了回購 {amount}', { bet: betName(choice), amount: fmtMoney(bet.amount * pay) }) }]}
+      actions={[{ label: t('開始'), onPress: () => void play(), disabled: running || !bet.valid, detail: t('押{bet} · 中了回購 {amount}', { bet: betName(choice), amount: fmtMoney(payoutOf(bet.amount, pay)) }) }]}
       roundActive={running}
       rules={<Rules />}
     />

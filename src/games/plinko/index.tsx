@@ -1,7 +1,7 @@
 // 彈珠掉落: pick rows and risk, drop a ball through the peg board; the slot it lands in sets the multiplier.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { GameScreen, fmtMoney, fmtMult, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
+import { GameScreen, fmtMoney, payoutOf, fmtMult, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
 import { Segmented } from '../../ui/controls';
 import { PLINKO_RISKS, PLINKO_RISK_LABEL, PLINKO_ROWS, plinkoRtp, plinkoTable } from '../../../shared/games/plinko';
 import type { PlinkoRisk, PlinkoRows, PlinkoView } from '../../../shared/games/plinko';
@@ -481,7 +481,7 @@ export default function Game() {
       actions={[
         {
           label: busy ? t('彈珠落下中') : t('投下彈珠'),
-          detail: t('最高回購 {amount}', { amount: fmtMoney(bet.amount * max) }),
+          detail: t('最高回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, max)) }),
           onPress: drop,
           disabled: busy || !bet.valid,
         },

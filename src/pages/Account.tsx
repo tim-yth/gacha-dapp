@@ -12,7 +12,8 @@ import { refresh as refreshAccount, useAccount } from '../api/account';
 import { setSetting, useSettings } from '../lib/settings';
 import type { GlassPref, ThemePref } from '../lib/settings';
 import { bumpData } from '../lib/data';
-import { fmtMoney, fmtPct, fmtSigned } from '../lib/format';
+import { fmtDateTime, fmtMoney, fmtPct, fmtSigned } from '../lib/format';
+import { LIMITS_PATH } from '../lib/responsible';
 import { haptic } from '../lib/haptics';
 import { DepositSheet } from './DepositSheet';
 import { WithdrawSheet } from './WithdrawSheet';
@@ -184,6 +185,23 @@ export default function Account() {
           <Row icon="slowmo" iconColor="var(--sys-teal)" title={t('減少動態')} trailing={<Switch checked={settings.reduceMotion} onChange={(v) => setSetting('reduceMotion', v)} label={t('減少動態')} />} />
           <Row icon="bolt" iconColor="var(--sys-orange)" title={t('快速開卡')} trailing={<Switch checked={settings.quickReveal} onChange={(v) => setSetting('quickReveal', v)} label={t('快速開卡')} />} />
           <Row icon="arrow.uturn.left" iconColor="var(--sys-green)" title={t('開卡後自動賣回')} trailing={<Switch checked={settings.autoSell} onChange={(v) => setSetting('autoSell', v)} label={t('開卡後自動賣回')} />} />
+        </Section>
+
+        <Section footer={t('可以設定下注和虧損上限、遊戲時間提醒，或暫停一段時間。')}>
+          <Row
+            icon="timer"
+            iconColor="var(--sys-teal)"
+            title={t('遊戲限制與暫停')}
+            detail={
+              account?.play?.pause
+                ? account.play.pause.forever
+                  ? t('自我排除中')
+                  : t('暫停到 {date}', { date: fmtDateTime(account.play.pause.until) })
+                : undefined
+            }
+            chevron
+            onClick={() => push(LIMITS_PATH)}
+          />
         </Section>
 
         <Section>

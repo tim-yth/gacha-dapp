@@ -103,5 +103,20 @@
   "風險只能選低、中或高。": "Risk can only be Low, Medium or High.",
   "先爬一層再領取。": "Climb at least one floor before cashing out.",
   "請選擇要保留的牌。": "Choose which cards to keep.",
-  "請先選好要保留的牌，再按換牌。": "Choose which cards to keep first, then tap Draw."
+  "請先選好要保留的牌，再按換牌。": "Choose which cards to keep first, then tap Draw.",
+  "這一局會超過你設定的每日下注上限，24 小時內還能下 {left} USDT。": "This round would go over your daily betting limit. You can bet {left} USDT more in the next 24 hours.",
+  "你已達到每日下注上限，24 小時內不能再下注。": "You've reached your daily betting limit. You can't bet again until 24 hours have passed.",
+  "這一局會超過你設定的每週下注上限，7 天內還能下 {left} USDT。": "This round would go over your weekly betting limit. You can bet {left} USDT more in the next 7 days.",
+  "你已達到每週下注上限，7 天內不能再下注。": "You've reached your weekly betting limit. You can't bet again until 7 days have passed.",
+  "這一局可能讓你超過每日虧損上限，24 小時內最多還能下 {left} USDT。": "This round could take you over your daily loss limit. You can bet up to {left} USDT in the next 24 hours.",
+  "你已達到每日虧損上限，24 小時內不能再下注。": "You've reached your daily loss limit. You can't bet again until 24 hours have passed.",
+  "這一局可能讓你超過每週虧損上限，7 天內最多還能下 {left} USDT。": "This round could take you over your weekly loss limit. You can bet up to {left} USDT in the next 7 days.",
+  "你已達到每週虧損上限，7 天內不能再下注。": "You've reached your weekly loss limit. You can't bet again until 7 days have passed.",
+  "開始玩之前，請先確認你已年滿 18 歲。": "Before you play, please confirm you are 18 or older.",
+  "你設定的暫停還沒結束，這段時間不能開新局。": "Your break hasn't ended yet. You can't start new rounds until it does.",
+  "你已選擇自我排除，這段時間不能開新局。": "You've chosen to exclude yourself. You can't start new rounds during this time.",
+  "上限金額要在 0.10 到 10,000,000.00 USDT 之間。": "A limit must be between 0.10 and 10,000,000.00 USDT.",
+  "提醒間隔不正確。": "That reminder interval isn't available.",
+  "請選擇暫停多久。": "Please choose how long to take a break.",
+  "這個牌桌已經換新，請重新整理頁面。": "This table has been updated. Please refresh the page."
 }

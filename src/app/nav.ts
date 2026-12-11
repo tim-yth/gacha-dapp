@@ -78,7 +78,7 @@ export function stackForPath(raw: string): { tab: TabId; stack: string[] } {
   if (path === '/activity') return { tab: 'activity', stack: ['/activity'] };
   if (path.startsWith('/activity/')) return { tab: 'activity', stack: ['/activity', path] };
   if (path === '/search') return { tab: 'search', stack: ['/search'] };
-  if (path === '/account/ledger') return { tab: 'home', stack: ['/', '/account', '/account/ledger'] };
+  if (path === '/account/ledger' || path === '/account/limits') return { tab: 'home', stack: ['/', '/account', path] };
   return { tab: 'home', stack: ['/', path] };
 }
 

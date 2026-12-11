@@ -18,6 +18,7 @@ import { fairnessDto, parseClientSeed, rotateSeeds } from './fairness';
 import { requestLang, t } from './i18n';
 import { winFeed } from './feed';
 import { enforceGeo, recordCountry } from './geo';
+import { confirmAdult, limitsDto, pauseSelf, setLimits } from './limits';
 import { listPlays, playDetail } from './plays';
 import { enforce } from './ratelimit';
 import { viemChain } from './money/chain';
@@ -257,6 +258,28 @@ export function createApp(overrides: Partial<Deps> = {}) {
   app.get('/wallet/ledger', async (c) => c.json(await listLedger(c, (await requireAccount(c)).id)));
 
   app.get('/feed/wins', async (c) => c.json(await winFeed(c)));
+
+  // ---------- responsible play (server/limits.ts) ----------
+
+  app.get('/limits', async (c) => c.json({ ok: true, limits: await limitsDto(c, (await requireAccount(c)).id) }));
+
+  app.post('/limits/adult', async (c) => {
+    const account = await requireAccount(c);
+    await confirmAdult(c, account.id);
+    return c.json({ ok: true, limits: await limitsDto(c, account.id) });
+  });
+
+  app.post('/limits', async (c) => {
+    const account = await requireAccount(c);
+    await setLimits(c, account.id, await readBody(c));
+    return c.json({ ok: true, limits: await limitsDto(c, account.id) });
+  });
+
+  app.post('/limits/pause', async (c) => {
+    const account = await requireAccount(c);
+    await pauseSelf(c, account.id, await readBody(c));
+    return c.json({ ok: true, limits: await limitsDto(c, account.id) });
+  });
 
   // ---------- money (on-chain deposits and withdrawals, server/money/) ----------
 

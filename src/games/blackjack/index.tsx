@@ -5,7 +5,7 @@ import type { BlackjackHandView, BlackjackResult, BlackjackView, Card } from '..
 import { BLACKJACK_PAYOUTS, handTotal, SHOE_DECKS } from '../../../shared/games/blackjack';
 import { r2 } from '../../../shared/engine';
 import { ApiFailure } from '../../api/client';
-import { fmtMoney, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game-kit';
 import type { GameAction } from '../../game-kit';
 import { cardBoxOf, feltBackground, toneForMult, useAlive, wait } from '../_cards';
 import type { HandSlot, ResultTone } from '../_cards';
@@ -290,7 +290,7 @@ export default function BlackjackScreen() {
     actions = [
       {
         label: t('發牌'),
-        detail: t('贏了回購 {amount}', { amount: fmtMoney(amount * 2) }),
+        detail: t('贏了回購 {amount}', { amount: fmtMoney(payoutOf(amount, 2)) }),
         onPress: () => void start(),
         disabled: !bet.valid || phase !== 'idle',
         loading: phase === 'dealing',

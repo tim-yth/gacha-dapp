@@ -15,6 +15,7 @@ import NotFound from '../pages/NotFound';
 const PlayDetail = lazy(() => import('../pages/PlayDetail'));
 const Account = lazy(() => import('../pages/Account'));
 const Ledger = lazy(() => import('../pages/Ledger'));
+const Limits = lazy(() => import('../pages/Limits'));
 const Fairness = lazy(() => import('../pages/Fairness'));
 const Help = lazy(() => import('../pages/Help'));
 const Kit = import.meta.env.DEV ? lazy(() => import('../pages/Kit')) : null;
@@ -64,6 +65,12 @@ export function renderRoute(path: string): ReactNode {
       return (
         <L>
           <Ledger />
+        </L>
+      );
+    case '/account/limits':
+      return (
+        <L>
+          <Limits />
         </L>
       );
     case '/fairness':

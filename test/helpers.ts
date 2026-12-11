@@ -245,11 +245,18 @@ export class TestClient {
     return this.req<T>('POST', path, body, headers);
   }
 
-  /** Guest session with the starting grant. */
-  async boot(): Promise<any> {
+  /** Guest session with the starting grant, 18+ confirmed (pass adult: false to leave it unconfirmed). */
+  async boot({ adult = true }: { adult?: boolean } = {}): Promise<any> {
     const r = await this.post('/api/session');
     if (r.status !== 200) throw new Error(`boot failed: ${JSON.stringify(r.body)}`);
+    if (adult) await this.adult();
     return r.body.account;
+  }
+
+  /** Confirm 18+ for the signed-in account (guest or wallet). */
+  async adult(): Promise<void> {
+    const r = await this.post('/api/limits/adult');
+    if (r.status !== 200) throw new Error(`adult failed: ${JSON.stringify(r.body)}`);
   }
 }
 

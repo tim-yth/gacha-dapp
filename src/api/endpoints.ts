@@ -4,8 +4,9 @@ import type { GameId } from '../../shared/catalog';
 import type {
   ActiveRoundsResponse, AdminReportResponse, CardStatus, CardSummaryResponse, CardsResponse, ConfigResponse,
   DepositReportRequest, DepositReportResponse, FairnessResponse, FaucetResponse, KeepRequest, LedgerResponse, MeResponse,
-  MoneyResponse, NonceRequest, NonceResponse, OkResponse, PlayDetailResponse, PlaysResponse, RoundResponse, SellRequest,
-  SellResponse, StartRoundRequest, VerifyRequest, WinFeedResponse, WithdrawRequest, WithdrawResponse,
+  MoneyResponse, NonceRequest, NonceResponse, OkResponse, PauseSelfRequest, PlayDetailResponse, PlayLimitsResponse, PlaysResponse,
+  RoundResponse, SellRequest, SellResponse, SetPlayLimitsRequest, StartRoundRequest, VerifyRequest, WinFeedResponse, WithdrawRequest,
+  WithdrawResponse,
 } from '../../shared/api-types';
 import { api } from './client';
 
@@ -90,6 +91,18 @@ export const getLedger = (cursor?: string | null, signal?: AbortSignal) =>
   api.get<LedgerResponse>(`/api/wallet/ledger${qs({ cursor })}`, signal);
 
 export const getWinFeed = (signal?: AbortSignal) => api.get<WinFeedResponse>('/api/feed/wins', signal);
+
+// ---------- responsible play ----------
+
+export const getPlayLimits = (signal?: AbortSignal) => api.get<PlayLimitsResponse>('/api/limits', signal);
+
+export const confirmAdult = () => api.post<PlayLimitsResponse>('/api/limits/adult');
+
+/** Lower limits apply at once; higher or removed ones after 24 hours (see pending). */
+export const setPlayLimits = (req: SetPlayLimitsRequest) => api.post<PlayLimitsResponse>('/api/limits', req);
+
+/** Break or self-exclusion: can't be shortened or ended early. */
+export const pauseSelf = (req: PauseSelfRequest) => api.post<PlayLimitsResponse>('/api/limits/pause', req);
 
 // ---------- money (on-chain deposits and withdrawals; config.money must be set) ----------
 // 403 FORBIDDEN = this account may not use money (guest, or not on the allow list).

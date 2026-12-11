@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { replay } from '../shared/engine';
+import { payoutCents, replay } from '../shared/engine';
 import { hashServerSeed } from '../shared/fair';
 import { createHarness, crashEngine, flipEngine, handEngine } from './helpers';
 import type { Harness } from './helpers';
@@ -96,7 +96,7 @@ describe('fairness', () => {
       const step = replay(engine as any, { serverSeed: f.serverSeed, clientSeed: f.clientSeed, nonce: f.nonce }, d.play.params, d.actions);
       expect(step.done).toBe(true);
       expect(step.view).toEqual(d.view);
-      expect(Math.round(d.play.amount * step.outcome!.payoutMult * 100) / 100).toBe(d.play.payout);
+      expect(payoutCents(Math.round(d.play.amount * 100), step.outcome!.payoutMult) / 100).toBe(d.play.payout);
       expect(step.stakeUnits * d.play.amount).toBe(d.play.stake);
     }
   });

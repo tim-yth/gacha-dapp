@@ -7,7 +7,7 @@ import type { RoundResponse } from '../shared/api-types';
 import { cardForMult, tierForMult } from '../shared/cards';
 import type { GameId } from '../shared/catalog';
 import type { GameEngine, Outcome, Step } from '../shared/engine';
-import { r2 } from '../shared/engine';
+import { payoutCents as payoutFor, r2 } from '../shared/engine';
 import { createRng } from '../shared/fair';
 import { LIMITS, maxPayoutCents } from './config';
 import type { CardRow, PlayRow, PlayStateRow, SeedRow } from './db';
@@ -15,6 +15,7 @@ import { abortIf, batchFailure, CARD_COLS, ledgerInsert, PLAY_SELECT, PLAY_STATE
 import { roundDto } from './dto';
 import type { C, CrashTiming } from './env';
 import { fail, MSG, runEngine } from './errors';
+import { playGuards } from './limits';
 import { activeSeed } from './seeds';
 import { centsTimes, newId } from './util';
 
@@ -64,9 +65,9 @@ function money(cents: number): string {
 
 /** amount × the params' highest multiplier must stay within the single-round payout cap. */
 function checkMaxPayout(amountCents: number, maxMult: number, capCents: number): void {
-  if (centsTimes(amountCents, maxMult) <= capCents) return;
+  if (payoutFor(amountCents, maxMult) <= capCents) return;
   let allowed = Math.floor(capCents / maxMult);
-  while (allowed > 0 && centsTimes(allowed, maxMult) > capCents) allowed--;
+  while (allowed > 0 && payoutFor(allowed, maxMult) > capCents) allowed--;
   if (allowed >= LIMITS.minBetCents) fail(400, 'LIMIT', '這個玩法單局最高可下 {amount} USDT。', undefined, { amount: money(allowed) });
   fail(400, 'LIMIT', '這個金額的最高回購超過單局上限，請調低金額。');
 }
@@ -80,9 +81,9 @@ interface Settlement {
   card: CardRow;
 }
 
-/** payout = round(amount × payoutMult); mult = round(payout ÷ stake, 2); card face and rarity follow mult. */
+/** payout = amount × payoutMult rounded down to the cent; mult = round(payout ÷ stake, 2); card face and rarity follow mult. */
 function settlement(accountId: string, playId: string, game: GameId, amountCents: number, stakeCents: number, outcome: Outcome, now: number): Settlement {
-  const payoutCents = centsTimes(amountCents, outcome.payoutMult);
+  const payoutCents = payoutFor(amountCents, outcome.payoutMult);
   const mult = stakeCents > 0 ? r2(payoutCents / stakeCents) : 0;
   const escrow = payoutCents > 0;
   return {
@@ -212,6 +213,7 @@ export async function startRound(c: C, accountId: string, game: GameId, body: Re
   const paramsJson = encode(rawParams);
   if (paramsJson.length > MAX_JSON) fail(400, 'BAD_INPUT', MSG.badJson);
   const params = runEngine(() => engine.parseParams(rawParams));
+  if (engine.isLegacy?.(params)) fail(400, 'BAD_INPUT', '這個牌桌已經換新，請重新整理頁面。');
   const maxMult = runEngine(() => engine.maxPayoutMult(params));
   if (!Number.isFinite(maxMult) || maxMult < 0) throw new Error(`${game}: invalid maxPayoutMult`);
   checkMaxPayout(amountCents, maxMult, maxPayoutCents(c.env));
@@ -236,6 +238,8 @@ export async function startRound(c: C, accountId: string, game: GameId, body: Re
     checkStep(game, step);
     const stakeCents = centsTimes(amountCents, step.stakeUnits);
     if (balanceBefore < stakeCents) fail(402, 'INSUFFICIENT_FUNDS', MSG.funds);
+    // 18+, the player's own break / self-exclusion and limits (re-checked inside the batch).
+    const guards = await playGuards(c, accountId, stakeCents);
 
     const playId = newId(now);
     const endsAt = timed && !step.done ? timedEndsAt(c, engine, now, step.state, params) : null;
@@ -244,6 +248,7 @@ export async function startRound(c: C, accountId: string, game: GameId, body: Re
 
     const statements = [
       abortIf(db, `NOT EXISTS (SELECT 1 FROM seeds WHERE id = ? AND status = 'active' AND nonce = ? AND client_seed = ?)`, seed.id, seed.nonce, seed.client_seed),
+      ...guards,
       db.prepare(`UPDATE seeds SET nonce = nonce + 1 WHERE id = ?`).bind(seed.id),
       db
         .prepare(`UPDATE accounts SET balance_cents = balance_cents - ?, wagered_cents = wagered_cents + ? WHERE id = ? RETURNING balance_cents`)
@@ -275,7 +280,7 @@ export async function startRound(c: C, accountId: string, game: GameId, body: Re
       if (why === 'funds') fail(402, 'INSUFFICIENT_FUNDS', MSG.funds);
       throw e;
     }
-    const balanceCents = (results[2].results[0] as { balance_cents: number }).balance_cents;
+    const balanceCents = (results[2 + guards.length].results[0] as { balance_cents: number }).balance_cents;
     const play: PlayRow = {
       id: playId, account_id: accountId, game, amount_cents: amountCents, stake_units: step.stakeUnits, stake_cents: stakeCents,
       params_json: paramsJson, view_json: viewJson, actions_json: '[]', status: settled ? 'settled' : 'active',
@@ -326,12 +331,15 @@ export async function advanceRound(c: C, accountId: string, playId: string, raw:
 
     const stakeCents = Math.max(play.stake_cents, centsTimes(play.amount_cents, step.stakeUnits));
     const extra = stakeCents - play.stake_cents;
+    // A double or split is a new stake: same checks as a round start. Finishing a round never is.
+    const guards = extra > 0 ? await playGuards(c, accountId, extra) : [];
     const settled = step.done ? settlement(accountId, play.id, play.game, play.amount_cents, stakeCents, step.outcome!, now) : null;
     const actionsJson = encode([...(JSON.parse(play.actions_json) as unknown[]), action]);
     const viewJson = encode(step.view);
 
     const statements = [
       abortIf(db, `NOT EXISTS (SELECT 1 FROM plays WHERE id = ? AND status = 'active' AND steps = ?)`, play.id, play.steps),
+      ...guards,
       db
         .prepare(
           `UPDATE plays SET state_json = ?, view_json = ?, actions_json = ?, rng_cursor = ?, steps = steps + 1, stake_units = ?,

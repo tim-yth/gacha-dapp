@@ -11,5 +11,5 @@ export type { SfxName } from '../lib/sound';
 export { haptic } from '../lib/haptics';
 export type { HapticKind } from '../lib/haptics';
 export { useFullMotion, spring } from '../lib/motion';
-export { fmtMoney, fmtMult, fmtSigned, fmtPct } from '../lib/format';
+export { fmtMoney, fmtMult, fmtSigned, fmtPct, payoutOf } from '../lib/format';
 export type { GameAction, GameScreenProps, BetState, RoundApi } from './types';

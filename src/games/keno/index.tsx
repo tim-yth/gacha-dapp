@@ -7,7 +7,7 @@ import type { RoundResponse } from '../../../shared/api-types';
 import { KENO_DRAWN, KENO_NUMBERS, KENO_PAY, KENO_PICKS } from '../../../shared/games/keno';
 import type { KenoView } from '../../../shared/games/keno';
 import { Button } from '../../ui';
-import { fmtMoney, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
 import { chime, pegTick, pop, whoosh } from '../_shared/audio';
 import { ResultBadge } from '../_shared/ResultBadge';
 import { tx } from '../_shared/tx';
@@ -359,7 +359,7 @@ export default function KenoGame() {
           label: t('開始'),
           onPress: () => void play(),
           disabled: running || !bet.valid || need > 0,
-          detail: need > 0 ? t('再選 {n} 個號碼', { n: need }) : t('中 10 個回購 {amount}', { amount: fmtMoney(bet.amount * KENO_PAY[10]) }),
+          detail: need > 0 ? t('再選 {n} 個號碼', { n: need }) : t('中 10 個回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, KENO_PAY[10])) }),
         },
       ]}
       roundActive={running}

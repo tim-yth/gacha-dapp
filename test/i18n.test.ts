@@ -127,7 +127,7 @@ describe('blackjack engine messages', () => {
     await p.boot();
     let id = '';
     for (let i = 0; i < 10 && !id; i++) {
-      const r = await p.post('/api/games/blackjack/start', { amount: 1, params: {} });
+      const r = await p.post('/api/games/blackjack/start', { amount: 1, params: { decks: 6 } });
       expect(r.status).toBe(200);
       if (!r.body.done) id = r.body.play.id;
     }
@@ -147,7 +147,7 @@ describe('blackjack engine messages', () => {
   it('engine messages with values are matched to their templates', () => {
     const limbo = engineErr(() => ENGINES.limbo.parseParams({ target: 0.5 }));
     expect(limbo.messageIn('zh-Hant')).toBe(limbo.message);
-    expect(limbo.messageIn('en')).toMatch(/^The target multiplier must be between \d+\.\d\dx and \d+\.\d\dx\.$/);
+    expect(limbo.messageIn('en')).toMatch(/^The target multiplier must be between [\d,]+\.\d\dx and [\d,]+\.\d\dx\.$/);
     expect(engineErr(() => ENGINES.dice.parseParams({ chance: 5 })).messageIn('zh-Hans')).toBe('胜率要是 10% 到 90% 之间的整数。');
     expect(engineErr(() => ENGINES.crash.parseParams({ target: 50 })).messageIn('en')).toBe('Auto cash-out must be between 1.01x and 19.99x.');
   });

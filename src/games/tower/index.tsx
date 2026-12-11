@@ -2,7 +2,7 @@
 // any time after the first floor; floor 9 collects automatically; a trap loses everything.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
+import { GameScreen, fmtMoney, payoutOf, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
 import type { GameAction } from '../../game-kit';
 import { TOWER_COLUMNS, TOWER_FLOORS, towerMultiplier } from '../../../shared/games/tower';
 import type { TowerView } from '../../../shared/games/tower';
@@ -144,7 +144,7 @@ export default function Game() {
   let caption = t('每層 4 格有 1 個陷阱，爬越高倍率越高');
   if (active) caption = floor === 0 ? t('選第 1 層的一格開始爬') : t('已爬 {n} 層 · 下一層 {mult}', { n: floor, mult: fmtMult(view?.next ?? TOP_MULT) });
   else if (phase === 'done' && view) {
-    const payout = t('回購 {amount} USDT', { amount: fmtMoney(round.round?.card?.buyback ?? bet.amount * mult) });
+    const payout = t('回購 {amount} USDT', { amount: fmtMoney(round.round?.card?.buyback ?? payoutOf(bet.amount, mult)) });
     if (lost) caption = t('第 {n} 層踩到陷阱', { n: view.hitFloor! + 1 });
     else if (view.floor >= TOWER_FLOORS) caption = t('{n} 層登頂 · {payout}', { n: TOWER_FLOORS, payout });
     else caption = t('爬了 {n} 層 · {payout}', { n: view.floor, payout });
@@ -202,7 +202,7 @@ export default function Game() {
         { label: t('隨機選一格'), tone: 'secondary', onPress: () => void pick(Math.floor(Math.random() * TOWER_COLUMNS)), disabled: busy },
         {
           label: floor < 1 ? t('先爬一層') : t('領取 {mult}', { mult: fmtMult(mult) }),
-          detail: floor < 1 ? undefined : t('回購 {amount} USDT', { amount: fmtMoney(bet.amount * mult) }),
+          detail: floor < 1 ? undefined : t('回購 {amount} USDT', { amount: fmtMoney(payoutOf(bet.amount, mult)) }),
           tone: 'success',
           onPress: () => void cashout(),
           disabled: busy || floor < 1,

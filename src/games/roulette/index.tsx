@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { RouletteBet, RouletteView } from '../../../shared/games/roulette';
 import { betChance, betCovers, betLabel, betPay, colorOf, sameBet } from '../../../shared/games/roulette';
-import { fmtMoney, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
 import { NumberSheet } from './NumberSheet';
 import { RouletteWheel } from './RouletteWheel';
 import type { RouletteWheelHandle } from './RouletteWheel';
@@ -142,7 +142,7 @@ export default function RouletteGame() {
                 key: showResult.id,
                 mult: showResult.view.mult,
                 caption: showResult.view.win
-                  ? t('押{bet} · 回購 {amount}', { bet: betName(choice), amount: fmtMoney(bet.amount * showResult.view.mult) })
+                  ? t('押{bet} · 回購 {amount}', { bet: betName(choice), amount: fmtMoney(payoutOf(bet.amount, showResult.view.mult)) })
                   : t('押{bet} · 沒有中', { bet: betName(choice) }),
               }}
             />
@@ -215,7 +215,7 @@ export default function RouletteGame() {
             label: t('開始'),
             onPress: () => void play(),
             disabled: running || !bet.valid,
-            detail: t('押{bet} · 中了回購 {amount}', { bet: betName(choice), amount: fmtMoney(bet.amount * pay) }),
+            detail: t('押{bet} · 中了回購 {amount}', { bet: betName(choice), amount: fmtMoney(payoutOf(bet.amount, pay)) }),
           },
         ]}
         roundActive={running}

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { WheelView } from '../../../shared/games/wheel';
 import { WHEEL_GEOMETRY, WHEEL_ODDS } from '../../../shared/games/wheel';
-import { fmtMoney, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
+import { fmtMoney, payoutOf, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
 import { pegTick, whoosh } from '../_shared/audio';
 import { ResultBadge } from '../_shared/ResultBadge';
 import type { ResultInfo } from '../_shared/ResultBadge';
@@ -103,7 +103,7 @@ export default function WheelGame() {
     else rig.jump(r.view.at);
     if (!alive.current) return;
     setLanded(r.view.segment);
-    setResult({ key: r.play.id, mult: r.view.mult, caption: r.view.mult > 0 ? t('回購 {amount}', { amount: fmtMoney(bet.amount * r.view.mult) }) : t('沒有中') });
+    setResult({ key: r.play.id, mult: r.view.mult, caption: r.view.mult > 0 ? t('回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, r.view.mult)) }) : t('沒有中') });
     await sleep(full ? 650 : 200);
     if (!alive.current) return;
     await round.finish(r);
@@ -141,7 +141,7 @@ export default function WheelGame() {
     <GameScreen
       gameId="wheel"
       stage={stage}
-      actions={[{ label: t('開始'), onPress: () => void play(), disabled: running || !bet.valid, detail: t('最高回購 {amount}', { amount: fmtMoney(bet.amount * 50) }) }]}
+      actions={[{ label: t('開始'), onPress: () => void play(), disabled: running || !bet.valid, detail: t('最高回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, 50)) }) }]}
       roundActive={running}
       rules={<Rules />}
     />
