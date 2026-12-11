@@ -17,6 +17,7 @@
 - 12/11 其他上線（同一天稍早）：音效修好（第一次點擊解鎖、按鈕輕點擊聲）、電腦版收成置中手機欄位、搜尋框藍框、火箭領取一按就結算、猜大小加「跳過這張牌」、遊戲名稱拿掉開卡／開箱。
 - 12/11 使用者已自己測過 13 款遊戲、紙牌深色、全站，**第四節 1、2、4（除了真手機錢包）不用再做**。內部整理（3、5、6、7）已完成：共用模組搬到 `src/games/_shared/`、開站改直接 `POST /api/session`（不再有 401）、刪掉 `legacy/` 與指向舊 token 的腳本、README／README-DESIGN 重寫。全站程式審查的 3 個 must_fix 已修：別的網站送來的寫入一律 403（避免換掉訪客 cookie）、動作帶步數（`step`，局面變了回 409 ROUND_CHANGED 並重建畫面）、火箭舊局的等待回應不會蓋掉新局。另修猜大小跳過次數猜對後歸零、4 款 RTP 標示改成精確值。
 - 12/11 首頁加「用錢包登入」卡（訪客才看到）：MetaMask、Trust、OKX、Coinbase、Bitget、Binance 六個 Logo；瀏覽器有錢包就直接簽名登入，手機沒有就跳到該錢包 App 打開本站（網址帶 `?login=<id>`，進去後自動請你簽名）；Binance 沒有官方跳轉連結，改成提示複製網址。程式在 `src/pages/wallets.ts`、`LoginCard.tsx`。以上 12/11 正式站部署 558279db。
+- 12/11 **測試網儲值／提領已上線**（網站 ab02bdf5、排程 Worker `gacha-dapp-money`）：說明在 `docs/money/README.md`。測試幣地址在 `contracts/test-tokens/addresses.json`。下一步：使用者用自己的 OKX 錢包實測；之後做正式網小額內測（另開一套、只開放使用者錢包 0x44ce90098aE2Dc3888306AE4f874F7A88895162D、新的出款錢包、正式網 USDT）。
 
 ## 二、已完成（commit）
 
