@@ -45,7 +45,7 @@
 - 後端：`server/admin.ts`（`requireAdmin` 改成非同步並加上錯金鑰限速；`adminAudit`）、`server/admin-routes.ts`（掛路由）、`server/admin-stats.ts`（總覽、趨勢、遊戲）、`server/admin-players.ts`（玩家、玩家資料、即時動態）、`server/admin-system.ts`（系統）。
 - 效能：`plays.id` 開頭是時間，時間範圍都用 `id >= timePrefix(...)`；`migrations/0009_admin_indexes.sql` 加了涵蓋這些統計欄位的 `plays_admin` 索引，以及玩家排序用的 `accounts_wagered`、`accounts_net`。「最近有玩」只看最近 2 萬局裡的玩家。
 - 前端：`admin.html` ＋ `src/admin/`（`main.tsx` 入口、`App.tsx` 外殼與登入、`api.ts` 金鑰與 30 秒更新、`pages/*` 六頁、`charts/` 自己畫的 SVG：柱狀圖與返還率小圖）。共用 `src/styles/tokens.css` 和 `src/ui/` 元件；後台只有繁體中文（`pin-locale.ts` 讓 UI 元件不跟著玩家選的語言翻譯）。
-- 打包：`npm run build` 先打包遊戲，再用 `vite.admin.config.ts` 另外打包後台到同一個 `dist/`（`dist/admin.html`）。分開打包是為了讓玩家的程式和樣式完全不含後台，也不和後台共用檔案。`public/_redirects` 把 `/admin`、`/admin/*` 指到 `admin.html`；開發時 `vite.config.ts` 的 `adminPage()` 做一樣的事。
+- 打包：`npm run build` 先打包遊戲，再用 `vite.admin.config.ts` 另外打包後台到同一個 `dist/`（`dist/admin.html`）。分開打包是為了讓玩家的程式和樣式完全不含後台，也不和後台共用檔案。Cloudflare Pages 自動把 `/admin` 對到 `admin.html`，`public/_redirects` 再把 `/admin/*` 指到 `/admin`（不能寫成 `/admin.html`，會無限轉址）；開發時 `vite.config.ts` 的 `adminPage()` 做一樣的事。
 - 測試：`test/admin.test.ts`（沒金鑰／錯金鑰 403、10 次後鎖 10 分鐘、各端點數字、資金安全度）。截圖：`node scripts/admin-shoot.mjs [網址] [輸出資料夾] [金鑰]`。
 
 ## 本機跑起來
