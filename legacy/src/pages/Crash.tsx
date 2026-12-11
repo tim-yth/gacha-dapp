@@ -6,16 +6,7 @@ import { crashPoint } from '../data';
 import { sfx } from '../sound';
 
 /** 火箭開箱：爆點分布 P(爆點 > x) = 0.99 / x（上限 20x），任意時刻領取期望值都是 0.99x。
- *  火箭沿倍率曲線上升（有尾焰、煙霧軌跡），爆掉時爆炸，領取時收尾。
- *
- *  結算必須是原子性的：領取 / 爆掉只能結算一次、立即結算。
- *  舊版 bug：cashOut 只把狀態改成 done，真正的 openPack 卻延遲 500ms，
- *  且沒有 settled 守衛、timer.current 也沒有清成 null。500ms 空窗期內
- *  使用者可以點「再開一局」開新局（舊的 openPack 隨後還是會扣款），
- *  或在 React 還沒 re-render 前連點兩次，同一局被扣兩次；
- *  爆點 tick 和領取點在同一個 100ms 視窗內也可能各排一次 openPack。
- *  修正：用 settledRef 當唯一結算鎖，領取用 multRef.current（最新倍率，
- *  不是可能落後一個 render 的 state），結算立即呼叫 openPack，不再延遲。 */
+ *  火箭沿倍率曲線上升（有尾焰、煙霧軌跡），爆掉時爆炸，領取時收尾。 */
 export default function Crash() {
   const { connected, balance, openPack, soundOn } = useStore();
   const [amount, setAmount] = useState(10);
@@ -27,17 +18,8 @@ export default function Crash() {
   const histRef = useRef<number[]>([1]);
   const cpRef = useRef(2);
   const multRef = useRef(1);
-  const statusRef = useRef<'idle' | 'flying' | 'done'>('idle');
-  const settledRef = useRef(false);
 
-  function stopTimer() {
-    if (timer.current !== null) {
-      window.clearInterval(timer.current);
-      timer.current = null;
-    }
-  }
-
-  useEffect(() => () => { stopTimer(); }, []);
+  useEffect(() => () => { if (timer.current) window.clearInterval(timer.current); }, []);
   useEffect(() => {
     if (status === 'flying') histRef.current = [...histRef.current.slice(-119), mult];
     if (status === 'idle') histRef.current = [1];
@@ -54,52 +36,35 @@ export default function Crash() {
   const play = (n: Parameters<typeof sfx>[0]) => { if (soundOn) sfx(n); };
 
   function start() {
-    if (statusRef.current === 'flying') return;
-    stopTimer();
-    settledRef.current = false;
+    if (balance < amount) { setMsg('USDT 餘額不足。'); return; }
     cpRef.current = crashPoint();
     multRef.current = 1;
-    setMult(1);
-    statusRef.current = 'flying';
-    setStatus('flying');
-    setExploded(false);
+    setMult(1); setStatus('flying'); setExploded(false);
     setMsg('火箭升空！');
     play('rocket');
     timer.current = window.setInterval(() => {
-      if (settledRef.current) { stopTimer(); return; }
       const next = Math.round((multRef.current * 1.05 + 0.01) * 100) / 100;
       multRef.current = next;
       setMult(next);
       if (next >= cpRef.current) {
-        // 爆掉：先上鎖再結算，避免同視窗內的領取也排一次 openPack。
-        settledRef.current = true;
-        stopTimer();
-        statusRef.current = 'done';
+        if (timer.current) window.clearInterval(timer.current);
         setStatus('done');
         setExploded(true);
         play('crash');
         setMsg('火箭在 ' + cpRef.current.toFixed(2) + 'x 爆掉了，沒領取，回購 0 USDT。');
-        openPack('火箭開箱', amount, 0, '爆點 ' + cpRef.current.toFixed(2) + 'x，未領取');
+        window.setTimeout(() => openPack('火箭開箱', amount, 0, '爆點 ' + cpRef.current.toFixed(2) + 'x，未領取'), 600);
       }
     }, 100);
   }
 
   function cashOut() {
-    // 第一道防線：不是飛行中，或已經結算過，直接忽略（連點也只算一次）。
-    if (statusRef.current !== 'flying' || settledRef.current) return;
-    settledRef.current = true;
-    stopTimer();
-    statusRef.current = 'done';
+    if (timer.current) window.clearInterval(timer.current);
     setStatus('done');
     play('cashout');
-    // 用 multRef.current，不用 state 的 mult：state 可能落後一個 render，
-    // 且點下去當下 interval 可能正好又推了一個 tick。
-    const m = multRef.current;
+    const m = mult;
     const back = Math.round(amount * m * 100) / 100;
     setMsg('在 ' + fmtMult(m) + ' 領取！回購 ' + fmtMoney(back) + ' USDT，正在開卡盒…');
-    // 立即結算，不再 setTimeout 500ms：空窗期就是「點了沒反應、
-    // 以為沒點到又點一次、甚至點到再開一局」的原因。
-    openPack('火箭開箱', amount, m, m.toFixed(2) + 'x 領取');
+    window.setTimeout(() => openPack('火箭開箱', amount, m, m.toFixed(2) + 'x 領取'), 500);
   }
 
   const pts = histRef.current;
