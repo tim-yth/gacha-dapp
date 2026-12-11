@@ -1,0 +1,93 @@
+// Home page login card for guests: tap a wallet's logo to sign in with it (all six logos stay visible).
+// If the wallet is in this browser it connects right away; on a phone without it,
+// StarBox opens inside that wallet's app, which then asks to sign in by itself.
+import { useEffect, useRef, useState } from 'react';
+import { Icon } from '../ui/icons';
+import { showBanner } from '../ui/feedback';
+import { useAccount } from '../api/account';
+import { bumpData } from '../lib/data';
+import { haptic } from '../lib/haptics';
+import { isPhone, KNOWN, openInWallet, signInErrorText, signInWithWallet, STEP_TEXT, takeLoginRequest, useDetectedWallets } from './wallets';
+import type { Detected, Known, SignInStep } from './wallets';
+
+interface Tile {
+  key: string;
+  name: string;
+  icon: string;
+  detected?: Detected;
+  known?: Known;
+}
+
+export function LoginCard() {
+  const { status, account } = useAccount();
+  const guest = status === 'ready' && account?.kind === 'guest';
+  const detected = useDetectedWallets(guest);
+  const [step, setStep] = useState<SignInStep | null>(null);
+  const busy = useRef(false);
+  const [request] = useState(takeLoginRequest);
+  const requestDone = useRef(false);
+
+  const tiles: Tile[] = [
+    ...KNOWN.map((k) => ({ key: k.id, name: k.short, icon: k.icon, known: k, detected: detected.find((d) => d.known === k.id) })),
+    ...detected.filter((d) => !d.known).map((d) => ({ key: d.id, name: d.name, icon: d.icon, detected: d })),
+  ];
+
+  const login = async (w: Detected) => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const signedIn = await signInWithWallet(w, setStep);
+      haptic('success');
+      bumpData();
+      showBanner({ title: '錢包已連接', subtitle: signedIn.displayName, tone: 'win', icon: 'wallet', iconColor: 'var(--tint)' });
+    } catch (e) {
+      haptic('error');
+      showBanner({ title: signInErrorText(e), tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
+    } finally {
+      busy.current = false;
+      setStep(null);
+    }
+  };
+
+  const tap = (t: Tile) => {
+    haptic('light');
+    if (t.detected) void login(t.detected);
+    else if (t.known) void openInWallet(t.known, '/');
+  };
+
+  // Opened from our link inside a wallet app (?login=<id>): ask to sign in right away.
+  useEffect(() => {
+    if (!request || requestDone.current || !guest || detected.length === 0) return;
+    requestDone.current = true;
+    void login(detected.find((d) => d.known === request) ?? detected[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request, guest, detected]);
+
+  if (!guest) return null;
+  return (
+    <div className="pg-section">
+      <section className="login-card" aria-label="用錢包登入">
+        <div className="login-head">
+          <span className="login-icon">
+            <Icon name="wallet" size={22} weight={2} />
+          </span>
+          <div className="login-text">
+            <div className="t-headline">用錢包登入</div>
+            <div className="t-footnote t-2" role="status">
+              {step ? STEP_TEXT[step] : '換手機也能接著玩。登入只要簽名確認，不會花任何費用。'}
+            </div>
+          </div>
+        </div>
+        <div className="login-wallets" role="list">
+          {tiles.map((t) => (
+            <button key={t.key} type="button" role="listitem" className="login-wallet" data-press="soft" disabled={step !== null} onClick={() => tap(t)}>
+              <span className="login-logo">{t.icon ? <img src={t.icon} alt="" width={36} height={36} /> : <Icon name="wallet" size={26} />}</span>
+              <span className="login-name">{t.name}</span>
+            </button>
+          ))}
+        </div>
+        {isPhone() && !detected.length ? <div className="login-foot t-caption1 t-2">點了會跳到錢包 App，在裡面確認登入。</div> : null}
+      </section>
+    </div>
+  );
+}

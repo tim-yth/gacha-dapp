@@ -1,4 +1,4 @@
-// 首頁（Today + Wallet）: balance card, sell-back reminder, featured game,
+// 首頁（Today + Wallet）: wallet login (guests), balance card, sell-back reminder, featured game,
 // category shelves, recent big wins (real data only).
 import { useState } from 'react';
 import { Page } from '../app/Page';
@@ -19,6 +19,7 @@ import { fmtCountdown, fmtLongDate, fmtMoney, fmtMult, fmtSigned } from '../lib/
 import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
 import { DepositSheet } from './DepositSheet';
+import { LoginCard } from './LoginCard';
 import { ConnectionError, GameShelf, SectionTitle, openGame } from './parts';
 
 const FEATURED = GAMES.filter((g) => g.featured);
@@ -58,6 +59,9 @@ export default function Home() {
   return (
     <Page title="今天" large eyebrow={fmtLongDate(now)} accessory={<AccountButton />}>
       <div className="pg-stack">
+        {/* guests: sign in with a wallet */}
+        <LoginCard />
+
         {/* balance */}
         <div className="pg-section">
           <div className="balance-card">

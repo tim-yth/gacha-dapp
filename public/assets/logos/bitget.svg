@@ -1,0 +1,7 @@
+<!-- Bitget Wallet logo. Source: react-web3-icons (MIT, paths unchanged). Trademark belongs to Bitget Wallet. Do not recolor or redraw. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <g transform="scale(.25)">
+    <rect width="256" height="256" fill="#001F29" rx="60"/>
+    <path fill="#00F0FF" d="M106.38 37.61H75.36c-6.27 0-8.63 7.88-3.96 12.54l70.6 70.6c2.2 2.02 3.57 4.2 3.62 7.1-.05 2.88-1.42 5.07-3.62 7.09l-70.6 70.6c-4.67 4.66-2.31 12.53 3.96 12.53 10.37.02 20.68.01 31.02 0h15.54c6.8 0 10.84-3.63 14.47-7.25l63.67-63.67c5.08-5.09 9.63-11.83 9.56-19.3.06-7.47-4.48-14.22-9.56-19.3l-63.67-63.67c-3.63-3.63-7.67-7.26-14.47-7.26z"/>
+  </g>
+</svg>
