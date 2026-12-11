@@ -51,6 +51,8 @@ export interface PlayRow {
   nonce: number;
   started_at: number;
   settled_at: number | null;
+  /** Player actions applied so far. */
+  steps: number;
   server_seed_hash: string;
   revealed_seed: string | null;
 }
@@ -59,7 +61,6 @@ export interface PlayRow {
 export interface PlayStateRow extends PlayRow {
   state_json: string;
   rng_cursor: number;
-  steps: number;
   ends_at: number | null;
   server_seed: string;
 }
@@ -82,7 +83,7 @@ export interface CardRow {
 
 export const PLAY_SELECT = `SELECT p.id, p.account_id, p.game, p.amount_cents, p.stake_units, p.stake_cents, p.params_json,
   p.view_json, p.actions_json, p.status, p.payout_cents, p.mult, p.summary, p.seed_id, p.client_seed, p.nonce,
-  p.started_at, p.settled_at, s.server_seed_hash, CASE WHEN s.status = 'revealed' THEN s.server_seed END AS revealed_seed
+  p.started_at, p.settled_at, p.steps, s.server_seed_hash, CASE WHEN s.status = 'revealed' THEN s.server_seed END AS revealed_seed
   FROM plays p JOIN seeds s ON s.id = p.seed_id`;
 
 export const PLAY_STATE_SELECT = `SELECT p.id, p.account_id, p.game, p.amount_cents, p.stake_units, p.stake_cents, p.params_json,

@@ -44,8 +44,9 @@ export const logoutSession = () => api.post<OkResponse>('/api/auth/logout');
 export const startRound = <V = unknown>(game: GameId, req: StartRoundRequest, signal?: AbortSignal) =>
   api.post<RoundResponse<V>>(`/api/games/${seg(game)}/start`, req, signal);
 
-export const actRound = <V = unknown>(playId: string, action: unknown, signal?: AbortSignal) =>
-  api.post<RoundResponse<V>>(`/api/plays/${seg(playId)}/act`, { action }, signal);
+/** `step`: play.steps of the round on screen, so a round that moved on meanwhile is refused (409 ROUND_CHANGED). */
+export const actRound = <V = unknown>(playId: string, action: unknown, step?: number, signal?: AbortSignal) =>
+  api.post<RoundResponse<V>>(`/api/plays/${seg(playId)}/act`, { action, step }, signal);
 
 /** Time-based games (crash): long-polls up to ~55 s; returns the round still active when it timed out — call again. */
 export const waitRound = <V = unknown>(playId: string, signal?: AbortSignal) =>

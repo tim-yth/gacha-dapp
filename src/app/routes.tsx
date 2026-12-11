@@ -1,9 +1,10 @@
 // URL → page. Tab roots load with the app; deeper pages and games load on demand.
 import { Suspense, lazy } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { ActivityIndicator } from '../ui/Button';
 import { isGameId } from '../../shared/catalog';
 import { GAME_SCREENS } from '../games/registry';
+import { useGameScreenKey } from '../game-kit/resync';
 import Home from '../pages/Home';
 import Games from '../pages/Games';
 import Search from '../pages/Search';
@@ -34,6 +35,11 @@ function L({ children }: { children: ReactNode }) {
 /** Full-screen routes hide the tab bar (games). */
 export function isFullScreen(path: string): boolean {
   return /^\/games\/[a-z]+$/.test(path) || path === '/kit/game';
+}
+
+/** A game screen, rebuilt from the server when its round moved on elsewhere (see resyncGameScreen). */
+function GameHost({ Screen }: { Screen: ComponentType }) {
+  return <Screen key={useGameScreenKey()} />;
 }
 
 export function renderRoute(path: string): ReactNode {
@@ -90,7 +96,7 @@ export function renderRoute(path: string): ReactNode {
     const Screen = GAME_SCREENS[g[1]];
     return (
       <L>
-        <Screen />
+        <GameHost Screen={Screen} />
       </L>
     );
   }

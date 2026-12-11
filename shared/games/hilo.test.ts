@@ -204,4 +204,19 @@ describe('hilo skip', () => {
     expect(s.view.skipsLeft).toBe(0);
     expect(() => engine.act!(rng, s.state, { type: 'skip' })).toThrow();
   });
+
+  it('keeps counting skips after a correct guess', async () => {
+    const { engine, HILO_MAX_SKIPS } = await import('./hilo');
+    const { createRng } = await import('../fair');
+    let checked = 0;
+    for (let n = 0; n < 60 && checked < 3; n++) {
+      const rng = createRng('skip-win', 'c', n);
+      let s = engine.act!(rng, engine.start(rng, {}).state, { type: 'skip' });
+      s = engine.act!(rng, s.state, { type: s.view.card.rank <= 7 ? 'hi' : 'lo' });
+      if (s.done || s.view.history.at(-1)?.result !== 'win') continue;
+      expect(s.view.skipsLeft).toBe(HILO_MAX_SKIPS - 1);
+      checked++;
+    }
+    expect(checked).toBe(3);
+  });
 });

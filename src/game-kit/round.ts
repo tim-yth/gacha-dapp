@@ -15,6 +15,7 @@ import { getSettings } from '../lib/settings';
 import { bumpData } from '../lib/data';
 import { betError, betLimits, getBet } from './bet';
 import { revealCard } from './reveal';
+import { resyncGameScreen } from './resync';
 import type { RoundApi } from './types';
 
 function errorBanner(message: string) {
@@ -97,8 +98,12 @@ export function useRound<V>(gameId: GameId): RoundApi<V> {
 
   const setRound = useCallback((r: RoundResponse<V> | null, force = false) => {
     const cur = roundRef.current;
-    // Never let a late "still active" response overwrite a settled round.
-    if (!force && r && cur && r.play.id === cur.play.id && cur.done && !r.done) return;
+    if (!force && r && cur) {
+      // A late answer about another round (e.g. the last crash round's wait) never replaces the one on screen,
+      if (r.play.id !== cur.play.id) return;
+      // and a late "still active" one never overwrites a settled round.
+      if (cur.done && !r.done) return;
+    }
     roundRef.current = r;
     if (alive.current) setRoundState(r);
   }, []);
@@ -133,6 +138,7 @@ export function useRound<V>(gameId: GameId): RoundApi<V> {
         const body = e.body as ApiError | null;
         if ((e.code === 'ROUND_ACTIVE' || e.code === 'ROUND_OVER') && body?.round) setRound(body.round as RoundResponse<V>, true);
         errorBanner(e.code === 'ROUND_ACTIVE' ? '這款遊戲還有一局沒結束，先把它完成' : e.message);
+        if (e.code === 'ROUND_CHANGED') resyncGameScreen();
       } else if (e instanceof Error && e.message) errorBanner(e.message);
     },
     [setRound],
@@ -180,7 +186,7 @@ export function useRound<V>(gameId: GameId): RoundApi<V> {
       if (!cur) return Promise.reject(new Error('目前沒有進行中的局'));
       // Not blocked by an in-flight wait(): crash cash-outs must go out immediately.
       return tracked(async () => {
-        const r = await actRound<V>(cur.play.id, action);
+        const r = await actRound<V>(cur.play.id, action, cur.play.steps);
         setRound(r);
         return r;
       });

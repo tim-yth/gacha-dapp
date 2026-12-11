@@ -69,8 +69,32 @@ function idParam(c: C): string {
   return id;
 }
 
+/** ActRequest.step: optional (older pages don't send it), otherwise a whole number ≥ 0. */
+function parseStep(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 0) fail(400, 'BAD_INPUT', MSG.badJson);
+  return raw;
+}
+
 async function limitRounds(c: C, accountId: string): Promise<void> {
   await enforce(c.env.DB, 'round', accountId, LIMITS.roundRequests, c.var.deps.now(), MSG.rateLimited);
+}
+
+/** A write sent by another site (a form or script posting to the API from elsewhere — it could
+ *  swap or clear a guest's session cookie). Browsers say where a request comes from in
+ *  Sec-Fetch-Site, older ones in Origin; requests without either aren't from a browser page. */
+function crossSite(c: C): boolean {
+  const m = c.req.method;
+  if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return false;
+  const site = c.req.header('sec-fetch-site');
+  if (site) return site !== 'same-origin' && site !== 'none';
+  const origin = c.req.header('origin');
+  if (!origin) return false;
+  try {
+    return new URL(origin).host !== new URL(c.req.url).host;
+  } catch {
+    return true; // Origin: null
+  }
 }
 
 export function createApp(overrides: Partial<Deps> = {}) {
@@ -80,6 +104,7 @@ export function createApp(overrides: Partial<Deps> = {}) {
   app.use('*', async (c, next) => {
     c.set('deps', deps);
     c.header('cache-control', 'no-store');
+    if (crossSite(c)) fail(403, 'FORBIDDEN', MSG.crossSite);
     await next();
   });
 
@@ -144,7 +169,7 @@ export function createApp(overrides: Partial<Deps> = {}) {
     const account = await requireAccount(c);
     const body = await readBody(c);
     await limitRounds(c, account.id);
-    return c.json(await advanceRound(c, account.id, id, body.action, 'player'));
+    return c.json(await advanceRound(c, account.id, id, body.action, 'player', parseStep(body.step)));
   });
 
   app.get('/plays/:id/wait', async (c) => {

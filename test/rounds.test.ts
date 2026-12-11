@@ -208,6 +208,35 @@ describe('multi-step rounds', () => {
     await expectLedgerConsistent(h.db, acct.id);
   });
 
+  it('an action based on an older step is refused with the current round', async () => {
+    const p = h.client();
+    const acct = await p.boot();
+    const s = await p.post('/api/games/blackjack/start', { amount: 1, params: {} });
+    const id = s.body.play.id;
+    expect(s.body.play.steps).toBe(0);
+    const hit = await p.post(`/api/plays/${id}/act`, { action: { type: 'hit' }, step: 0 });
+    expect(hit.status).toBe(200);
+    if (hit.body.done) return; // busted on the first hit: nothing left to test with this deal
+    expect(hit.body.play.steps).toBe(1);
+    // the same tap again (its answer was lost): the round is at step 1 now
+    const before = await row(h.db, 'SELECT steps, stake_cents, state_json, actions_json FROM plays WHERE id = ?', id);
+    const again = await p.post(`/api/plays/${id}/act`, { action: { type: 'hit' }, step: 0 });
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('ROUND_CHANGED');
+    expect(again.body.round.play).toMatchObject({ id, steps: 1 });
+    expect(again.body.round.view).toEqual(hit.body.view);
+    expect(await row(h.db, 'SELECT steps, stake_cents, state_json, actions_json FROM plays WHERE id = ?', id)).toEqual(before);
+    // the right step, or no step at all (pages from before this check), still work
+    expect((await p.post(`/api/plays/${id}/act`, { action: { type: 'stand' }, step: 1 })).status).toBe(200);
+    const over = await p.post(`/api/plays/${id}/act`, { action: { type: 'stand' }, step: 2 });
+    expect([over.status, over.body.error.code]).toEqual([409, 'ROUND_OVER']);
+    expect((await p.post(`/api/plays/${id}/act`, { action: { type: 'stand' }, step: -1 })).status).toBe(400);
+    const s2 = await p.post('/api/games/blackjack/start', { amount: 1, params: {} });
+    expect((await p.post(`/api/plays/${s2.body.play.id}/act`, { action: { type: 'stand' }, step: 'x' })).status).toBe(400);
+    expect((await p.post(`/api/plays/${s2.body.play.id}/act`, { action: { type: 'stand' } })).status).toBe(200);
+    await expectLedgerConsistent(h.db, acct.id);
+  });
+
   it('concurrent actions are applied one at a time', async () => {
     const p = h.client();
     await p.boot();

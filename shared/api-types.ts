@@ -14,6 +14,7 @@ export type ErrorCode =
   | 'INSUFFICIENT_FUNDS' // 402
   | 'ROUND_ACTIVE' // 409: finish the active round of this game first (body.round has it)
   | 'ROUND_OVER' // 409: action on a finished round
+  | 'ROUND_CHANGED' // 409: the round moved on since the step the action was based on (body.round has it)
   | 'NOT_FOUND' // 404
   | 'LIMIT' // 400: amount outside min/max or max payout exceeded
   | 'RATE_LIMITED' // 429
@@ -28,7 +29,7 @@ export type ErrorCode =
 export interface ApiError {
   ok: false;
   error: { code: ErrorCode; message: string };
-  /** ROUND_ACTIVE / ROUND_OVER: the round in question (resume or show it). */
+  /** ROUND_ACTIVE / ROUND_OVER / ROUND_CHANGED: the round in question (resume or show it). */
   round?: RoundResponse;
   /** COOLDOWN: when the faucet can be claimed again. */
   nextClaimAt?: number;
@@ -104,6 +105,8 @@ export interface PlayDTO {
   stake: number;
   params: unknown;
   status: 'active' | 'settled';
+  /** Player actions applied so far. Send it back with the next action (ActRequest.step). */
+  steps: number;
   /** Payout ÷ stake, 2 decimals; null while active. */
   mult: number | null;
   /** Buyback value of the minted card (= amount × payoutMult); null while active. */
@@ -151,7 +154,11 @@ export interface RoundResponse<V = unknown> {
 }
 
 export interface StartRoundRequest { amount: number; params: unknown }
-export interface ActRequest { action: unknown }
+export interface ActRequest {
+  action: unknown;
+  /** play.steps of the round the player was looking at; a round that has moved on since answers 409 ROUND_CHANGED. */
+  step?: number;
+}
 export interface ActiveRoundsResponse<V = unknown> { ok: true; rounds: RoundResponse<V>[] }
 
 // ---------- cards, history, fairness, wallet ----------

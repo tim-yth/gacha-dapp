@@ -2,7 +2,7 @@
 // bounce per row (one float each: < 0.5 = right) and lands in slot = number of rights.
 // Payout = plinkoTable(rows, risk)[slot]. Tables are calibrated as legacy: base table → risk
 // shaping (low pulls toward 1, high pushes outward) → clamp to [0.1, 20] → scale so the binomial
-// expectation is 0.99 → round to the cent. Exact RTP 98.80%–99.08% depending on rows and risk.
+// expectation is 0.99 → round to the cent. Exact RTP 98.80%–99.05% depending on rows and risk.
 //
 // Legacy bug fixed: the 8-row base had 11 values (a 10-row table) while 8 rows only reach 9 slots,
 // so two labelled slots were unreachable and the paid table was lopsided (left edge 5.39x, right

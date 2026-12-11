@@ -2,6 +2,7 @@
 export { GameScreen } from './GameScreen';
 export { useBet, getBet, setBet } from './bet';
 export { useRound, finishRound } from './round';
+export { resyncGameScreen, useGameScreenKey } from './resync';
 export { revealCard, RevealHost } from './reveal';
 export type { RevealResult } from './reveal';
 export { CardFace, CardBack, CardThumb } from './CardFace';

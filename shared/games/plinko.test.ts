@@ -51,11 +51,11 @@ describe('plinko tables', () => {
     }
   });
 
-  it('exact RTP is within the advertised 98.80%–99.08% for all 9 combinations', () => {
+  it('exact RTP is within the advertised 98.80%–99.05% for all 9 combinations', () => {
     for (const rows of PLINKO_ROWS) for (const risk of PLINKO_RISKS) {
       const rtp = plinkoRtp(rows, risk);
       expect(rtp).toBeGreaterThanOrEqual(0.988 - 1e-9);
-      expect(rtp).toBeLessThanOrEqual(0.9908 + 1e-9);
+      expect(rtp).toBeLessThanOrEqual(0.9905 + 1e-9);
     }
   });
 });

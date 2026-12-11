@@ -77,6 +77,22 @@ describe('guest session', () => {
     expect((await p.get('/api/me')).status).toBe(401);
   });
 
+  it('refuses writes sent from another site (they could replace or clear the session cookie)', async () => {
+    const p = h.client();
+    const acct = await p.boot();
+    for (const headers of [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { origin: 'https://evil.example' }, { origin: 'null' }]) {
+      for (const path of ['/api/session', '/api/auth/logout', '/api/wallet/faucet']) {
+        const r = await p.post(path, {}, headers);
+        expect(r.status, `${path} ${JSON.stringify(headers)}`).toBe(403);
+        expect(r.body.error.code).toBe('FORBIDDEN');
+        expect(r.headers.get('set-cookie')).toBeNull();
+      }
+    }
+    expect((await p.get('/api/me', { 'sec-fetch-site': 'cross-site' })).status).toBe(200); // reads are fine
+    expect((await p.post('/api/session', {}, { 'sec-fetch-site': 'same-origin' })).body.account.id).toBe(acct.id);
+    expect((await p.post('/api/session', {}, { origin: 'http://localhost' })).body.account.id).toBe(acct.id);
+  });
+
   it('limits new guests per IP (30 per hour)', async () => {
     for (let i = 0; i < 30; i++) expect((await h.client('203.0.113.7').post('/api/session')).status).toBe(200);
     const r = await h.client('203.0.113.7').post('/api/session');

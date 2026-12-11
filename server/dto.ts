@@ -12,6 +12,7 @@ export function playDto(row: PlayRow): PlayDTO {
     stake: usdt(row.stake_cents),
     params: parseJson(row.params_json, null),
     status: row.status,
+    steps: row.steps,
     mult: settled ? (row.mult ?? 0) : null,
     payout: settled ? usdt(row.payout_cents ?? 0) : null,
     summary: settled ? row.summary : null,

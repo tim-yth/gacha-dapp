@@ -199,6 +199,7 @@ function act(rng: Rng, prev: HiloState, action: HiloAction): Step<HiloState, Hil
     level,
     history: push(prev.history, { code: next, guess, result: 'win', multC }),
     end: multC >= MAX_CENTS ? 'limit' : null,
+    skips: prev.skips, // the per-round skip limit counts across wins
   });
 }
 

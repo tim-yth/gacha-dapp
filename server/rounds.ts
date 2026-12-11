@@ -280,7 +280,7 @@ export async function startRound(c: C, accountId: string, game: GameId, body: Re
       id: playId, account_id: accountId, game, amount_cents: amountCents, stake_units: step.stakeUnits, stake_cents: stakeCents,
       params_json: paramsJson, view_json: viewJson, actions_json: '[]', status: settled ? 'settled' : 'active',
       payout_cents: settled?.payoutCents ?? null, mult: settled?.mult ?? null, summary: settled?.summary ?? null,
-      seed_id: seed.id, client_seed: seed.client_seed, nonce: seed.nonce, started_at: now, settled_at: settled ? now : null,
+      seed_id: seed.id, client_seed: seed.client_seed, nonce: seed.nonce, started_at: now, settled_at: settled ? now : null, steps: 0,
       server_seed_hash: seed.server_seed_hash, revealed_seed: null,
     };
     // A crash at 1.00x (or an instant target) is already over.
@@ -292,8 +292,10 @@ export async function startRound(c: C, accountId: string, game: GameId, body: Re
 
 // ---------- act / settle ----------
 
-/** Apply a player action ('player') or resolve a time-based round at its end time ('end'). */
-export async function advanceRound(c: C, accountId: string, playId: string, raw: unknown, mode: Mode): Promise<RoundResponse> {
+/** Apply a player action ('player') or resolve a time-based round at its end time ('end').
+ *  `expectStep`: the play.steps the player saw; if the round has moved on since (a retried
+ *  request whose answer was lost, another tab), refuse instead of acting on a state they never saw. */
+export async function advanceRound(c: C, accountId: string, playId: string, raw: unknown, mode: Mode, expectStep?: number): Promise<RoundResponse> {
   const db = c.env.DB;
   const deps = c.var.deps;
   if (mode === 'player' && encode(raw).length > MAX_JSON) fail(400, 'BAD_INPUT', MSG.badJson);
@@ -306,6 +308,9 @@ export async function advanceRound(c: C, accountId: string, playId: string, raw:
       // A late cash-out on a finished time-based round just gets the final result.
       if (mode === 'end' || timed) return roundFor(c, play);
       fail(409, 'ROUND_OVER', MSG.roundOver, { round: await roundFor(c, play) });
+    }
+    if (mode === 'player' && expectStep !== undefined && play.steps !== expectStep) {
+      fail(409, 'ROUND_CHANGED', MSG.roundChanged, { round: await roundFor(c, play) });
     }
     const engine = deps.engines[play.game];
     if (!engine.act || !engine.parseAction) fail(400, 'BAD_INPUT', '這款遊戲沒有其他動作。');
@@ -360,6 +365,7 @@ export async function advanceRound(c: C, accountId: string, playId: string, raw:
     const balanceCents = (results[results.length - 1].results[0] as { balance_cents: number }).balance_cents;
     const next: PlayRow = {
       ...play,
+      steps: play.steps + 1,
       stake_units: step.stakeUnits,
       stake_cents: stakeCents,
       view_json: viewJson,
