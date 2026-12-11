@@ -38,6 +38,9 @@ export interface GameScreenProps {
   /** Brightness of that scenery, so the floating title and buttons stay legible.
    *  Defaults to 'dark' when stageBackground is set, otherwise follows the theme. */
   stageTone?: 'light' | 'dark';
+  /** Highest multiplier the current settings can pay (games where the player picks it, e.g. limbo):
+   *  the amount is limited so the payout stays within the single-round cap, and the panel says so. */
+  maxPayoutMult?: number;
 }
 
 export interface BetState {

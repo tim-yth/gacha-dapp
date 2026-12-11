@@ -12,7 +12,7 @@
 - **WalletConnect**（Project ID fa76a3db6512681f3740e35ac0d0db85）：手機 Safari 登入保持；Trust 在測試網只能登入（沒有 BSC 測試網）；Coinbase 仍開 App 內瀏覽器。
 - **Telegram**（@llbbeettbot，擁有者 6093096032）：等待核准的提領附核准／拒絕按鈕、出款錢包不足、失敗／卡住、不明儲值、每日 9 點摘要、/status、/pending。
 
-**Cloudflare**：Pages `gacha-dapp`（secret：ADMIN_KEY、TELEGRAM_BOT_TOKEN、TELEGRAM_WEBHOOK_SECRET）；D1 `gacha-dapp-db`（migrations 0001–0007）＋ `gacha-dapp-db-preview`；排程 Worker `gacha-dapp-money`（wrangler.money.toml，每分鐘：出款→上鏈→通知；secret：HOT_WALLET_KEY、ANCHOR_KEY、TELEGRAM_BOT_TOKEN）。兩個 toml 的 MONEY/ANCHOR/NOTIFY 設定要一致。
+**Cloudflare**：Pages `gacha-dapp`（secret：ADMIN_KEY、TELEGRAM_BOT_TOKEN、TELEGRAM_WEBHOOK_SECRET）；D1 `gacha-dapp-db`（migrations 0001–0009）＋ `gacha-dapp-db-preview`；排程 Worker `gacha-dapp-money`（wrangler.money.toml，每分鐘：出款→上鏈→通知；secret：HOT_WALLET_KEY、ANCHOR_KEY、TELEGRAM_BOT_TOKEN）。兩個 toml 的 MONEY/ANCHOR/NOTIFY 設定要一致。
 **本機金鑰**（~/.config/gacha-dapp/，皆 600，絕不貼到對話）：admin-key、testnet-operator.key、testnet-player.key（自動測試用玩家）、testnet-anchor.key、telegram-bot-token、telegram-webhook-secret、walletconnect-project-id、backups/（每次遠端 migration 前的 D1 匯出）。
 **部署習慣**：有子代理在改檔時，用 `git worktree add /tmp/gd-deploy HEAD`＋symlink node_modules 從乾淨副本部署；遠端 migration 前先 `wrangler d1 export` 備份。commit 不加 Claude 署名。
 **使用者錢包**：0x44ce90098aE2Dc3888306AE4f874F7A88895162D（OKX；正式網約有 0.0067 BNB、準備約 10U 內測）。
@@ -22,6 +22,11 @@
 - **逐款數學漏洞審查**（三個子代理，報告 `docs/audit/A.md`、`B.md`、`C.md`）：派彩捨去後 25 款任何策略、參數、金額 RTP 都 < 100%。順手修：21 點新局不再接受舊單副牌 `{}`（`isLegacy`，舊局照舊驗算）、金流在 CHAIN_ID 與 MODE 不一致時不啟用（主網必須明寫 MODE=mainnet，避免測試額度可提領成真幣）、百家樂標示加「和 85.64%」、紅狗標示改 99.05%、猜大小最佳策略註解改 99.33%。
 - **林波上限** 20x → 1,000,000x（結果上限同步；32 位元亂數下最高 RTP 99.02%；目標絕不能超過約 4,200 萬倍）。目標可直接輸入、刻度跟著目標放大；單局最高賠付照舊限制可下金額。
 - **負責任博弈**（`server/limits.ts`、`migrations/0007_play_limits.sql`、`src/pages/Limits.tsx`、`src/lib/responsible.ts`、`test/limits.test.ts`）：第一次開局問 18 歲（伺服器 AGE_REQUIRED）；每日／每週下注與虧損上限（滾動 24h／7 天，降低立即生效、提高或取消等 24 小時，同批次防並發超限，加倍／分牌也算）；暫停 24h／7 天／30 天、自我排除 6 個月／1 年／永久（只能延長、不能縮短；期間仍可賣回卡片與提領）；遊戲時間提醒（關／15／30／60／120 分，預設 60）。帳戶 › 遊戲限制與暫停。
+
+**12/12 晚上完成**
+- **營運後台** `/admin`（React，`admin.html`＋`src/admin/`，另外打包 `vite.admin.config.ts`；API `server/admin-*.ts`、型別 `shared/admin-types.ts`、`test/admin.test.ts`、索引 migration 0009；說明 `docs/admin/README.md`）：總覽（淨賺、RTP、負債、資金安全度、趨勢圖、全站暫停）、遊戲（實際 vs 標示 RTP，偏離 3 個標準誤標紅）、玩家（搜尋、明細、限制設定）、資金（核准／拒絕提領）、即時動態、系統（上鏈、負責任博弈統計、稽核紀錄）。管理金鑰同一 IP 10 分鐘錯 10 次就鎖。
+- **卡片 72 小時自動賣回**（不再過期歸零）：`server/cards.ts` autoSellStatements／sweepExpiredCards，讀帳戶時與排程 Worker 每分鐘都會賣回；migration 0008 把舊的 expired 卡改回 escrow（正式站原本 0 張）。
+- **林波顯示最多可下**：`useBet(gameId, maxPayoutMult)`／`GameScreen maxPayoutMult`，金額超過單局上限時按鈕說明原因。
 
 **待辦（照優先序）**
 0. **（12/12 未解）用 WalletConnect 領測試 USDT／USDC 失敗**：使用者錢包冷卻已過、tBNB 足夠，所以不是冷卻或手續費。最可能是 WalletConnect 的連線裡沒有 BSC 測試網（97）：commit 為了讓 Trust 能連，把 56、1 也列為選填鏈（src/pages/walletconnect.ts chainIds），錢包若沒批准 97，交易會送到別條鏈或切換網路失敗。先請使用者給錯誤截圖，查 session 批准了哪些鏈（walletconnect.ts preferAppChain）；確認 OKX 透過 WalletConnect 是否支援 97；不支援時要明確提示「測試網請改用在錢包 App 裡打開星匣」。

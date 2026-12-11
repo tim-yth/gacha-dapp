@@ -47,10 +47,10 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3.2);
 
 export default function Game() {
   useLocale();
-  const bet = useBet('limbo');
+  const [target, setTarget] = useState(2);
+  const bet = useBet('limbo', target);
   const round = useRound<LimboView>('limbo');
   const full = useFullMotion();
-  const [target, setTarget] = useState(2);
   const [scale, setScale] = useState(100);
   const [phase, setPhase] = useState<'idle' | 'rolling' | 'done'>('idle');
   const [last, setLast] = useState<LimboView | null>(null);
@@ -212,6 +212,7 @@ export default function Game() {
   return (
     <GameScreen
       gameId="limbo"
+      maxPayoutMult={target}
       stage={stage}
       controls={
         <TargetSlider

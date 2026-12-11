@@ -29,18 +29,18 @@ export function playDto(row: PlayRow): PlayDTO {
   };
 }
 
-/** Escrow cards past their window read as expired even before the lazy update lands. */
+/** Escrow cards past their window are sold back automatically (server/cards.ts); until that lands they read as sold. */
 export function cardDto(row: CardRow, now: number): CardDTO {
-  const expired = row.status === 'escrow' && row.expires_at !== null && row.expires_at <= now;
+  const ended = row.status === 'escrow' && row.expires_at !== null && row.expires_at <= now;
   return {
     id: row.id,
     cardId: row.card_id,
     rarity: row.rarity,
     buyback: usdt(row.buyback_cents),
-    status: expired ? 'expired' : row.status,
+    status: ended ? 'sold' : row.status,
     obtainedAt: row.obtained_at,
     expiresAt: row.expires_at,
-    soldAt: row.sold_at,
+    soldAt: ended ? row.expires_at : row.sold_at,
     playId: row.play_id,
     game: row.game,
     stake: usdt(row.stake_cents),

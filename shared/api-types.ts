@@ -201,7 +201,8 @@ export interface CardDTO {
   rarity: Rarity;
   /** Buyback value (USDT). 0 = keepsake only. */
   buyback: number;
-  /** escrow = can be sold back until expiresAt; kept = player kept it; expired = buyback window passed. */
+  /** escrow = can be sold back until expiresAt, then sold back automatically; kept = no buyback value;
+   *  sold = sold back (by the player or automatically at expiresAt); expired = only on cards from before 2026-12-12. */
   status: CardStatus;
   obtainedAt: number;
   /** End of the buyback window (null when buyback is 0). */

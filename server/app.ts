@@ -8,7 +8,8 @@ import { isGameId } from '../shared/catalog';
 import * as crashModule from '../shared/games/crash';
 import { ENGINES } from '../shared/games/index';
 import { meResponse } from './accounts';
-import { adminReport, requireAdmin, setPaused } from './admin';
+import { adminAudit, adminReport, requireAdmin, setPaused } from './admin';
+import { mountAdminRoutes } from './admin-routes';
 import { logout, siweNonce, siweVerify } from './auth';
 import { cardSummary, keepCards, listCards, sellCards } from './cards';
 import { configDto, isPaused, LIMITS } from './config';
@@ -332,35 +333,42 @@ export function createApp(overrides: Partial<Deps> = {}) {
   // ---------- operator ----------
 
   app.get('/admin/money', async (c) => {
-    requireAdmin(c);
+    await requireAdmin(c);
     return c.json(await moneyReport(moneyCtx(c), c.env.HOT_WALLET_ADDRESS));
   });
 
   app.post('/admin/withdrawals/:id/approve', async (c) => {
-    requireAdmin(c);
-    const ok = await approveWithdrawal(moneyCtx(c), idParam(c));
+    await requireAdmin(c);
+    const id = idParam(c);
+    const ok = await approveWithdrawal(moneyCtx(c), id);
     if (!ok) fail(409, 'BAD_INPUT', '這筆提領不在等待確認的狀態。');
+    await adminAudit(c, 'withdrawal_approve', { withdrawal: id });
     return c.json({ ok: true });
   });
 
   app.post('/admin/withdrawals/:id/reject', async (c) => {
-    requireAdmin(c);
+    await requireAdmin(c);
     const body = await readBody(c);
     const reason = typeof body.reason === 'string' ? body.reason.slice(0, 200) : null;
-    const ok = await rejectWithdrawal(moneyCtx(c), idParam(c), reason);
+    const id = idParam(c);
+    const ok = await rejectWithdrawal(moneyCtx(c), id, reason);
     if (!ok) fail(409, 'BAD_INPUT', '這筆提領已經開始出款或已結束。');
+    await adminAudit(c, 'withdrawal_reject', { withdrawal: id, reason });
     return c.json({ ok: true });
   });
 
   app.get('/admin/report', async (c) => {
-    requireAdmin(c);
+    await requireAdmin(c);
     return c.json(await adminReport(c));
   });
 
   app.post('/admin/pause', async (c) => {
-    requireAdmin(c);
+    await requireAdmin(c);
     return c.json(await setPaused(c, await readBody(c)));
   });
+
+  // Operator dashboard reads (server/admin-routes.ts).
+  mountAdminRoutes(app);
 
   // ---------- Telegram (owner's buttons and commands, server/notify/webhook.ts) ----------
 

@@ -84,7 +84,7 @@ export function CardSheet({ card: cardIn, def: defIn, owned, onClose }: { card?:
                 <Row title={t('回購價')} detail={<span className="t-num">{fmtMoney(card.buyback)} USDT</span>} />
                 <Row title={t('倍率')} detail={<span className="t-num" style={{ color: card.mult > 1 ? 'var(--win)' : undefined }}>{fmtMult(card.mult)}</span>} />
                 <Row title={t('狀態')} detail={t(STATUS_LABEL[card.status])} />
-                {canSell && card.expiresAt ? <Row title={t('剩餘時間')} detail={<span className="t-num">{fmtCountdown(card.expiresAt - now)}</span>} /> : null}
+                {canSell && card.expiresAt ? <Row title={t('自動賣回倒數')} detail={<span className="t-num">{fmtCountdown(card.expiresAt - now)}</span>} /> : null}
                 <Row title={t('取得時間')} detail={fmtTime(card.obtainedAt)} />
                 <Row title={t('來自')} detail={GAME_BY_ID[card.game] ? t(GAME_BY_ID[card.game].name) : undefined} chevron onClick={() => { onClose(); push(`/activity/${encodeURIComponent(card.playId)}`); }} />
               </Section>

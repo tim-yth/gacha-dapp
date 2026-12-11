@@ -32,7 +32,7 @@ describe('sell back', () => {
     await expectLedgerConsistent(h.db, acct.id);
   });
 
-  it('cannot sell a card once its 72-hour window has passed', async () => {
+  it('a card still unsold when its 72 hours end is sold back automatically, never lost', async () => {
     const p = h.client();
     const acct = await p.boot();
     const start = h.clock.now;
@@ -42,16 +42,55 @@ describe('sell back', () => {
       h.clock.now = start + 72 * HOUR - 1;
       expect((await p.post('/api/cards/sell', { ids: [card.id] })).body.sold).toBe(1);
       h.clock.now = start + 72 * HOUR;
+      // Selling it by hand now: it was already sold back at the end of its window.
       const r = await p.post('/api/cards/sell', { ids: [late.id] });
-      expect(r.body).toMatchObject({ sold: 0, total: 0, balance: 100 });
-      expect(r.body.cards).toEqual([expect.objectContaining({ id: late.id, status: 'expired' })]);
-      expect(await row(h.db, 'SELECT status FROM cards WHERE id = ?', late.id)).toEqual({ status: 'expired' });
-      expect((await p.post('/api/cards/sell', { all: true })).body.sold).toBe(0);
-      expect((await p.get('/api/me')).body.account.stats).toMatchObject({ pending: 0, pendingCount: 0, returned: 20 });
-      expect((await p.get('/api/cards?status=expired')).body.cards.map((c: any) => c.id)).toEqual([late.id]);
+      expect(r.body).toMatchObject({ sold: 0, total: 0, balance: 130 });
+      expect(r.body.cards).toEqual([expect.objectContaining({ id: late.id, status: 'sold', soldAt: late.expiresAt })]);
+      expect(await row(h.db, 'SELECT status, sold_at FROM cards WHERE id = ?', late.id)).toEqual({ status: 'sold', sold_at: late.expiresAt });
+      expect((await p.get('/api/me')).body.account.stats).toMatchObject({ pending: 0, pendingCount: 0, returned: 50 });
+      const buybacks = (await p.get('/api/wallet/ledger')).body.entries.filter((e: any) => e.kind === 'buyback');
+      expect(buybacks.map((e: any) => [e.ref, e.amount])).toEqual([[late.id, 30], [card.id, 20]]);
     } finally {
       h.clock.now = start;
     }
+    await expectLedgerConsistent(h.db, acct.id);
+  });
+
+  it('any read of the account sells back ended cards once; the sweep covers players who never come back', async () => {
+    const { sweepExpiredCards } = await import('../server/cards');
+    const p = h.client();
+    const q = h.client();
+    const a = await p.boot();
+    const b = await q.boot();
+    const start = h.clock.now;
+    await play(p, 10, 2);
+    await play(q, 5, 4);
+    try {
+      h.clock.now = start + 72 * HOUR;
+      // Two reads at once: credited once.
+      const [m1, m2] = await Promise.all([p.get('/api/me'), p.get('/api/cards')]);
+      expect(m1.status).toBe(200);
+      expect(m2.body.cards[0]).toMatchObject({ status: 'sold' });
+      expect((await p.get('/api/me')).body.account.balance).toBe(110);
+      // q never comes back: the cron sweep pays them.
+      expect(await sweepExpiredCards(h.db, h.clock.now)).toBe(1);
+      expect(await sweepExpiredCards(h.db, h.clock.now)).toBe(0);
+      expect(await row(h.db, 'SELECT balance_cents FROM accounts WHERE id = ?', b.id)).toEqual({ balance_cents: 11_500 });
+    } finally {
+      h.clock.now = start;
+    }
+    await expectLedgerConsistent(h.db, a.id);
+    await expectLedgerConsistent(h.db, b.id);
+  });
+
+  it('migration 0008 brings back cards that expired under the old rule', async () => {
+    const p = h.client();
+    const acct = await p.boot();
+    const { card } = await play(p, 10, 2);
+    await h.db.prepare(`UPDATE cards SET status = 'expired', expires_at = ? WHERE id = ?`).bind(h.clock.now - 1, card.id).run();
+    const sql = readFileSync(new URL('../migrations/0008_cards_auto_sell.sql', import.meta.url), 'utf8');
+    await h.db.exec(sql.split('\n').filter((l) => !l.startsWith('--')).join(' '));
+    expect((await p.get('/api/me')).body.account.balance).toBe(110);
     await expectLedgerConsistent(h.db, acct.id);
   });
 

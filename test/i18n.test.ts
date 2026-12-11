@@ -215,6 +215,7 @@ describe('dictionaries', () => {
     '交易裡找不到這一批的紀錄',
     '交易沒有送出（順序號已被使用）',
     '上鏈錢包的手續費（BNB）不夠，補足後會自動繼續',
+    '管理金鑰輸錯太多次，請 10 分鐘後再試。',
   ]);
 
   const tsFiles = (dir: string): string[] =>
@@ -236,8 +237,10 @@ describe('dictionaries', () => {
     const missing: string[] = [];
     let count = 0;
     // server/notify/ only talks to the owner in Telegram (always Traditional Chinese), never to players.
+    // server/admin-*.ts answers only the operator dashboard (/admin, Traditional Chinese only).
     const ownerOnly = join(ROOT, 'server', 'notify');
-    for (const file of tsFiles(join(ROOT, 'server')).filter((f) => !f.startsWith(ownerOnly))) {
+    const dashboard = join(ROOT, 'server', 'admin-');
+    for (const file of tsFiles(join(ROOT, 'server')).filter((f) => !f.startsWith(ownerOnly) && !f.startsWith(dashboard))) {
       for (const s of chinese(readFileSync(file, 'utf8'))) {
         count++;
         if (!KEYS.has(shape(s)) && !NOT_FOR_PLAYERS.has(shape(s))) missing.push(`${file.slice(ROOT.length)}: ${s}`);

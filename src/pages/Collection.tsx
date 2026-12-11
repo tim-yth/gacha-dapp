@@ -82,7 +82,7 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
       <EmptyState
         icon="tray"
         title={t('沒有可賣回的卡')}
-        message={t('每玩一局都會開出一張卡，72 小時內可以照回購價賣回。')}
+        message={t('每玩一局都會開出一張卡，72 小時內可以照回購價賣回，時間到會自動賣回。')}
         action={<Button tone="gray" onClick={() => switchTab('games', { popToRoot: true })}>{t('去玩一局')}</Button>}
       />
     );
@@ -97,7 +97,7 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
             <small>USDT</small>
           </div>
           <div className="t-footnote t-2" style={{ marginTop: 2 }}>
-            {tn('{count} 張', cards.length, { count: cards.length })}{soonest ? t(' · 最快 {v} 後到期', { v: fmtCountdown(soonest - now) }) : ''}
+            {tn('{count} 張', cards.length, { count: cards.length })}{soonest ? t(' · 最快 {v} 後自動賣回', { v: fmtCountdown(soonest - now) }) : ''}
           </div>
         </div>
         <Button
@@ -119,7 +119,7 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
           {t('全部賣回')}
         </Button>
       </div>
-      <Section footer={t('左滑可以直接賣回。超過 72 小時沒賣回的卡會留在「已收藏」，但不能再賣回。')}>
+      <Section footer={t('左滑可以直接賣回。72 小時內沒賣回的卡，時間到會自動照回購價賣回餘額。')}>
         {cards.map((c) => {
           const d = CARD_BY_ID[c.cardId];
           return (
@@ -144,11 +144,10 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
 
 function KeptGrid({ onOpen }: { onOpen: (c: CardDTO) => void }) {
   const kept = useResource('cards/kept', (s) => listCards({ status: 'kept', limit: 200 }, s));
-  const expired = useResource('cards/expired', (s) => listCards({ status: 'expired', limit: 200 }, s));
   if (kept.error) return <ConnectionError message={kept.error} onRetry={kept.reload} />;
   if (!kept.data) return <LoadingRows rows={3} />;
-  const cards = [...(kept.data?.cards ?? []), ...(expired.data?.cards ?? [])].sort((a, b) => b.obtainedAt - a.obtainedAt);
-  if (!cards.length) return <EmptyState icon="bookmark" title={t('還沒有收藏的卡')} message={t('沒中獎的卡，和超過 72 小時沒賣回的卡，會留在這裡。')} />;
+  const cards = kept.data.cards;
+  if (!cards.length) return <EmptyState icon="bookmark" title={t('還沒有收藏的卡')} message={t('沒中獎的卡會留在這裡。')} />;
   return (
     <div className="card-grid">
       {cards.map((c) => (

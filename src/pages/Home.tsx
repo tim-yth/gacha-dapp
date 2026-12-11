@@ -114,7 +114,7 @@ export default function Home() {
                 <span className="t-headline">{tn('{count} 張卡可賣回', escrow.count, { count: escrow.count })}</span>
                 <span className="t-footnote t-2">
                   {t('合計 {total} USDT', { total: fmtMoney(escrow.total) })}
-                  {escrow.nextExpiresAt ? t(' · 最快 {v} 後到期', { v: fmtCountdown(escrow.nextExpiresAt - now) }) : ''}
+                  {escrow.nextExpiresAt ? t(' · 最快 {v} 後自動賣回', { v: fmtCountdown(escrow.nextExpiresAt - now) }) : ''}
                 </span>
               </button>
               <Button size="small" tone="gray" onClick={sellAll}>

@@ -155,7 +155,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
       return;
     }
     if (busy) return;
-    if (canSell) showBanner({ title: t('卡片放進收藏了'), subtitle: t('72 小時內都可以賣回'), image: def?.art, duration: 2200 });
+    if (canSell) showBanner({ title: t('卡片放進收藏了'), subtitle: t('72 小時內隨時可以賣回，時間到會自動賣回'), image: def?.art, duration: 2200 });
     closeReveal(req.id, autoSold || !canSell ? 'done' : 'later');
   };
 
@@ -187,7 +187,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
   const keep = () => {
     haptic('light');
     bumpData();
-    showBanner({ title: t('卡片放進收藏了'), subtitle: t('72 小時內都可以賣回'), image: def?.art, duration: 2200 });
+    showBanner({ title: t('卡片放進收藏了'), subtitle: t('72 小時內隨時可以賣回，時間到會自動賣回'), image: def?.art, duration: 2200 });
     closeReveal(req.id, 'kept');
   };
 
@@ -298,7 +298,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
               </Button>
             )}
           </div>
-          {canSell ? <div className="rv-hint">{t('放進收藏的卡，72 小時內都可以賣回')}</div> : null}
+          {canSell ? <div className="rv-hint">{t('放進收藏的卡 72 小時內隨時可以賣回，時間到會自動賣回')}</div> : null}
         </motion.div>
       </div>
       {stage < 4 ? (

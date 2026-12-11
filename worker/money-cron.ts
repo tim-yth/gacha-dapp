@@ -1,4 +1,5 @@
-// Cloudflare Worker `gacha-dapp-money` (wrangler.money.toml): every minute it re-checks
+// Cloudflare Worker `gacha-dapp-money` (wrangler.money.toml): every minute it sells back cards
+// whose 72 hours ended (server/cards.ts sweepExpiredCards), re-checks
 // reported deposits, scans for unreported ones and pays queued withdrawals
 // (server/money/jobs.ts), then anchors seed commitments and settled rounds on chain
 // (server/anchor/jobs.ts, own lease; it can never hold up or break the money jobs).
@@ -7,6 +8,7 @@
 // It is the only place that holds the withdrawal wallet's key (secret HOT_WALLET_KEY) and
 // the anchor wallet's key (secret ANCHOR_KEY); the website never does.
 import type { Env } from '../server/env';
+import { sweepExpiredCards } from '../server/cards';
 import { viemAnchorChain } from '../server/anchor/chain';
 import { runAnchorJobs } from '../server/anchor/jobs';
 import { viemChain } from '../server/money/chain';
@@ -22,6 +24,13 @@ interface CronEnv extends Env {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 async function run(env: CronEnv): Promise<void> {
+  // Cards whose 72 hours ended are sold back to their owners' balances (needs no keys).
+  try {
+    const sold = await sweepExpiredCards(env.DB, Date.now());
+    if (sold) console.log('[cards-cron]', JSON.stringify({ sold }));
+  } catch (e) {
+    console.error('[cards-cron]', e instanceof Error ? e.message : e);
+  }
   try {
     const r = await runMoneyJobs(env, { now: () => Date.now(), sleep, chain: viemChain });
     if (r.error) console.error('[money-cron]', JSON.stringify(r));

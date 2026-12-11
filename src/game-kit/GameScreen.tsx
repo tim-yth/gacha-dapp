@@ -19,12 +19,12 @@ import type { GameScreenProps } from './types';
 import './game.css';
 import { t, tc } from '../lib/i18n';
 
-export function GameScreen({ gameId, stage, controls, actions, roundActive, rules, stageBackground, stageTone }: GameScreenProps) {
+export function GameScreen({ gameId, stage, controls, actions, roundActive, rules, stageBackground, stageTone, maxPayoutMult }: GameScreenProps) {
   const meta = GAME_BY_ID[gameId];
-  const bet = useBet(gameId);
+  const bet = useBet(gameId, maxPayoutMult);
   const { status, account, config } = useAccount();
   const [info, setInfo] = useState(false);
-  const { min, max } = betLimits(config);
+  const { min, max, capped } = betLimits(config, maxPayoutMult);
   const tone = stageTone ?? (stageBackground ? 'dark' : undefined);
   const showError = !!bet.error && !roundActive;
   const short = showError && !!account && bet.amount > account.balance + 1e-9;
@@ -50,7 +50,7 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
 
       <section className="gs-panel glass glass-strong in-glass" aria-label={t('下注')}>
         <div className="gs-line">
-          <span>{t('金額')}</span>
+          <span>{capped && max >= min ? t('金額 · 最多可下 {max}', { max: fmtMoney(max) }) : t('金額')}</span>
           {status === 'ready' && account ? (
             <span>
               {t('餘額')} <NumberTicker className="t-num" value={account.balance} format={fmtMoney} /> USDT
@@ -59,7 +59,7 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
             <Skeleton width={120} height={12} radius={6} />
           )}
         </div>
-        <AmountField value={bet.amount} onChange={bet.setAmount} min={min} max={max} disabled={!!roundActive || status !== 'ready'} invalid={showError} />
+        <AmountField value={bet.amount} onChange={bet.setAmount} min={min} max={Math.max(min, max)} disabled={!!roundActive || status !== 'ready'} invalid={showError} />
         {controls ? <div className="gs-controls">{controls}</div> : null}
         <div className="gs-actions" data-count={showError ? 1 : Math.min(actions.length, 4)}>
           {showError ? (

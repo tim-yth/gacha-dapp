@@ -3,13 +3,28 @@
 import type { AdminGameReport, AdminPayouts, AdminReportResponse } from '../shared/api-types';
 import { GAME_IDS } from '../shared/catalog';
 import type { GameId } from '../shared/catalog';
+import { sweepExpiredCards } from './cards';
 import { isPaused, isTestnet } from './config';
 import type { C } from './env';
 import { fail } from './errors';
+import { enforce } from './ratelimit';
 import { clientIp } from './session';
 import { sha256Hex, usdt } from './util';
 
-export function requireAdmin(c: C): void {
+/** Wrong keys allowed per IP and window; after that the IP is refused (even with the right key) until the window ends. */
+export const ADMIN_KEY_FAILS = { limit: 10, windowMs: 10 * 60_000 } as const;
+const ADMIN_LOCKED = '管理金鑰輸錯太多次，請 10 分鐘後再試。';
+
+export async function requireAdmin(c: C): Promise<void> {
+  const db = c.env.DB;
+  const now = c.var.deps.now();
+  const ip = clientIp(c);
+  const bucket = Math.floor(now / ADMIN_KEY_FAILS.windowMs);
+  const fails = await db
+    .prepare(`SELECT count FROM rate_counters WHERE key = ?`)
+    .bind(`admin-key:${ip}:${bucket}`)
+    .first<{ count: number }>();
+  if ((fails?.count ?? 0) >= ADMIN_KEY_FAILS.limit) fail(429, 'RATE_LIMITED', ADMIN_LOCKED);
   const expected = c.env.ADMIN_KEY ?? '';
   const given = c.req.header('x-admin-key') ?? '';
   // Compare digests so timing doesn't depend on where the strings differ.
@@ -17,7 +32,10 @@ export function requireAdmin(c: C): void {
   const b = sha256Hex(`admin:${expected}`);
   let diff = expected.length >= 16 && given.length > 0 ? 0 : 1;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  if (diff !== 0) fail(403, 'FORBIDDEN', '沒有權限。');
+  if (diff === 0) return;
+  // Counts this miss; the one that goes over the limit is already refused.
+  await enforce(db, 'admin-key', ip, ADMIN_KEY_FAILS, now, ADMIN_LOCKED);
+  fail(403, 'FORBIDDEN', '沒有權限。');
 }
 
 function rate(num: number, den: number): number | null {
@@ -45,8 +63,8 @@ function payouts(t: Totals): AdminPayouts {
 export async function adminReport(c: C): Promise<AdminReportResponse> {
   const db = c.env.DB;
   const now = c.var.deps.now();
-  const [, players, plays, cards] = await db.batch([
-    db.prepare(`UPDATE cards SET status = 'expired' WHERE status = 'escrow' AND expires_at <= ?`).bind(now),
+  await sweepExpiredCards(db, now, 1000);
+  const [players, plays, cards] = await db.batch([
     db.prepare(
       `SELECT COUNT(*) AS total, COALESCE(SUM(kind = 'guest'), 0) AS guests, COALESCE(SUM(kind = 'wallet'), 0) AS wallets FROM accounts`,
     ),
@@ -117,4 +135,13 @@ export async function setPaused(c: C, body: Record<string, unknown>): Promise<{ 
       .bind(JSON.stringify({ before, after: body.paused }), clientIp(c), now),
   ]);
   return { ok: true, paused: body.paused };
+}
+
+/** Operator decisions made from the dashboard (the Telegram buttons log as actor 'telegram'). A failed write never fails the action. */
+export async function adminAudit(c: C, action: string, detail: Record<string, unknown>): Promise<void> {
+  await c.env.DB
+    .prepare(`INSERT INTO audit_logs (actor, action, detail_json, ip, created_at) VALUES ('admin', ?, ?, ?, ?)`)
+    .bind(action, JSON.stringify(detail), clientIp(c), c.var.deps.now())
+    .run()
+    .catch((e) => console.error('[admin] audit', e instanceof Error ? e.message : e));
 }
