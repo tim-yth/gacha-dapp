@@ -8,6 +8,7 @@ import { TOWER_COLUMNS, TOWER_FLOORS, towerMultiplier } from '../../../shared/ga
 import type { TowerView } from '../../../shared/games/tower';
 import type { RoundResponse } from '../../../shared/api-types';
 import { Bomb, Star } from './art';
+import { t, useLocale } from '../../lib/i18n';
 import './tower.css';
 
 type Phase = 'idle' | 'active' | 'done';
@@ -21,6 +22,7 @@ const TOP_MULT = towerMultiplier(TOWER_FLOORS);
 const SHAKE: Keyframe[] = [0, -7, 6, -4, 2, 0].map((x) => ({ transform: `translateX(${x}px)` }));
 
 export default function Game() {
+  useLocale();
   const bet = useBet('tower');
   const round = useRound<TowerView>('tower');
   const full = useFullMotion();
@@ -139,13 +141,13 @@ export default function Game() {
   // The highlight capsule: the floor to pick now, the floor collected at, or the trap floor.
   const cursor = !view || phase === 'idle' ? -1 : active ? Math.min(floor, TOWER_FLOORS - 1) : lost ? view.hitFloor! : Math.max(0, view.floor - 1);
 
-  let caption = '每層 4 格有 1 個陷阱，爬越高倍率越高';
-  if (active) caption = floor === 0 ? '選第 1 層的一格開始爬' : `已爬 ${floor} 層 · 下一層 ${fmtMult(view?.next ?? TOP_MULT)}`;
+  let caption = t('每層 4 格有 1 個陷阱，爬越高倍率越高');
+  if (active) caption = floor === 0 ? t('選第 1 層的一格開始爬') : t('已爬 {n} 層 · 下一層 {mult}', { n: floor, mult: fmtMult(view?.next ?? TOP_MULT) });
   else if (phase === 'done' && view) {
-    const payout = `回購 ${fmtMoney(round.round?.card?.buyback ?? bet.amount * mult)} USDT`;
-    if (lost) caption = `第 ${view.hitFloor! + 1} 層踩到陷阱`;
-    else if (view.floor >= TOWER_FLOORS) caption = `${TOWER_FLOORS} 層登頂 · ${payout}`;
-    else caption = `爬了 ${view.floor} 層 · ${payout}`;
+    const payout = t('回購 {amount} USDT', { amount: fmtMoney(round.round?.card?.buyback ?? bet.amount * mult) });
+    if (lost) caption = t('第 {n} 層踩到陷阱', { n: view.hitFloor! + 1 });
+    else if (view.floor >= TOWER_FLOORS) caption = t('{n} 層登頂 · {payout}', { n: TOWER_FLOORS, payout });
+    else caption = t('爬了 {n} 層 · {payout}', { n: view.floor, payout });
   }
 
   const stage = (
@@ -176,7 +178,7 @@ export default function Game() {
                       className="tower-tile"
                       disabled={!current || busy}
                       data-sending={current && sending === c ? '' : undefined}
-                      aria-label={`第 ${f + 1} 層第 ${c + 1} 格`}
+                      aria-label={t('第 {floor} 層第 {col} 格', { floor: f + 1, col: c + 1 })}
                       onClick={() => void pick(c)}
                     >
                       <span className="tower-face" data-mark={mark}>
@@ -197,16 +199,16 @@ export default function Game() {
   const actions: GameAction[] = active
     ? [
         // The player's own pick, made for them: not an outcome (the traps are set on the server).
-        { label: '隨機選一格', tone: 'secondary', onPress: () => void pick(Math.floor(Math.random() * TOWER_COLUMNS)), disabled: busy },
+        { label: t('隨機選一格'), tone: 'secondary', onPress: () => void pick(Math.floor(Math.random() * TOWER_COLUMNS)), disabled: busy },
         {
-          label: floor < 1 ? '先爬一層' : `領取 ${fmtMult(mult)}`,
-          detail: floor < 1 ? undefined : `回購 ${fmtMoney(bet.amount * mult)} USDT`,
+          label: floor < 1 ? t('先爬一層') : t('領取 {mult}', { mult: fmtMult(mult) }),
+          detail: floor < 1 ? undefined : t('回購 {amount} USDT', { amount: fmtMoney(bet.amount * mult) }),
           tone: 'success',
           onPress: () => void cashout(),
           disabled: busy || floor < 1,
         },
       ]
-    : [{ label: '開始', detail: `最高 ${fmtMult(TOP_MULT)}`, onPress: () => void begin(), disabled: busy || !bet.valid }];
+    : [{ label: t('開始'), detail: t('最高 {mult}', { mult: fmtMult(TOP_MULT) }), onPress: () => void begin(), disabled: busy || !bet.valid }];
 
   return (
     <GameScreen
@@ -216,9 +218,9 @@ export default function Game() {
       roundActive={active}
       rules={
         <>
-          <p>高塔有 {TOWER_FLOORS} 層，每層 4 格裡有 1 格是陷阱。從第 1 層開始，每層選一格往上爬，選到安全格就上一層，倍率也跟著變高。</p>
-          <p>爬過第 1 層後隨時可以按「領取」；爬到第 {TOWER_FLOORS} 層會自動領取 {fmtMult(TOP_MULT)}。踩到陷阱這局就是 0。</p>
-          <p>每層倍率 = 0.99 × (4/3) 的層數次方，長期回報率約 99%。陷阱位置在你下注前就決定好了。</p>
+          <p>{t('高塔有 {floors} 層，每層 4 格裡有 1 格是陷阱。從第 1 層開始，每層選一格往上爬，選到安全格就上一層，倍率也跟著變高。', { floors: TOWER_FLOORS })}</p>
+          <p>{t('爬過第 1 層後隨時可以按「領取」；爬到第 {floors} 層會自動領取 {mult}。踩到陷阱這局就是 0。', { floors: TOWER_FLOORS, mult: fmtMult(TOP_MULT) })}</p>
+          <p>{t('每層倍率 = 0.99 × (4/3) 的層數次方，長期回報率約 99%。陷阱位置在你下注前就決定好了。')}</p>
         </>
       }
     />

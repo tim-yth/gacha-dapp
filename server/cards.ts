@@ -13,7 +13,7 @@ const MAX_IDS = 500;
 
 function parseIds(raw: unknown): string[] {
   if (!Array.isArray(raw) || raw.length === 0) fail(400, 'BAD_INPUT', '請選擇卡片。');
-  if (raw.length > MAX_IDS) fail(400, 'BAD_INPUT', `一次最多 ${MAX_IDS} 張。`);
+  if (raw.length > MAX_IDS) fail(400, 'BAD_INPUT', '一次最多 {max} 張。', undefined, { max: MAX_IDS });
   const ids = raw.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 64);
   if (ids.length !== raw.length) fail(400, 'BAD_INPUT', '卡片資料不正確。');
   return [...new Set(ids)];

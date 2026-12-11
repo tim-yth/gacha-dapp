@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ApiFailure } from '../api/client';
 import { useAccount } from '../api/account';
+import { t } from './i18n';
 
 let version = 0;
 const listeners = new Set<() => void>();
@@ -73,7 +74,7 @@ export function useResource<T>(key: string | null, fetcher: (signal: AbortSignal
       })
       .catch((e) => {
         if ((e as Error)?.name === 'AbortError') return;
-        setError(e instanceof ApiFailure ? e.message : '暫時連不上，請稍後再試。');
+        setError(e instanceof ApiFailure ? e.message : t('暫時連不上，請稍後再試。'));
       })
       .finally(() => {
         if (!ctl.signal.aborted) setLoading(false);
@@ -95,7 +96,7 @@ export function useResource<T>(key: string | null, fetcher: (signal: AbortSignal
 
   return {
     data,
-    error: data === undefined ? (error ?? (status === 'error' ? '暫時連不上，請稍後再試。' : null)) : null,
+    error: data === undefined ? (error ?? (status === 'error' ? t('暫時連不上，請稍後再試。') : null)) : null,
     loading: loading || (status === 'loading' && data === undefined),
     reload,
     mutate,

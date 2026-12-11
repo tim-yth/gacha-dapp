@@ -7,6 +7,7 @@ import type { Rarity } from '../../shared/cards';
 import { BrandMark } from '../ui/icons';
 import { fullMotionNow } from '../lib/motion';
 import './card.css';
+import { t } from '../lib/i18n';
 
 export interface CardFaceProps {
   /** Card face id (c01…c20). */
@@ -62,7 +63,7 @@ export function CardFace({ cardId, rarity, interactive = false, className, style
       onPointerLeave={interactive ? settle : undefined}
       onPointerCancel={interactive ? settle : undefined}
       role="img"
-      aria-label={def ? `${r} ${RARITY_LABEL[r]} ${def.name}` : r}
+      aria-label={def ? `${r} ${t(RARITY_LABEL[r])} ${t(def.name)}` : r}
     >
       <div className="cf-art">
         {def ? <img src={def.art} alt="" draggable={false} decoding="async" /> : null}
@@ -71,13 +72,13 @@ export function CardFace({ cardId, rarity, interactive = false, className, style
         <span className="cf-tag" data-rarity={r}>
           {r}
         </span>
-        {def?.backing === 'physical' ? <span className="cf-tag">實體</span> : null}
+        {def?.backing === 'physical' ? <span className="cf-tag">{t('實體')}</span> : null}
       </div>
       <div className="cf-info">
-        <div className="cf-name">{def?.name ?? '收藏卡'}</div>
+        <div className="cf-name">{def ? t(def.name) : t('收藏卡')}</div>
         {meta && def ? (
           <div className="cf-meta">
-            <span>{def.series}</span>
+            <span>{t(def.series)}</span>
             <span>{def.cert}</span>
           </div>
         ) : null}
@@ -93,7 +94,7 @@ export function CardBack({ className, style }: { className?: string; style?: CSS
     <div className={`cf-back ${className ?? ''}`} style={style} aria-hidden="true">
       <div className="cf-back-mark">
         <PackMark />
-        <span className="cf-back-word">星匣</span>
+        <span className="cf-back-word">{t('星匣')}</span>
       </div>
     </div>
   );

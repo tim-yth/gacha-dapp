@@ -9,6 +9,7 @@ import { feltBackground, toneForMult, useAlive, wait } from '../_cards';
 import type { HandSlot } from '../_cards';
 import { AndarBaharStage, EMPTY_AB } from './Stage';
 import type { AbTable } from './Stage';
+import { t, useLocale } from '../../lib/i18n';
 
 type Phase = 'idle' | 'dealing' | 'settling';
 
@@ -17,12 +18,12 @@ const BACKGROUND = feltBackground('var(--sys-purple)', 0.66);
 function Rules() {
   return (
     <div className="cards-rules">
-      <p>先翻開一張中間牌，接著從安達開始，安達、巴哈輪流各發一張。哪一邊先出現和中間牌同點數的牌（花色不限），那一邊就贏。</p>
-      <p>安達先拿牌，所以贏的機會稍高（約 51.50%），賠率也比較低。每一局用一副重新洗好的 52 張牌。</p>
+      <p>{t('先翻開一張中間牌，接著從安達開始，安達、巴哈輪流各發一張。哪一邊先出現和中間牌同點數的牌（花色不限），那一邊就贏。')}</p>
+      <p>{t('安達先拿牌，所以贏的機會稍高（約 51.50%），賠率也比較低。每一局用一副重新洗好的 52 張牌。')}</p>
       <table className="cards-rules-table">
         <tbody>
-          <tr><td>押安達贏</td><td>{fmtMult(ANDAR_BAHAR_PAY.andar)}</td></tr>
-          <tr><td>押巴哈贏</td><td>{fmtMult(ANDAR_BAHAR_PAY.bahar)}</td></tr>
+          <tr><td>{t('押安達贏')}</td><td>{fmtMult(ANDAR_BAHAR_PAY.andar)}</td></tr>
+          <tr><td>{t('押巴哈贏')}</td><td>{fmtMult(ANDAR_BAHAR_PAY.bahar)}</td></tr>
         </tbody>
       </table>
     </div>
@@ -30,6 +31,7 @@ function Rules() {
 }
 
 export default function AndarBaharScreen() {
+  useLocale();
   const bet = useBet('andarbahar');
   const round = useRound<AndarBaharView>('andarbahar');
   const alive = useAlive();
@@ -70,12 +72,13 @@ export default function AndarBaharScreen() {
     if (!alive.current) return;
     const mult = v.payoutMult;
     const winRow = v.winner;
+    const winTitle = t('{side}先配對，第 {n} 張', { side: t(ANDAR_BAHAR_SIDE_LABEL[winRow]), n: v.dealt });
     setTable((t) => ({
       ...t,
       winner: winRow,
       joker: t.joker ? { ...t.joker, emphasis: 'win' } : t.joker,
       [winRow]: t[winRow].map((s, i, a) => (i === a.length - 1 ? { ...s, emphasis: 'win' } : s)),
-      result: { mult, title: `${ANDAR_BAHAR_SIDE_LABEL[winRow]}先配對，第 ${v.dealt} 張`, tone: toneForMult(mult) },
+      result: { mult, title: winTitle, tone: toneForMult(mult) },
     }));
     await wait(560);
   }
@@ -98,7 +101,7 @@ export default function AndarBaharScreen() {
   }
 
   const amount = bet.amount;
-  const detail = `押${ANDAR_BAHAR_SIDE_LABEL[side]} · 贏了回購 ${fmtMoney(amount * ANDAR_BAHAR_PAY[side])}`;
+  const detail = t('押{side} · 贏了回購 {amount}', { side: t(ANDAR_BAHAR_SIDE_LABEL[side]), amount: fmtMoney(amount * ANDAR_BAHAR_PAY[side]) });
 
   return (
     <GameScreen
@@ -106,17 +109,17 @@ export default function AndarBaharScreen() {
       stage={<AndarBaharStage table={table} bet={side} />}
       controls={
         <Segmented
-          label="押注"
+          label={t('押注')}
           value={side}
           onChange={setSide}
           disabled={phase !== 'idle'}
           options={[
-            { value: 'andar', label: `安達 ${fmtMult(ANDAR_BAHAR_PAY.andar)}` },
-            { value: 'bahar', label: `巴哈 ${fmtMult(ANDAR_BAHAR_PAY.bahar)}` },
+            { value: 'andar', label: t('安達 {mult}', { mult: fmtMult(ANDAR_BAHAR_PAY.andar) }) },
+            { value: 'bahar', label: t('巴哈 {mult}', { mult: fmtMult(ANDAR_BAHAR_PAY.bahar) }) },
           ]}
         />
       }
-      actions={[{ label: '發牌', detail, onPress: () => void start(), disabled: !bet.valid || phase !== 'idle', loading: phase === 'dealing' }]}
+      actions={[{ label: t('發牌'), detail, onPress: () => void start(), disabled: !bet.valid || phase !== 'idle', loading: phase === 'dealing' }]}
       roundActive={phase !== 'idle'}
       rules={<Rules />}
       stageBackground={BACKGROUND}

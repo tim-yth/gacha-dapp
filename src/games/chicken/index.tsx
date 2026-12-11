@@ -7,6 +7,7 @@ import type { ChickenDifficulty, ChickenView } from '../../../shared/games/chick
 import type { RoundResponse } from '../../../shared/api-types';
 import { Board } from './Board';
 import type { BoardFx } from './Board';
+import { t, useLocale } from '../../lib/i18n';
 import './chicken.css';
 
 type Phase = 'idle' | 'active' | 'done';
@@ -51,6 +52,7 @@ function RollingMult({ value, full }: { value: number; full: boolean }) {
 }
 
 export default function Game() {
+  useLocale();
   const bet = useBet('chicken');
   const round = useRound<ChickenView>('chicken');
   const full = useFullMotion();
@@ -213,14 +215,14 @@ export default function Game() {
   const value = result ? result.multiplier : table[lane];
   const next = lane < CHICKEN_LANES ? table[lane + 1] : null;
   let tone: 'idle' | 'live' | 'win' | 'lose' = phase === 'active' ? 'live' : 'idle';
-  let caption = `每過一條 ×${step.toFixed(2)}，全過 ${fmtMult(table[CHICKEN_LANES])}`;
+  let caption = t('每過一條 ×{step}，全過 {mult}', { step: step.toFixed(2), mult: fmtMult(table[CHICKEN_LANES]) });
   if (result) {
     tone = result.multiplier > 0 ? 'win' : 'lose';
-    if (result.hitLane != null) caption = `第 ${result.hitLane + 1} 條有車，這局沒過`;
-    else if (result.lane >= CHICKEN_LANES) caption = `${CHICKEN_LANES} 條全過，回購 ${fmtMoney(stake * result.multiplier)}`;
-    else caption = `過了 ${result.lane} 條，回購 ${fmtMoney(stake * result.multiplier)}`;
+    if (result.hitLane != null) caption = t('第 {n} 條有車，這局沒過', { n: result.hitLane + 1 });
+    else if (result.lane >= CHICKEN_LANES) caption = t('{n} 條全過，回購 {amount}', { n: CHICKEN_LANES, amount: fmtMoney(stake * result.multiplier) });
+    else caption = t('過了 {n} 條，回購 {amount}', { n: result.lane, amount: fmtMoney(stake * result.multiplier) });
   } else if (phase === 'active') {
-    caption = lane === 0 ? `下一條 ${fmtMult(next ?? 1)}` : `已過 ${lane} 條 · 下一條 ${next != null ? fmtMult(next) : '—'}`;
+    caption = lane === 0 ? t('下一條 {mult}', { mult: fmtMult(next ?? 1) }) : t('已過 {n} 條 · 下一條 {mult}', { n: lane, mult: next != null ? fmtMult(next) : '—' });
   }
 
   const stage = (
@@ -248,9 +250,9 @@ export default function Game() {
     <Segmented
       value={difficulty}
       onChange={pickDifficulty}
-      options={CHICKEN_DIFFICULTIES.map((d) => ({ value: d.id, label: d.name }))}
+      options={CHICKEN_DIFFICULTIES.map((d) => ({ value: d.id, label: t(d.name) }))}
       size="large"
-      label="難度"
+      label={t('難度')}
       disabled={locked || moving}
     />
   );
@@ -259,14 +261,14 @@ export default function Game() {
     phase === 'active'
       ? [
           {
-            label: '過馬路',
-            detail: next != null ? `下一條 ${fmtMult(next)}` : undefined,
+            label: t('過馬路'),
+            detail: next != null ? t('下一條 {mult}', { mult: fmtMult(next) }) : undefined,
             onPress: cross,
             disabled: settling,
           },
           {
-            label: lane >= 1 ? `領取 ${fmtMult(table[lane])}` : '領取',
-            detail: lane >= 1 ? `回購 ${fmtMoney(stake * table[lane])}` : '先過一條',
+            label: lane >= 1 ? t('領取 {mult}', { mult: fmtMult(table[lane]) }) : t('領取'),
+            detail: lane >= 1 ? t('回購 {amount}', { amount: fmtMoney(stake * table[lane]) }) : t('先過一條'),
             tone: 'success' as const,
             onPress: cashout,
             disabled: settling || lane < 1,
@@ -274,8 +276,8 @@ export default function Game() {
         ]
       : [
           {
-            label: phase === 'done' ? '再來一局' : '開始',
-            detail: `每過一條 ×${step.toFixed(2)}`,
+            label: phase === 'done' ? t('再來一局') : t('開始'),
+            detail: t('每過一條 ×{step}', { step: step.toFixed(2) }),
             onPress: start,
             disabled: busy || !bet.valid,
           },
@@ -290,11 +292,10 @@ export default function Game() {
       roundActive={locked}
       rules={
         <>
-          <p>選好難度後開始。每按一次「過馬路」，小雞往前走一條車道；平安走過，倍率就往上加，隨時可以按「領取」拿走目前的回購價。</p>
-          <p>走進有車的車道，這局就歸零；8 條全部走過會自動領取。</p>
+          <p>{t('選好難度後開始。每按一次「過馬路」，小雞往前走一條車道；平安走過，倍率就往上加，隨時可以按「領取」拿走目前的回購價。')}</p>
+          <p>{t('走進有車的車道，這局就歸零；8 條全部走過會自動領取。')}</p>
           <p>
-            每條車道平安的機會：簡單 96%、中等 85%、困難 70%、極限 50%。每過一條，倍率乘上 0.99 ÷ 平安機會，例如中等每條 ×{chickenStep('medium').toFixed(2)}，8 條全過{' '}
-            {fmtMult(chickenMultipliers('medium')[CHICKEN_LANES])}。
+            {t('每條車道平安的機會：簡單 96%、中等 85%、困難 70%、極限 50%。每過一條，倍率乘上 0.99 ÷ 平安機會，例如中等每條 ×{step}，8 條全過 {mult}。', { step: chickenStep('medium').toFixed(2), mult: fmtMult(chickenMultipliers('medium')[CHICKEN_LANES]) })}
           </p>
         </>
       }

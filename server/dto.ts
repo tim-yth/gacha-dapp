@@ -1,6 +1,8 @@
 // Row → DTO mapping (money: cents → USDT numbers with 2 decimals).
 import type { AccountDTO, CardDTO, PlayDTO, RoundResponse } from '../shared/api-types';
 import type { AccountRow, CardRow, PlayRow } from './db';
+import type { Lang } from './i18n';
+import { DEFAULT_LANG, displayName } from './i18n';
 import { parseJson, usdt } from './util';
 
 export function playDto(row: PlayRow): PlayDTO {
@@ -46,12 +48,12 @@ export function cardDto(row: CardRow, now: number): CardDTO {
   };
 }
 
-export function accountDto(row: AccountRow, pending: { cents: number; count: number }, now: number): AccountDTO {
+export function accountDto(row: AccountRow, pending: { cents: number; count: number }, now: number, lang: Lang = DEFAULT_LANG): AccountDTO {
   return {
     id: row.id,
     kind: row.kind,
     address: row.address,
-    displayName: row.display_name,
+    displayName: displayName(lang, row.display_name),
     balance: usdt(row.balance_cents),
     stats: {
       wagered: usdt(row.wagered_cents),

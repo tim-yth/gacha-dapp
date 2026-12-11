@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { KENO_DRAWN } from '../../../shared/games/keno';
+import { t } from '../../lib/i18n';
 
 export interface RailBalls {
   /** Changes every round (play id). */
@@ -32,7 +33,7 @@ function Ball({ n, hit, leaving }: { n: number; hit: boolean; leaving?: boolean 
 export function Rail({ balls, ghost, waiting }: { balls: RailBalls | null; ghost: RailBalls | null; waiting: boolean }) {
   const picked = useMemo(() => new Set(balls?.picks ?? []), [balls?.picks]);
   const ghostPicked = useMemo(() => new Set(ghost?.picks ?? []), [ghost?.picks]);
-  const spoken = balls && balls.lit > 0 ? `開出 ${balls.drawn.slice(0, balls.lit).join('、')}` : '還沒開出號碼';
+  const spoken = balls && balls.lit > 0 ? t('開出 {numbers}', { numbers: balls.drawn.slice(0, balls.lit).join(t('、')) }) : t('還沒開出號碼');
   return (
     <div className="keno-rail" data-wait={waiting || undefined} role="img" aria-label={spoken}>
       <span className="keno-sheen" aria-hidden="true" />

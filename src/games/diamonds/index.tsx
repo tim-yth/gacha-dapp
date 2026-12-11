@@ -13,6 +13,7 @@ import { ResultBadge } from '../_shared/ResultBadge';
 import type { ResultInfo } from '../_shared/ResultBadge';
 import { sleep, useAlive } from '../_shared/util';
 import { Gem, GEM_TONES } from './Gem';
+import { t, useLocale } from '../../lib/i18n';
 import '../_shared/g3.css';
 import './diamonds.css';
 
@@ -42,39 +43,39 @@ function bestOf(gems: readonly number[]): number {
 function Rules() {
   return (
     <div className="dia-rules">
-      <p>按「開始」發 7 顆寶石，每顆都是 6 種之一、機會一樣。看同一種最多有幾顆：3 顆以上就中，越多倍率越高。</p>
+      <p>{t('按「開始」發 7 顆寶石，每顆都是 6 種之一、機會一樣。看同一種最多有幾顆：3 顆以上就中，越多倍率越高。')}</p>
       <div className="dia-rules-gems">
         {GEM_NAMES.map((n, k) => (
           <div key={k}>
             <Gem kind={k} className="dia-gem" />
-            {n}
+            {t(n)}
           </div>
         ))}
       </div>
       <table>
         <thead>
           <tr>
-            <th>同一種最多</th>
-            <td>倍率</td>
-            <td>機率</td>
+            <th>{t('同一種最多')}</th>
+            <td>{t('倍率')}</td>
+            <td>{t('機率')}</td>
           </tr>
         </thead>
         <tbody>
           {ROWS.map((n) => (
             <tr key={n}>
-              <th>{n} 顆</th>
+              <th>{t('{n} 顆', { n })}</th>
               <td>{DIAMOND_PAY[n].toFixed(2)}x</td>
               <td>{pct(DIAMOND_ODDS[n])}</td>
             </tr>
           ))}
           <tr>
-            <th>2 顆以下</th>
+            <th>{t('2 顆以下')}</th>
             <td>0.00x</td>
             <td>{pct(DIAMOND_ODDS[1] + DIAMOND_ODDS[2])}</td>
           </tr>
         </tbody>
       </table>
-      <p>兩種各 3 顆時一樣算 3 顆。長期回報約 98.93%。</p>
+      <p>{t('兩種各 3 顆時一樣算 3 顆。長期回報約 98.93%。')}</p>
     </div>
   );
 }
@@ -85,6 +86,7 @@ interface Deal {
 }
 
 export default function DiamondsGame() {
+  useLocale();
   const bet = useBet('diamonds');
   const round = useRound<DiamondsView>('diamonds');
   const full = useFullMotion();
@@ -133,7 +135,10 @@ export default function DiamondsGame() {
     setResult({
       key: r.play.id,
       mult: v.mult,
-      caption: v.mult > 0 ? `${GEM_NAMES[top]} ${v.best} 顆 · 回購 ${fmtMoney(r.card?.buyback ?? bet.amount * v.mult)}` : `最多 ${v.best} 顆相同`,
+      caption:
+        v.mult > 0
+          ? t('{gem} {n} 顆 · 回購 {amount}', { gem: t(GEM_NAMES[top]), n: v.best, amount: fmtMoney(r.card?.buyback ?? bet.amount * v.mult) })
+          : t('最多 {n} 顆相同', { n: v.best }),
     });
     await sleep(full ? (v.mult > 0 ? 900 : 550) : 200);
     if (!alive.current) return;
@@ -152,20 +157,20 @@ export default function DiamondsGame() {
     <ResultBadge result={result} reduced={!full} />
   ) : running ? (
     <div className="dia-hint">
-      <span className="dia-hint-title g3-num">{liveBest >= 2 ? `最多 ${liveBest} 顆相同` : '發寶石中'}</span>
-      <span className="dia-hint-sub">3 顆相同就中</span>
+      <span className="dia-hint-title g3-num">{liveBest >= 2 ? t('最多 {n} 顆相同', { n: liveBest }) : t('發寶石中')}</span>
+      <span className="dia-hint-sub">{t('3 顆相同就中')}</span>
     </div>
   ) : (
     <div className="dia-hint">
-      <span className="dia-hint-title">3 顆相同就中</span>
-      <span className="dia-hint-sub">發 7 顆寶石，同一種越多倍率越高</span>
+      <span className="dia-hint-title">{t('3 顆相同就中')}</span>
+      <span className="dia-hint-sub">{t('發 7 顆寶石，同一種越多倍率越高')}</span>
     </div>
   );
 
   const stage = (
     <div className="g3-stage dia-stage" data-wait={waiting ? '' : undefined} data-done={done ? '' : undefined} data-won={won ? '' : undefined}>
       <div className="dia-head">{head}</div>
-      <div className="dia-tray" role="img" aria-label={v && done ? `寶石：${v.gems.map((g) => GEM_NAMES[g]).join('、')}` : '寶石盤'}>
+      <div className="dia-tray" role="img" aria-label={v && done ? t('寶石：{gems}', { gems: v.gems.map((g) => t(GEM_NAMES[g])).join(t('、')) }) : t('寶石盤')}>
         {Array.from({ length: GEM_COUNT }, (_, i) => {
           const g = v && i < shown ? v.gems[i] : null;
           const k = v ? v.matched.indexOf(i) : -1;
@@ -190,10 +195,10 @@ export default function DiamondsGame() {
           );
         })}
       </div>
-      <div className="dia-pay" aria-label="賠付表">
+      <div className="dia-pay" aria-label={t('賠付表')}>
         {ROWS.map((n) => (
           <div key={n} className="dia-pay-cell" data-at={!done && running && liveBest === n ? '' : undefined} data-hit={won && v?.best === n ? '' : undefined}>
-            <span className="dia-pay-n">{n} 顆</span>
+            <span className="dia-pay-n">{t('{n} 顆', { n })}</span>
             <span className="dia-pay-m">{fmtMult(DIAMOND_PAY[n])}</span>
           </div>
         ))}
@@ -207,10 +212,10 @@ export default function DiamondsGame() {
       stage={stage}
       actions={[
         {
-          label: '開始',
+          label: t('開始'),
           onPress: () => void play(),
           disabled: running || !bet.valid,
-          detail: `7 顆全同 ${fmtMoney(bet.amount * DIAMOND_PAY[7])}`,
+          detail: t('7 顆全同 {amount}', { amount: fmtMoney(bet.amount * DIAMOND_PAY[7]) }),
         },
       ]}
       roundActive={running}

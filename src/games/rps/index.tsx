@@ -12,6 +12,7 @@ import { HandArt, HandDefs } from './Hand';
 import { ResultBadge } from '../_shared/ResultBadge';
 import { chime } from '../_shared/audio';
 import { sleep, useAlive } from '../_shared/util';
+import { t, useLocale } from '../../lib/i18n';
 import '../_shared/g3.css';
 import './rps.css';
 
@@ -24,7 +25,7 @@ interface Reveal {
 
 function Ladder({ wins, done }: { wins: number; done: boolean }) {
   return (
-    <div className="rps-ladder" aria-label={`連勝 ${wins} 局`}>
+    <div className="rps-ladder" aria-label={t('連勝 {n} 局', { n: wins })}>
       {Array.from({ length: RPS_MAX_WINS }, (_, i) => (
         <span key={i} className="rps-step" data-on={i < wins ? '' : undefined} data-next={!done && i === wins ? '' : undefined} />
       ))}
@@ -35,29 +36,30 @@ function Ladder({ wins, done }: { wins: number; done: boolean }) {
 function Rules() {
   return (
     <div className="rps-rules">
-      <p>按「開始」下注後出拳，對手每次都從石頭、剪刀、布裡隨機出一種。</p>
+      <p>{t('按「開始」下注後出拳，對手每次都從石頭、剪刀、布裡隨機出一種。')}</p>
       <ul>
-        <li>贏了：倍率 ×1.98，可以繼續出拳或按「領取」。</li>
-        <li>平手：不算輸贏，再出一次。</li>
-        <li>輸了：這一局結束，回購 0。</li>
-        <li>最多連勝 10 局，第 10 勝自動領取。</li>
+        <li>{t('贏了：倍率 ×1.98，可以繼續出拳或按「領取」。')}</li>
+        <li>{t('平手：不算輸贏，再出一次。')}</li>
+        <li>{t('輸了：這一局結束，回購 0。')}</li>
+        <li>{t('最多連勝 10 局，第 10 勝自動領取。')}</li>
       </ul>
       <table>
         <tbody>
           {RPS_LADDER.slice(1).map((m, i) => (
             <tr key={i}>
-              <th>連勝 {i + 1} 局</th>
+              <th>{t('連勝 {n} 局', { n: i + 1 })}</th>
               <td>{m.toFixed(2)}x</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p>每一次分出勝負，贏的機會是一半；每一步的長期回報是 99.00%。</p>
+      <p>{t('每一次分出勝負，贏的機會是一半；每一步的長期回報是 99.00%。')}</p>
     </div>
   );
 }
 
 export default function RpsGame() {
+  useLocale();
   const bet = useBet('rps');
   const round = useRound<RpsView>('rps');
   const full = useFullMotion();
@@ -165,18 +167,18 @@ export default function RpsGame() {
   const active = view !== null;
   const wins = active ? view.wins : final ? final.view.wins : 0;
   const status: string = (() => {
-    if (shaking) return '剪刀、石頭、布…';
+    if (shaking) return t('剪刀、石頭、布…');
     if (final) {
       const s = final.view.status;
-      if (s === 'lost') return wins ? `連勝 ${wins} 局後輸了` : '這一局輸了';
-      if (s === 'maxed') return '10 連勝，自動領取';
-      return `連勝 ${wins} 局，已領取`;
+      if (s === 'lost') return wins ? t('連勝 {n} 局後輸了', { n: wins }) : t('這一局輸了');
+      if (s === 'maxed') return t('10 連勝，自動領取');
+      return t('連勝 {n} 局，已領取', { n: wins });
     }
-    if (!active) return '按「開始」後出拳';
-    if (!reveal) return '出拳吧';
-    if (reveal.result === 'tie') return '平手，再出一次';
-    if (reveal.result === 'win') return `你贏了 · 連勝 ${view.wins} 局`;
-    return '出拳吧';
+    if (!active) return t('按「開始」後出拳');
+    if (!reveal) return t('出拳吧');
+    if (reveal.result === 'tie') return t('平手，再出一次');
+    if (reveal.result === 'win') return t('你贏了 · 連勝 {n} 局', { n: view.wins });
+    return t('出拳吧');
   })();
 
   const youShape: Hand = shaking || !reveal ? 'rock' : reveal.you;
@@ -188,7 +190,7 @@ export default function RpsGame() {
     <div className="g3-stage rps-stage" data-outcome={outcome}>
       <HandDefs />
       <div className="rps-side rps-opp" data-shake={shaking ? '' : undefined}>
-        <span className="rps-who">對手</span>
+        <span className="rps-who">{t('對手')}</span>
         <motion.div
           key={`o-${reveal?.n ?? 0}-${oppShape}`}
           className="rps-hand-wrap"
@@ -209,7 +211,7 @@ export default function RpsGame() {
               result={{
                 key: final.id,
                 mult: final.view.mult,
-                caption: final.view.mult > 0 ? `回購 ${fmtMoney(bet.amount * final.view.mult)}` : '回購 0.00',
+                caption: final.view.mult > 0 ? t('回購 {amount}', { amount: fmtMoney(bet.amount * final.view.mult) }) : t('回購 {amount}', { amount: '0.00' }),
               }}
             />
           ) : (
@@ -220,7 +222,7 @@ export default function RpsGame() {
         </div>
         <div className="rps-status" aria-live="polite">
           <span>{status}</span>
-          {next !== null && !shaking ? <span className="rps-next">下一勝 {fmtMult(next)}</span> : null}
+          {next !== null && !shaking ? <span className="rps-next">{t('下一勝 {mult}', { mult: fmtMult(next) })}</span> : null}
         </div>
       </div>
 
@@ -234,17 +236,17 @@ export default function RpsGame() {
         >
           <HandArt shape={youShape} side="you" />
         </motion.div>
-        <span className="rps-who">你</span>
+        <span className="rps-who">{t('你')}</span>
       </div>
     </div>
   );
 
   const controls = (
-    <div className="rps-throws" role="group" aria-label="出拳">
+    <div className="rps-throws" role="group" aria-label={t('出拳')}>
       {HANDS.map((h) => (
-        <button key={h} type="button" className="rps-throw glass" data-press="glass" disabled={!active || busy} onClick={() => void throwHand(h)} aria-label={`出${HAND_NAMES[h]}`}>
+        <button key={h} type="button" className="rps-throw glass" data-press="glass" disabled={!active || busy} onClick={() => void throwHand(h)} aria-label={t('出{hand}', { hand: t(HAND_NAMES[h]) })}>
           <HandArt shape={h} side="you" className="rps-throw-art" />
-          <span>{HAND_NAMES[h]}</span>
+          <span>{t(HAND_NAMES[h])}</span>
         </button>
       ))}
     </div>
@@ -253,20 +255,20 @@ export default function RpsGame() {
   const actions = active
     ? [
         {
-          label: view.wins ? `領取 ${fmtMult(view.mult)}` : '領取',
+          label: view.wins ? t('領取 {mult}', { mult: fmtMult(view.mult) }) : t('領取'),
           tone: 'success' as const,
           onPress: () => void cashout(),
           disabled: busy || view.wins === 0,
-          detail: view.wins ? `回購 ${fmtMoney(bet.amount * view.mult)}` : '先贏一局才能領取',
+          detail: view.wins ? t('回購 {amount}', { amount: fmtMoney(bet.amount * view.mult) }) : t('先贏一局才能領取'),
         },
       ]
     : [
         {
-          label: '開始',
+          label: t('開始'),
           onPress: () => void start(),
           disabled: busy || !bet.valid,
           loading: busy && !active,
-          detail: '每贏一局 ×1.98 · 平手重出',
+          detail: t('每贏一局 ×1.98 · 平手重出'),
         },
       ];
 

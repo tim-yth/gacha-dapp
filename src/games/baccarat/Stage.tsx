@@ -2,6 +2,7 @@
 import type { CSSProperties, ReactElement } from 'react';
 import { CardSpot, DealArea, DealtCard, ResultBadge, Shoe, TablePrint, TotalChip, restTilt } from '../_cards';
 import type { HandSlot, ResultTone } from '../_cards';
+import { t } from '../../lib/i18n';
 import './baccarat.css';
 
 export interface BacSide {
@@ -28,8 +29,8 @@ function Side({ who, side, bet }: { who: 'player' | 'banker'; side: BacSide; bet
   return (
     <div className="bac-side" data-state={side.state}>
       <div className="bac-head">
-        <TotalChip label={who === 'player' ? '閒' : '莊'} value={side.points} tone={tone} tint={TINT[who]} />
-        {bet ? <span className="bet-tag">你押</span> : null}
+        <TotalChip label={who === 'player' ? t('閒') : t('莊')} value={side.points} tone={tone} tint={TINT[who]} />
+        {bet ? <span className="bet-tag">{t('你押')}</span> : null}
       </div>
       <div className="bac-pair">
         {a ? (
@@ -72,7 +73,7 @@ export function BaccaratStage({ table, bet }: { table: BacTable; bet: 'player' |
         {table.result ? (
           <ResultBadge key={table.result.title} mult={table.result.mult} title={table.result.title} tone={table.result.tone} />
         ) : (
-          <TablePrint text="閒 2.00x · 和 9.00x · 莊 1.95x" sub={bet === 'tie' ? '你押和局' : '和局時押閒或押莊退回'} />
+          <TablePrint text={t('閒 2.00x · 和 9.00x · 莊 1.95x')} sub={bet === 'tie' ? t('你押和局') : t('和局時押閒或押莊退回')} />
         )}
       </div>
     </DealArea>

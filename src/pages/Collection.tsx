@@ -21,12 +21,13 @@ import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
 import { CardSheet } from './CardSheet';
 import { ConnectionError, CountdownChip, LoadingRows } from './parts';
+import { t, tn } from '../lib/i18n';
 
 type Tab = 'escrow' | 'kept' | 'dex';
 
 function fail(e: unknown) {
   haptic('error');
-  showBanner({ title: e instanceof ApiFailure ? e.message : '沒有完成，請再試一次', tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
+  showBanner({ title: e instanceof ApiFailure ? e.message : t('沒有完成，請再試一次'), tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
 }
 
 export default function Collection() {
@@ -35,16 +36,16 @@ export default function Collection() {
   const [def, setDef] = useState<CardDef | null>(null);
   const summary = useResource('cards/summary', (s) => getCardSummary(s));
   return (
-    <Page title="收藏" large accessory={<AccountButton />}>
+    <Page title={t('收藏')} large accessory={<AccountButton />}>
       <div style={{ padding: '6px var(--gutter) 14px' }}>
         <Segmented<Tab>
-          label="收藏分類"
+          label={t('收藏分類')}
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'escrow', label: summary.data?.escrow.count ? `可賣回 ${summary.data.escrow.count}` : '可賣回' },
-            { value: 'kept', label: '已收藏' },
-            { value: 'dex', label: '圖鑑' },
+            { value: 'escrow', label: summary.data?.escrow.count ? t('可賣回 {count}', { count: summary.data.escrow.count }) : t('可賣回') },
+            { value: 'kept', label: t('已收藏') },
+            { value: 'dex', label: t('圖鑑') },
           ]}
         />
       </div>
@@ -66,7 +67,7 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
       const r = await sellCards(ids === 'all' ? { all: true } : { ids });
       sfx('coin');
       haptic('success');
-      showBanner({ title: `已賣回 ＋${fmtMoney(r.total)} USDT`, subtitle: `${r.sold} 張卡`, tone: 'win', icon: 'banknote', iconColor: 'var(--win)' });
+      showBanner({ title: t('已賣回 ＋{total} USDT', { total: fmtMoney(r.total) }), subtitle: tn('{sold} 張卡', r.sold, { sold: r.sold }), tone: 'win', icon: 'banknote', iconColor: 'var(--win)' });
       res.mutate((d) => (d ? { ...d, cards: d.cards.filter((c) => (ids === 'all' ? false : !ids.includes(c.id))) } : d));
       bumpData();
     } catch (e) {
@@ -80,9 +81,9 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
     return (
       <EmptyState
         icon="tray"
-        title="沒有可賣回的卡"
-        message="每玩一局都會開出一張卡，72 小時內可以照回購價賣回。"
-        action={<Button tone="gray" onClick={() => switchTab('games', { popToRoot: true })}>去玩一局</Button>}
+        title={t('沒有可賣回的卡')}
+        message={t('每玩一局都會開出一張卡，72 小時內可以照回購價賣回。')}
+        action={<Button tone="gray" onClick={() => switchTab('games', { popToRoot: true })}>{t('去玩一局')}</Button>}
       />
     );
 
@@ -90,13 +91,13 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
     <List>
       <div className="sum-card">
         <div>
-          <div className="t-footnote t-2">可賣回合計</div>
+          <div className="t-footnote t-2">{t('可賣回合計')}</div>
           <div className="sum-amount">
             {fmtMoney(total)}
             <small>USDT</small>
           </div>
           <div className="t-footnote t-2" style={{ marginTop: 2 }}>
-            {cards.length} 張{soonest ? ` · 最快 ${fmtCountdown(soonest - now)} 後到期` : ''}
+            {tn('{count} 張', cards.length, { count: cards.length })}{soonest ? t(' · 最快 {v} 後到期', { v: fmtCountdown(soonest - now) }) : ''}
           </div>
         </div>
         <Button
@@ -104,21 +105,21 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
           full
           onClick={async () => {
             const ok = await showAlert({
-              title: '全部賣回？',
-              message: `${cards.length} 張卡合計 ${fmtMoney(total)} USDT 會回到餘額。`,
+              title: t('全部賣回？'),
+              message: tn('{length} 張卡合計 {total} USDT 會回到餘額。', cards.length, { length: cards.length, total: fmtMoney(total) }),
               actions: [
-                { label: '取消', value: false, tone: 'cancel' },
-                { label: '全部賣回', value: true, tone: 'primary' },
+                { label: t('取消'), value: false, tone: 'cancel' },
+                { label: t('全部賣回'), value: true, tone: 'primary' },
               ],
             });
             if (ok) await sell('all');
           }}
           feedback={false}
         >
-          全部賣回
+          {t('全部賣回')}
         </Button>
       </div>
-      <Section footer="左滑可以直接賣回。超過 72 小時沒賣回的卡會留在「已收藏」，但不能再賣回。">
+      <Section footer={t('左滑可以直接賣回。超過 72 小時沒賣回的卡會留在「已收藏」，但不能再賣回。')}>
         {cards.map((c) => {
           const d = CARD_BY_ID[c.cardId];
           return (
@@ -126,12 +127,12 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
               key={c.id}
               leading={<CardThumb cardId={c.cardId} rarity={c.rarity} size={40} />}
               leadingSize={40}
-              title={`${c.rarity} ${d?.name ?? ''}`}
-              subtitle={`回購價 ${fmtMoney(c.buyback)} · ${fmtMult(c.mult)} · ${GAME_BY_ID[c.game]?.name ?? ''}`}
+              title={`${c.rarity} ${d ? t(d.name) : ''}`}
+              subtitle={t('回購價 {buyback} · {mult} · {v}', { buyback: fmtMoney(c.buyback), mult: fmtMult(c.mult), v: GAME_BY_ID[c.game] ? t(GAME_BY_ID[c.game].name) : '' })}
               trailing={<CountdownChip expiresAt={c.expiresAt} now={now} />}
               onClick={() => onOpen(c)}
               swipeActions={[
-                { label: '賣回', icon: 'banknote', color: 'var(--win)', onAction: () => void sell([c.id]) },
+                { label: t('賣回'), icon: 'banknote', color: 'var(--win)', onAction: () => void sell([c.id]) },
               ]}
             />
           );
@@ -147,14 +148,14 @@ function KeptGrid({ onOpen }: { onOpen: (c: CardDTO) => void }) {
   if (kept.error) return <ConnectionError message={kept.error} onRetry={kept.reload} />;
   if (!kept.data) return <LoadingRows rows={3} />;
   const cards = [...(kept.data?.cards ?? []), ...(expired.data?.cards ?? [])].sort((a, b) => b.obtainedAt - a.obtainedAt);
-  if (!cards.length) return <EmptyState icon="bookmark" title="還沒有收藏的卡" message="沒中獎的卡，和超過 72 小時沒賣回的卡，會留在這裡。" />;
+  if (!cards.length) return <EmptyState icon="bookmark" title={t('還沒有收藏的卡')} message={t('沒中獎的卡，和超過 72 小時沒賣回的卡，會留在這裡。')} />;
   return (
     <div className="card-grid">
       {cards.map((c) => (
         <button key={c.id} type="button" className="card-tile" data-press="soft" onClick={() => onOpen(c)}>
           <CardFace cardId={c.cardId} rarity={c.rarity} meta={false} />
           <span className="card-tile-cap">
-            {RARITY_LABEL[c.rarity]} · {GAME_BY_ID[c.game]?.name}
+            {t(RARITY_LABEL[c.rarity])} · {GAME_BY_ID[c.game] ? t(GAME_BY_ID[c.game].name) : null}
           </span>
         </button>
       ))}
@@ -167,7 +168,7 @@ function Dex({ owned, onOpen }: { owned: Record<string, number>; onOpen: (d: Car
   return (
     <>
       <p className="t-footnote t-2" style={{ padding: '0 20px 12px' }}>
-        已收集 {have} / {CARDS.length} 張 · 稀有度由每一局的倍率決定
+        {t('已收集 {have} / {length} 張 · 稀有度由每一局的倍率決定', { have, length: CARDS.length })}
       </p>
       <div className="card-grid" data-cols="3">
         {CARDS.map((c) => {
@@ -177,7 +178,7 @@ function Dex({ owned, onOpen }: { owned: Record<string, number>; onOpen: (d: Car
               <CardFace cardId={c.id} meta={false} />
               {n > 1 ? <span className="owned-badge">×{n}</span> : null}
               <span className="card-tile-cap">
-                {c.rarity} · {c.name}
+                {c.rarity} · {t(c.name)}
               </span>
             </button>
           );

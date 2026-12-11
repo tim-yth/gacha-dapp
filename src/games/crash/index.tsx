@@ -11,6 +11,7 @@ import { TargetSlider } from '../limbo/TargetSlider';
 import { CRASH_MAX, CRASH_TARGET_MAX, CRASH_TARGET_MIN, crashMsFor } from '../../../shared/games/crash';
 import type { CrashView } from '../../../shared/games/crash';
 import { Flight } from './flight';
+import { t, useLocale } from '../../lib/i18n';
 import './crash.css';
 
 type Phase = 'idle' | 'igniting' | 'flying' | 'won' | 'lost';
@@ -91,6 +92,7 @@ const BITS = Array.from({ length: 14 }, (_, i) => {
 });
 
 export default function Game() {
+  useLocale();
   const bet = useBet('crash');
   const round = useRound<CrashView>('crash');
   const full = useFullMotion();
@@ -178,12 +180,12 @@ export default function Game() {
 
   function begin(r: Round, clientMid: number) {
     const f = flight.current!;
-    const t = r.view.target;
-    f.start(r.play.createdAt, r.serverNow - clientMid, t !== null ? crashMsFor(t) : crashMsFor(CRASH_MAX));
+    const tgt = r.view.target;
+    f.start(r.play.createdAt, r.serverNow - clientMid, tgt !== null ? crashMsFor(tgt) : crashMsFor(CRASH_MAX));
     playId.current = r.play.id;
     settled.current = false;
     setPhase('flying');
-    setCaption(t !== null ? `到 ${t.toFixed(2)}x 自動領取` : '隨時按下領取');
+    setCaption(tgt !== null ? t('到 {mult} 自動領取', { mult: `${tgt.toFixed(2)}x` }) : t('隨時按下領取'));
     void waitFor(r.play.id);
   }
 
@@ -218,7 +220,7 @@ export default function Game() {
       setCollected(at);
       setPhase('won');
       setInFlight(true);
-      setCaption(`已領取 · 回購 ${fmtMoney(r.play.payout ?? 0)}`);
+      setCaption(t('已領取 · 回購 {amount}', { amount: fmtMoney(r.play.payout ?? 0) }));
     }
     f.onArrive = () => explode(r, !won);
     f.flyTo(cp, won ? 1300 : 260);
@@ -236,7 +238,7 @@ export default function Game() {
       sfx('crash');
       f.freezeHero(cp.toFixed(2) + 'x');
       setPhase('lost');
-      setCaption(cp <= 1 ? '起飛就爆炸了' : '爆炸了，沒來得及領取');
+      setCaption(cp <= 1 ? t('起飛就爆炸了') : t('爆炸了，沒來得及領取'));
     }
     void (async () => {
       await sleep(lost ? 820 : 700);
@@ -256,7 +258,7 @@ export default function Game() {
     setCollected(null);
     setLive(1);
     setPhase('igniting');
-    setCaption('點火中');
+    setCaption(t('點火中'));
     const t0 = Date.now();
     let r: Round;
     try {
@@ -285,7 +287,7 @@ export default function Game() {
     f.freezeHero(at.toFixed(2) + 'x');
     setCashingOut(true);
     haptic('heavy');
-    setCaption(`領取 ${at.toFixed(2)}x 已送出，等伺服器確認…`);
+    setCaption(t('領取 {mult} 已送出，等伺服器確認…', { mult: `${at.toFixed(2)}x` }));
     try {
       const r = await round.act({ type: 'cashout', at });
       if (r.done) settle(r);
@@ -296,7 +298,7 @@ export default function Game() {
       // 還沒結算就回到伺服器時鐘：火箭直接追上真正的倍率，按鈕恢復可按。
       if (!settled.current && alive.current) {
         f.resume();
-        setCaption('隨時按下領取');
+        setCaption(t('隨時按下領取'));
       }
     } finally {
       cashing.current = false;
@@ -318,7 +320,7 @@ export default function Game() {
   }, [round.round]);
 
   const shownLive = phase === 'flying' ? live : 1;
-  const idleCaption = auto ? `到 ${target.toFixed(2)}x 自動領取 · 回購 ${fmtMoney(bet.amount * target)}` : '倍率一路往上，爆炸前記得領取';
+  const idleCaption = auto ? t('到 {mult} 自動領取 · 回購 {amount}', { mult: `${target.toFixed(2)}x`, amount: fmtMoney(bet.amount * target) }) : t('倍率一路往上，爆炸前記得領取');
   const stageState = phase;
 
   const stage = (
@@ -390,12 +392,12 @@ export default function Game() {
               transform: 'translate(var(--tx), var(--ty))',
             } as CSSProperties}
           >
-            爆在 {boom.cp.toFixed(2)}x
+            {t('爆在 {mult}', { mult: `${boom.cp.toFixed(2)}x` })}
           </div>
         ) : null}
       </div>
       {history.length ? (
-        <div className="crash-history" aria-label="最近幾局的爆點">
+        <div className="crash-history" aria-label={t('最近幾局的爆點')}>
           {history.map((h, i) => (
             <span key={i} className="crash-pill" data-hi={h >= 2 ? '' : undefined} data-lo={h < 1.2 ? '' : undefined}>{h.toFixed(2)}x</span>
           ))}
@@ -415,11 +417,11 @@ export default function Game() {
       min={CRASH_TARGET_MIN}
       max={CRASH_TARGET_MAX}
       disabled={!auto || flying || inFlight}
-      label="自動領取"
-      valueText={auto ? undefined : '關閉'}
+      label={t('自動領取')}
+      valueText={auto ? undefined : t('關閉')}
       leading={
         <span className="crash-auto-switch">
-          <Switch checked={auto} onChange={setAuto} label="自動領取" disabled={flying || inFlight} />
+          <Switch checked={auto} onChange={setAuto} label={t('自動領取')} disabled={flying || inFlight} />
         </span>
       }
     />
@@ -427,18 +429,18 @@ export default function Game() {
 
   const actions = flying
     ? [{
-        label: cashingOut ? '領取中…' : phase === 'igniting' ? '點火中' : `領取 ${fmtMult(shownLive)}`,
-        detail: `回購 ${fmtMoney(bet.amount * shownLive)}`,
+        label: cashingOut ? t('領取中…') : phase === 'igniting' ? t('點火中') : t('領取 {mult}', { mult: fmtMult(shownLive) }),
+        detail: t('回購 {amount}', { amount: fmtMoney(bet.amount * shownLive) }),
         tone: 'success' as const,
         onPress: cashout,
         loading: cashingOut,
         disabled: phase !== 'flying' || cashingOut,
       }]
     : inFlight
-      ? [{ label: `已領取 ${fmtMult(collected ?? 0)}`, detail: `回購 ${fmtMoney(bet.amount * (collected ?? 0))}`, tone: 'success' as const, onPress: () => {}, disabled: true }]
+      ? [{ label: t('已領取 {mult}', { mult: fmtMult(collected ?? 0) }), detail: t('回購 {amount}', { amount: fmtMoney(bet.amount * (collected ?? 0)) }), tone: 'success' as const, onPress: () => {}, disabled: true }]
       : [{
-          label: '開始',
-          detail: auto ? `到 ${target.toFixed(2)}x 自動領取 · 回購 ${fmtMoney(bet.amount * target)}` : `回購 = 金額 × 領取倍率`,
+          label: t('開始'),
+          detail: auto ? t('到 {mult} 自動領取 · 回購 {amount}', { mult: `${target.toFixed(2)}x`, amount: fmtMoney(bet.amount * target) }) : t('回購 = 金額 × 領取倍率'),
           onPress: launch,
           disabled: !bet.valid,
         }];
@@ -454,9 +456,9 @@ export default function Game() {
       roundActive={flying || inFlight}
       rules={
         <>
-          <p>按下開始，火箭起飛，倍率從 1.00x 一路往上。在火箭爆炸前按「領取」，就用當下的倍率回購。</p>
-          <p>也可以打開「自動領取」設定倍率，飛到那裡就自動幫你領。</p>
-          <p>每一局的爆點在開始前就決定好了，最高 {CRASH_MAX.toFixed(2)}x；約 1% 的局會在起飛時就爆炸。不論在哪個倍率領取，長期回購率都是 99%。</p>
+          <p>{t('按下開始，火箭起飛，倍率從 1.00x 一路往上。在火箭爆炸前按「領取」，就用當下的倍率回購。')}</p>
+          <p>{t('也可以打開「自動領取」設定倍率，飛到那裡就自動幫你領。')}</p>
+          <p>{t('每一局的爆點在開始前就決定好了，最高 {max}；約 1% 的局會在起飛時就爆炸。不論在哪個倍率領取，長期回購率都是 99%。', { max: `${CRASH_MAX.toFixed(2)}x` })}</p>
         </>
       }
     />

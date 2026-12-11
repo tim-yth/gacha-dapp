@@ -28,6 +28,7 @@ import "../wheel/wheel.css";
 import { useWheelRig } from "../wheel/rig";
 import { BAR_LABEL, BARS_BOUNDARIES, BarsWheel } from "./BarsWheel";
 import "./bars.css";
+import { t, useLocale } from '../../lib/i18n';
 
 const pct = (w: number) => `${((w / BARS_TOTAL) * 100).toFixed(2)}%`;
 const arcsOf = (o: string) => BARS_RING.filter((a) => a.outcome === o).length;
@@ -36,14 +37,14 @@ function Rules() {
   return (
     <div className="wheel-rules">
       <p>
-        先選一段倍率再開始。轉盤停在你選的那段就中，拿到那段的倍率；停在別段或灰色的莊家格都不算中。
+        {t("先選一段倍率再開始。轉盤停在你選的那段就中，拿到那段的倍率；停在別段或灰色的莊家格都不算中。")}
       </p>
       <table>
         <thead>
           <tr>
-            <th>押</th>
-            <td>機率</td>
-            <td>段數</td>
+            <th>{t("押")}</th>
+            <td>{t("機率")}</td>
+            <td>{t("段數")}</td>
           </tr>
         </thead>
         <tbody>
@@ -54,28 +55,28 @@ function Rules() {
                 {BAR_LABEL[b.key]}
               </th>
               <td>{pct(b.weight)}</td>
-              <td>{arcsOf(b.key)} 段</td>
+              <td>{t("{n} 段", { n: arcsOf(b.key) })}</td>
             </tr>
           ))}
           <tr>
             <th>
               <span className="bars-dot" data-bar="house" />
-              莊家格
+              {t("莊家格")}
             </th>
             <td>{pct(BARS_HOUSE_WEIGHT)}</td>
-            <td>2 段</td>
+            <td>{t("{n} 段", { n: 2 })}</td>
           </tr>
         </tbody>
       </table>
       <p>
-        每一段都畫成和它的機率一樣寬，你看到的就是真實的機會。長期回報依押法在
-        98.88%–99.12% 之間。
+        {t("每一段都畫成和它的機率一樣寬，你看到的就是真實的機會。長期回報依押法在 98.88%–99.12% 之間。")}
       </p>
     </div>
   );
 }
 
 export default function BarsGame() {
+  useLocale();
   const bet = useBet("bars");
   const round = useRound<BarsView>("bars");
   const full = useFullMotion();
@@ -139,12 +140,12 @@ export default function BarsGame() {
     const v = r.view;
     setLanded(v.arc);
     const where =
-      v.landed === "house" ? "停在莊家格" : `停在 ${BAR_LABEL[v.landed]}`;
+      v.landed === "house" ? t("停在莊家格") : t("停在 {bar}", { bar: BAR_LABEL[v.landed] });
     setResult({
       key: r.play.id,
       mult: v.mult,
       caption: v.win
-        ? `回購 ${fmtMoney(r.card?.buyback ?? bet.amount * v.mult)}`
+        ? t("回購 {amount}", { amount: fmtMoney(r.card?.buyback ?? bet.amount * v.mult) })
         : where,
     });
     await sleep(full ? 650 : 200);
@@ -161,11 +162,11 @@ export default function BarsGame() {
       className="wheel-hub-idle bars-hub"
       data-dim={running ? "" : undefined}
     >
-      <span className="wheel-hub-cap">押</span>
+      <span className="wheel-hub-cap">{t("押")}</span>
       <span className="bars-hub-mult" data-bar={pick}>
         {BAR_LABEL[pick]}
       </span>
-      <span className="bars-hub-pct">機率 {pct(info.weight)}</span>
+      <span className="bars-hub-pct">{t("機率 {pct}", { pct: pct(info.weight) })}</span>
     </div>
   );
 
@@ -178,7 +179,7 @@ export default function BarsGame() {
         hub={hub}
         still={!full}
       />
-      <div className="bars-picks" role="radiogroup" aria-label="選一段倍率">
+      <div className="bars-picks" role="radiogroup" aria-label={t("選一段倍率")}>
         {BARS_OUT.map((b) => {
           const hit =
             !!result && landed !== null && BARS_RING[landed].outcome === b.key;
@@ -200,7 +201,7 @@ export default function BarsGame() {
                 {BAR_LABEL[b.key]}
               </span>
               <span className="bars-pick-pct">
-                {hit ? (pick === b.key ? "中了" : "停在這段") : pct(b.weight)}
+                {hit ? (pick === b.key ? t("中了") : t("停在這段")) : pct(b.weight)}
               </span>
             </button>
           );
@@ -215,10 +216,10 @@ export default function BarsGame() {
       stage={stage}
       actions={[
         {
-          label: "開始",
+          label: t("開始"),
           onPress: () => void play(),
           disabled: running || !bet.valid,
-          detail: `押 ${BAR_LABEL[pick]} · 中了回購 ${fmtMoney(bet.amount * info.mult)}`,
+          detail: t("押 {bar} · 中了回購 {amount}", { bar: BAR_LABEL[pick], amount: fmtMoney(bet.amount * info.mult) }),
         },
       ]}
       roundActive={running}

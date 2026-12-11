@@ -88,3 +88,29 @@ export function useLocale(): Locale {
     () => locale,
   );
 }
+
+/**
+ * t() for a sentence with a count in it. English uses the "<source>|one" entry when
+ * the count is 1 (e.g. '{count} 張' → '{count} cards', '{count} 張|one' → '{count} card');
+ * Chinese has no plural, so it is just t(source, vars).
+ */
+export function tn(source: string, count: number, vars?: Record<string, string | number>): string {
+  if (count === 1 && locale === 'en') {
+    const one = `${source}|one`;
+    if (one in dict) return t(one, vars);
+  }
+  return t(source, vars);
+}
+
+/**
+ * t() for a short word whose meaning depends on where it is shown (關閉 on a close
+ * button vs. a switch that is off). Other languages look up "<source>|<context>"
+ * first, then the plain source.
+ */
+export function tc(source: string, context: string, vars?: Record<string, string | number>): string {
+  if (locale !== 'zh-Hant') {
+    const key = `${source}|${context}`;
+    if (key in dict) return t(key, vars);
+  }
+  return t(source, vars);
+}

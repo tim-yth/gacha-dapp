@@ -5,6 +5,7 @@ import type { GameId } from '../../shared/catalog';
 import { useAccount } from '../api/account';
 import { cents, fmtMoney } from '../lib/format';
 import type { BetState } from './types';
+import { t } from '../lib/i18n';
 
 const DEFAULT_BET = 1;
 const mem = new Map<GameId, number>();
@@ -51,9 +52,9 @@ export function betLimits(config: { minBet: number; maxBet: number } | null): { 
 
 /** Validation message for an amount (zh-TW), or null when it can be played. */
 export function betError(amount: number, min: number, max: number, balance: number | null): string | null {
-  if (amount < min) return `最少 ${fmtMoney(min)} USDT`;
-  if (amount > max) return `最多 ${fmtMoney(max)} USDT`;
-  if (balance !== null && amount > balance + 1e-9) return '餘額不足';
+  if (amount < min) return t('最少 {min} USDT', { min: fmtMoney(min) });
+  if (amount > max) return t('最多 {max} USDT', { max: fmtMoney(max) });
+  if (balance !== null && amount > balance + 1e-9) return t('餘額不足');
   return null;
 }
 
@@ -66,7 +67,7 @@ export function useBet(gameId: GameId): BetState {
   const { status, account, config } = useAccount();
   const { min, max } = betLimits(config);
   const ready = status === 'ready' && !!account;
-  const error = ready ? betError(amount, min, max, account!.balance) : status === 'error' ? '目前連不上，請稍後再試' : null;
+  const error = ready ? betError(amount, min, max, account!.balance) : status === 'error' ? t('目前連不上，請稍後再試') : null;
   return {
     amount,
     setAmount: (v: number) => setBet(gameId, v),

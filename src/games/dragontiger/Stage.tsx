@@ -2,6 +2,7 @@
 import type { CSSProperties, ReactElement } from 'react';
 import { CardSpot, DealArea, DealtCard, ResultBadge, Shoe, TablePrint, TotalChip } from '../_cards';
 import type { HandSlot, ResultTone } from '../_cards';
+import { t } from '../../lib/i18n';
 import './dragontiger.css';
 
 export interface DtTable {
@@ -22,15 +23,15 @@ function Seat({ who, slot, rank, table, bet }: { who: 'dragon' | 'tiger'; slot: 
   const state = table.winner === null ? 'idle' : table.winner === 'tie' ? 'tie' : table.winner === who ? 'win' : 'lose';
   return (
     <div className="dt-seat" data-state={state}>
-      <TotalChip label={who === 'dragon' ? '龍' : '虎'} value={rank} tint={TINT[who]} tone={state === 'win' || state === 'tie' ? 'accent' : 'neutral'} />
+      <TotalChip label={who === 'dragon' ? t('龍') : t('虎')} value={rank} tint={TINT[who]} tone={state === 'win' || state === 'tie' ? 'accent' : 'neutral'} />
       <div className="dt-card">
         {slot ? (
           <DealtCard card={slot.card} faceUp={slot.faceUp} dealt={slot.dealt} tilt={who === 'dragon' ? -1.2 : 1.2} emphasis={slot.emphasis} />
         ) : (
-          <CardSpot label={who === 'dragon' ? '龍' : '虎'} />
+          <CardSpot label={who === 'dragon' ? t('龍') : t('虎')} />
         )}
       </div>
-      <div className="dt-bet" data-on={bet ? '' : undefined}>{bet ? '你押這邊' : ' '}</div>
+      <div className="dt-bet" data-on={bet ? '' : undefined}>{bet ? t('你押這邊') : ' '}</div>
     </div>
   );
 }
@@ -50,7 +51,7 @@ export function DragonTigerStage({ table, bet }: { table: DtTable; bet: 'dragon'
         {table.result ? (
           <ResultBadge key={table.result.title} mult={table.result.mult} title={table.result.title} tone={table.result.tone} />
         ) : (
-          <TablePrint text="龍 1.98x · 和 16.83x · 虎 1.98x" sub={bet === 'tie' ? '你押和局' : 'A 最小，K 最大 · 和局時押龍虎退回'} />
+          <TablePrint text={t('龍 1.98x · 和 16.83x · 虎 1.98x')} sub={bet === 'tie' ? t('你押和局') : t('A 最小，K 最大 · 和局時押龍虎退回')} />
         )}
       </div>
     </DealArea>

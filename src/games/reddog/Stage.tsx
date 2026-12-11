@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactElement } from 'react';
 import { CardSpot, DealArea, DealtCard, rankLabel, ResultBadge, Shoe, TotalChip } from '../_cards';
 import type { HandSlot, ResultTone } from '../_cards';
+import { t } from '../../lib/i18n';
 import './reddog.css';
 
 export interface RdTable {
@@ -20,9 +21,9 @@ export interface RdTable {
 export const EMPTY_RD: RdTable = { first: null, second: null, third: null, spread: null, thirdRank: null, win: null, result: null, clearing: false };
 
 function spreadLabel(s: NonNullable<RdTable['spread']>): string {
-  if (s.kind === 'pair') return '對子 · 退回';
-  if (s.kind === 'consecutive') return '連號 · 退回';
-  return `間隔 ${s.gap} 張 · ${s.pay.toFixed(2)}x`;
+  if (s.kind === 'pair') return t('對子 · 退回');
+  if (s.kind === 'consecutive') return t('連號 · 退回');
+  return t('間隔 {n} 張 · {mult}', { n: s.gap, mult: `${s.pay.toFixed(2)}x` });
 }
 
 function Ruler({ table }: { table: RdTable }) {
@@ -58,8 +59,8 @@ function Ladder({ spread }: { spread: RdTable['spread'] }) {
     <div className="rd-ladder" aria-hidden="true">
       {LADDER.map((r) => (
         <div key={r.key} className="rd-step" data-on={spread && r.match(spread) ? '' : undefined}>
-          <span className="rd-step-top">{r.top}</span>
-          <span className="rd-step-pay">{r.pay}</span>
+          <span className="rd-step-top">{t(r.top)}</span>
+          <span className="rd-step-pay">{t(r.pay)}</span>
         </div>
       ))}
     </div>
@@ -79,7 +80,7 @@ export function RedDogStage({ table }: { table: RdTable }): ReactElement {
     <DealArea className="rd" style={{ '--card-w': 'min(25.5cqw, 22cqh)' } as CSSProperties}>
       <Shoe style={{ right: '6cqw', top: '4cqh' }} />
       <div className="rd-top">
-        <TotalChip value={table.spread ? spreadLabel(table.spread) : '等兩張牌'} tone={table.spread ? (table.spread.kind === 'spread' ? 'accent' : 'push') : 'neutral'} />
+        <TotalChip value={table.spread ? spreadLabel(table.spread) : t('等兩張牌')} tone={table.spread ? (table.spread.kind === 'spread' ? 'accent' : 'push') : 'neutral'} />
       </div>
       <div className="rd-cards" data-clearing={table.clearing ? '' : undefined}>
         <Spot slot={table.first} tilt={-1.5} />
@@ -94,7 +95,7 @@ export function RedDogStage({ table }: { table: RdTable }): ReactElement {
         {table.result ? (
           <ResultBadge key={table.result.title} mult={table.result.mult} title={table.result.title} tone={table.result.tone} />
         ) : (
-          <span className="rd-hint">第三張落在兩張中間就贏</span>
+          <span className="rd-hint">{t('第三張落在兩張中間就贏')}</span>
         )}
       </div>
     </DealArea>

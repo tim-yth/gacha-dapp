@@ -8,6 +8,7 @@ import { feltBackground, toneForMult, useAlive, wait } from '../_cards';
 import type { HandSlot } from '../_cards';
 import { EMPTY_VP, VideoPokerStage } from './Stage';
 import type { VpPosition, VpTable } from './Stage';
+import { t, useLocale } from '../../lib/i18n';
 
 type Phase = 'idle' | 'dealing' | 'holding' | 'drawing' | 'settling';
 
@@ -17,13 +18,13 @@ const NONE = [false, false, false, false, false];
 function Rules() {
   return (
     <div className="cards-rules">
-      <p>先發五張牌。點選想留下的牌（可以全留、也可以全換），再按「換牌」，沒留的牌會換成新牌。換完的五張牌照下面的牌型付回購倍率。</p>
-      <p>一對要 J、Q、K 或 A 才算數。每一局用一副重新洗好的 52 張牌，換來的牌不會和手上的牌重複。</p>
+      <p>{t('先發五張牌。點選想留下的牌（可以全留、也可以全換），再按「換牌」，沒留的牌會換成新牌。換完的五張牌照下面的牌型付回購倍率。')}</p>
+      <p>{t('一對要 J、Q、K 或 A 才算數。每一局用一副重新洗好的 52 張牌，換來的牌不會和手上的牌重複。')}</p>
       <table className="cards-rules-table">
         <tbody>
           {VIDEO_POKER_PAYTABLE.map((r) => (
             <tr key={r.id}>
-              <td>{r.name}</td>
+              <td>{t(r.name)}</td>
               <td>{fmtMult(r.mult)}</td>
             </tr>
           ))}
@@ -33,8 +34,8 @@ function Rules() {
   );
 }
 
-function hintFor(v: VideoPokerView): string {
-  return v.handId === 'none' ? '點牌選擇要保留的牌' : `目前是${v.handName}，點牌選擇要保留的牌`;
+function hintFor(v: VideoPokerView): VpTable['hint'] {
+  return v.handId === 'none' ? { text: '點牌選擇要保留的牌' } : { text: '目前是{hand}，點牌選擇要保留的牌', hand: v.handName };
 }
 
 function position(i: number, gen: number, card: Card | null, faceUp: boolean, dealt: boolean): VpPosition {
@@ -43,6 +44,7 @@ function position(i: number, gen: number, card: Card | null, faceUp: boolean, de
 }
 
 export default function VideoPokerScreen() {
+  useLocale();
   const bet = useBet('videopoker');
   const round = useRound<VideoPokerView>('videopoker');
   const alive = useAlive();
@@ -70,7 +72,7 @@ export default function VideoPokerScreen() {
       setTable((t) => ({ ...t, clearing: true }));
       await wait(230);
     }
-    setTable(() => ({ ...EMPTY_VP, hint: '' }));
+    setTable(() => ({ ...EMPTY_VP, hint: { text: '' } }));
     for (let i = 0; i < 5; i++) {
       if (!alive.current) return;
       setTable((t) => ({ ...t, positions: [...t.positions, position(i, 0, v.hand[i], true, true)] }));
@@ -167,8 +169,8 @@ export default function VideoPokerScreen() {
         holding
           ? [
               {
-                label: '換牌',
-                detail: kept === 0 ? '五張全換' : kept === 5 ? '五張全留' : `保留 ${kept} 張，換 ${5 - kept} 張`,
+                label: t('換牌'),
+                detail: kept === 0 ? t('五張全換') : kept === 5 ? t('五張全留') : t('保留 {kept} 張，換 {swap} 張', { kept, swap: 5 - kept }),
                 onPress: () => void draw(),
                 disabled: phase !== 'holding',
                 loading: phase === 'drawing',
@@ -176,8 +178,8 @@ export default function VideoPokerScreen() {
             ]
           : [
               {
-                label: '發牌',
-                detail: `最高回購 ${fmtMoney(amount * 800)}`,
+                label: t('發牌'),
+                detail: t('最高回購 {amount}', { amount: fmtMoney(amount * 800) }),
                 onPress: () => void start(),
                 disabled: !bet.valid || phase !== 'idle',
                 loading: phase === 'dealing',

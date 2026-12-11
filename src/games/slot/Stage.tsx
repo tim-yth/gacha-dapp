@@ -13,6 +13,7 @@ import { LINE_COLOR, LINE_INK, MARKER_Y, lineCells, linePoints } from './lines';
 import { SlotReels } from './reels';
 import type { CellMark } from './reels';
 import { SlotSprite, symHref } from './symbols';
+import { t } from '../../lib/i18n';
 
 export interface SlotStageHandle {
   /** Start the reels (or dim them when motion is reduced). */
@@ -194,17 +195,17 @@ export function SlotStage({ full, initialGrid, ref }: { full: boolean; initialGr
     ? {
         key: shown.key,
         mult: shown.view.mult,
-        caption: wins.length ? `${wins.length} 條線中獎` : '這次沒有連線',
+        caption: wins.length === 0 ? t('這次沒有連線') : wins.length === 1 ? t('1 條線中獎') : t('{n} 條線中獎', { n: wins.length }),
       }
     : null;
 
-  let foot: ReactNode = <span className="g3-caption">10 條線 · 每條線各自計算</span>;
+  let foot: ReactNode = <span className="g3-caption">{t('10 條線 · 每條線各自計算')}</span>;
   if (active.length === 1) {
     const w = active[0];
     foot = (
       <span className="slot-chip" key={`l${w.line}`}>
         <i style={{ background: LINE_COLOR[w.line] }} />
-        第 {w.line + 1} 線 · {SLOT_SYMBOLS[w.symbol].name} {w.count} 連 {fmtMult(w.pay)}
+        {t('第 {line} 線 · {symbol} {count} 連 {mult}', { line: w.line + 1, symbol: t(SLOT_SYMBOLS[w.symbol].name), count: w.count, mult: fmtMult(w.pay) })}
       </span>
     );
   } else if (active.length > 1) {
@@ -213,7 +214,7 @@ export function SlotStage({ full, initialGrid, ref }: { full: boolean; initialGr
         {active.map((w) => (
           <i key={w.line} style={{ background: LINE_COLOR[w.line] }} />
         ))}
-        第 {active.map((w) => w.line + 1).join('、')} 線
+        {t('第 {lines} 線', { lines: active.map((w) => w.line + 1).join(t('、')) })}
       </span>
     );
   }

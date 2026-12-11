@@ -11,6 +11,7 @@ import { cardBoxOf, feltBackground, toneForMult, useAlive, wait } from '../_card
 import type { HandSlot, ResultTone } from '../_cards';
 import { BlackjackStage, EMPTY_TABLE } from './Stage';
 import type { BjHand, BjTable } from './Stage';
+import { t, useLocale } from '../../lib/i18n';
 
 /** dealing: opening cards · playing: your move · acting: a move is resolving (incl. the dealer's turn). */
 type Phase = 'idle' | 'dealing' | 'playing' | 'acting' | 'settling';
@@ -72,27 +73,26 @@ function restoreTable(v: BlackjackView): BjTable {
 
 /** "一手贏、一手輸" for a split round. */
 function splitTitle(tones: ResultTone[]): string {
-  const word: Record<ResultTone, string> = { win: '贏', push: '平', loss: '輸' };
   const [a, b] = tones;
-  if (a === b) return a === 'push' ? '兩手平手' : `兩手都${word[a]}`;
+  if (a === b) return a === 'push' ? t('兩手平手') : a === 'win' ? t('兩手都贏') : t('兩手都輸');
   const order: ResultTone[] = ['win', 'push', 'loss'];
   const [x, y] = order.indexOf(a) < order.indexOf(b) ? [a, b] : [b, a];
-  return `一手${word[x]}、一手${word[y]}`;
+  return x === 'win' ? (y === 'push' ? t('一手贏、一手平') : t('一手贏、一手輸')) : t('一手平、一手輸');
 }
 
 function Rules() {
   return (
     <div className="cards-rules">
-      <p>比莊家更接近 21 點就贏，超過 21 點就爆牌。A 算 1 或 11，J、Q、K 算 10。</p>
-      <p>頭兩張就是 21 點叫 Blackjack，回購 2.50x；雙方都是 Blackjack 算平手。莊家發完牌會先看底牌，是 Blackjack 就直接開牌，你只輸這一注。</p>
-      <p>叫牌：再拿一張。停牌：不拿了，換莊家補牌。加倍：只在頭兩張時可以，下注加倍、只再拿一張。莊家 17 點以上停牌（A 當 11 的 17 點也停）。</p>
-      <p>分牌：頭兩張點數一樣（例如兩張 8，或 K 和 10）時，可以再下一注，把牌分成兩手，從左邊那手開始，各自補牌、各自跟莊家比。每局只能分一次，分開的兩手也可以加倍。分開的 A 各補一張就停。分牌後湊到 21 點不算 Blackjack，贏了是 2.00x。</p>
-      <p>每一局都用六副牌（312 張）重新洗牌，所以同一張牌可能出現兩次。</p>
+      <p>{t('比莊家更接近 21 點就贏，超過 21 點就爆牌。A 算 1 或 11，J、Q、K 算 10。')}</p>
+      <p>{t('頭兩張就是 21 點叫 Blackjack，回購 2.50x；雙方都是 Blackjack 算平手。莊家發完牌會先看底牌，是 Blackjack 就直接開牌，你只輸這一注。')}</p>
+      <p>{t('叫牌：再拿一張。停牌：不拿了，換莊家補牌。加倍：只在頭兩張時可以，下注加倍、只再拿一張。莊家 17 點以上停牌（A 當 11 的 17 點也停）。')}</p>
+      <p>{t('分牌：頭兩張點數一樣（例如兩張 8，或 K 和 10）時，可以再下一注，把牌分成兩手，從左邊那手開始，各自補牌、各自跟莊家比。每局只能分一次，分開的兩手也可以加倍。分開的 A 各補一張就停。分牌後湊到 21 點不算 Blackjack，贏了是 2.00x。')}</p>
+      <p>{t('每一局都用六副牌（312 張）重新洗牌，所以同一張牌可能出現兩次。')}</p>
       <table className="cards-rules-table">
         <tbody>
           {BLACKJACK_PAYOUTS.map((r) => (
             <tr key={r.label}>
-              <td>{r.label}</td>
+              <td>{t(r.label)}</td>
               <td>{fmtMult(r.mult)}</td>
             </tr>
           ))}
@@ -103,6 +103,7 @@ function Rules() {
 }
 
 export default function BlackjackScreen() {
+  useLocale();
   const bet = useBet('blackjack');
   const round = useRound<BlackjackView>('blackjack');
   const alive = useAlive();
@@ -209,11 +210,12 @@ export default function BlackjackScreen() {
     const tone = toneForMult(mult);
     const handTones = hands.map((h) => toneForMult(h.payoutMult ?? 0, h.doubled ? 2 : 1));
     const chip = (t: ResultTone) => (t === 'win' ? 'win' : t === 'push' ? 'push' : 'loss');
+    const resultTitle = v.split ? splitTitle(handTones) : t(RESULT_TITLE[v.result ?? 'lose']);
     setTable((t) => ({
       ...t,
       active: null,
       dealerTone: tone === 'loss' ? 'win' : tone === 'push' ? 'push' : 'neutral',
-      result: { mult, title: v.split ? splitTitle(handTones) : RESULT_TITLE[v.result ?? 'lose'], tone },
+      result: { mult, title: resultTitle, tone },
       hands: t.hands.map((h, i) => ({
         ...h,
         tone: chip(handTones[i] ?? tone),
@@ -279,16 +281,16 @@ export default function BlackjackScreen() {
   if (phase === 'playing' || phase === 'acting') {
     const live = phase === 'playing';
     actions = [
-      { label: '叫牌', onPress: () => void act('hit'), disabled: !live },
-      { label: '停牌', tone: 'secondary', onPress: () => void act('stand'), disabled: !live },
-      { label: '加倍', tone: 'secondary', detail: '再下一注', onPress: () => void act('double'), disabled: !live || !view?.canDouble },
-      { label: '分牌', tone: 'secondary', detail: '再下一注', onPress: () => void act('split'), disabled: !live || !view?.canSplit },
+      { label: t('叫牌'), onPress: () => void act('hit'), disabled: !live },
+      { label: t('停牌'), tone: 'secondary', onPress: () => void act('stand'), disabled: !live },
+      { label: t('加倍'), tone: 'secondary', detail: t('再下一注'), onPress: () => void act('double'), disabled: !live || !view?.canDouble },
+      { label: t('分牌'), tone: 'secondary', detail: t('再下一注'), onPress: () => void act('split'), disabled: !live || !view?.canSplit },
     ];
   } else {
     actions = [
       {
-        label: '發牌',
-        detail: `贏了回購 ${fmtMoney(amount * 2)}`,
+        label: t('發牌'),
+        detail: t('贏了回購 {amount}', { amount: fmtMoney(amount * 2) }),
         onPress: () => void start(),
         disabled: !bet.valid || phase !== 'idle',
         loading: phase === 'dealing',

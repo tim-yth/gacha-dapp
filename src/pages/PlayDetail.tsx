@@ -21,6 +21,7 @@ import { fmtMoney, fmtMult, fmtTime } from '../lib/format';
 import { haptic } from '../lib/haptics';
 import { ConnectionError, LoadingRows } from './parts';
 import './account.css';
+import { getLocale, t } from '../lib/i18n';
 
 type Verdict = { ok: boolean; text: string };
 
@@ -53,22 +54,22 @@ async function checkAnchor(d: PlayDetailResponse): Promise<Verdict[]> {
   const { roundLeafFromView, seedLeaf, verifyProof } = await import('../../shared/anchor');
   const out: Verdict[] = [];
   if (roundLeafFromView(d) !== a.leaf.toLowerCase() || !verifyProof(a.leaf, a.proof, a.root)) {
-    return [{ ok: false, text: '這一局現在的紀錄，和當初寫上區塊鏈的內容對不起來。' }];
+    return [{ ok: false, text: t('這一局現在的紀錄，和當初寫上區塊鏈的內容對不起來。') }];
   }
   if (a.status !== 'done') {
-    out.push({ ok: true, text: '這一局的紀錄已經排進區塊鏈，寫好之後可以再驗算一次，到鏈上核對。' });
+    out.push({ ok: true, text: t('這一局的紀錄已經排進區塊鏈，寫好之後可以再驗算一次，到鏈上核對。') });
   } else {
     const onChain = await chainHasRoot(a);
     out.push(
-      onChain === null ? { ok: true, text: '這一局的紀錄和寫上區塊鏈時完全一樣；暫時連不上區塊鏈，沒能到鏈上再核對一次。' }
-      : onChain ? { ok: true, text: '這一局的紀錄已經寫在區塊鏈上，和鏈上的內容完全一致。' }
-      : { ok: false, text: '區塊鏈上的那筆紀錄，和這一局對不起來。' },
+      onChain === null ? { ok: true, text: t('這一局的紀錄和寫上區塊鏈時完全一樣；暫時連不上區塊鏈，沒能到鏈上再核對一次。') }
+      : onChain ? { ok: true, text: t('這一局的紀錄已經寫在區塊鏈上，和鏈上的內容完全一致。') }
+      : { ok: false, text: t('區塊鏈上的那筆紀錄，和這一局對不起來。') },
     );
   }
   const s = d.seedAnchor;
   if (s?.status === 'done' && s.anchoredAt !== null && s.anchoredAt < d.play.createdAt) {
     const same = seedLeaf({ seedId: s.seedId, serverSeedHash: d.play.fairness.serverSeedHash, createdAt: s.seedCreatedAt }) === s.leaf.toLowerCase() && verifyProof(s.leaf, s.proof, s.root);
-    out.push(same ? { ok: true, text: '伺服器種子的指紋在這一局開始前，就已經寫在區塊鏈上。' } : { ok: false, text: '伺服器種子的指紋和寫上區塊鏈的內容對不起來。' });
+    out.push(same ? { ok: true, text: t('伺服器種子的指紋在這一局開始前，就已經寫在區塊鏈上。') } : { ok: false, text: t('伺服器種子的指紋和寫上區塊鏈的內容對不起來。') });
   }
   return out;
 }
@@ -76,7 +77,7 @@ async function checkAnchor(d: PlayDetailResponse): Promise<Verdict[]> {
 async function copy(text: string, what: string) {
   await navigator.clipboard?.writeText(text).catch(() => {});
   haptic('light');
-  showBanner({ title: `${what}已複製`, icon: 'copy' });
+  showBanner({ title: t('{what}已複製', { what }), icon: 'copy' });
 }
 
 export default function PlayDetail({ id }: { id: string }) {
@@ -104,7 +105,7 @@ export default function PlayDetail({ id }: { id: string }) {
       ]);
       const seed = p.fairness.serverSeed;
       if (hashServerSeed(seed) !== p.fairness.serverSeedHash) {
-        lines.push({ ok: false, text: '公開的伺服器種子和當初的指紋對不起來。' });
+        lines.push({ ok: false, text: t('公開的伺服器種子和當初的指紋對不起來。') });
       } else {
         const step = replay(ENGINES[p.game], { serverSeed: seed, clientSeed: p.fairness.clientSeed, nonce: p.fairness.nonce }, p.params, d.actions);
         const payout = Math.round(p.amount * (step.outcome?.payoutMult ?? 0) * 100) / 100;
@@ -112,17 +113,17 @@ export default function PlayDetail({ id }: { id: string }) {
         const recomputed = step.stakeUnits > 0 ? payout / (p.amount * step.stakeUnits) : 0;
         lines.push(
           same
-            ? { ok: true, text: `重算結果 ${fmtMult(recomputed)}、回購 ${fmtMoney(payout)}，和這局完全一樣。` }
-            : { ok: false, text: `重算結果是回購 ${fmtMoney(payout)}，和紀錄不同。` },
+            ? { ok: true, text: t('重算結果 {recomputed}、回購 {payout}，和這局完全一樣。', { recomputed: fmtMult(recomputed), payout: fmtMoney(payout) }) }
+            : { ok: false, text: t('重算結果是回購 {payout}，和紀錄不同。', { payout: fmtMoney(payout) }) },
         );
       }
     } catch {
-      lines.push({ ok: false, text: '這一局暫時沒辦法驗算，請稍後再試。' });
+      lines.push({ ok: false, text: t('這一局暫時沒辦法驗算，請稍後再試。') });
     }
     try {
       lines.push(...(await checkAnchor(d)));
     } catch {
-      lines.push({ ok: false, text: '這一局的區塊鏈紀錄暫時沒辦法核對，請稍後再試。' });
+      lines.push({ ok: false, text: t('這一局的區塊鏈紀錄暫時沒辦法核對，請稍後再試。') });
     }
     setVerdict(lines);
     haptic(lines.every((l) => l.ok) ? 'success' : 'error');
@@ -136,7 +137,7 @@ export default function PlayDetail({ id }: { id: string }) {
     try {
       lines = await checkAnchor(d);
     } catch {
-      lines = [{ ok: false, text: '這一局的區塊鏈紀錄暫時沒辦法核對，請稍後再試。' }];
+      lines = [{ ok: false, text: t('這一局的區塊鏈紀錄暫時沒辦法核對，請稍後再試。') }];
     }
     setChainVerdict(lines);
     haptic(lines.every((l) => l.ok) ? 'success' : 'error');
@@ -144,10 +145,10 @@ export default function PlayDetail({ id }: { id: string }) {
   };
 
   const anchor = d?.anchor ?? null;
-  const waitText = d?.anchorIntervalMinutes ? `等待上鏈（約 ${d.anchorIntervalMinutes} 分鐘內）` : '等待上鏈';
+  const waitText = d?.anchorIntervalMinutes ? t('等待上鏈（約 {anchorIntervalMinutes} 分鐘內）', { anchorIntervalMinutes: d.anchorIntervalMinutes }) : t('等待上鏈');
 
   return (
-    <Page title="這一局">
+    <Page title={t('這一局')}>
       {res.error && !d ? <ConnectionError message={res.error} onRetry={res.reload} /> : null}
       {!d && !res.error ? <LoadingRows rows={4} icon={40} /> : null}
 
@@ -155,32 +156,32 @@ export default function PlayDetail({ id }: { id: string }) {
         <>
           <div className="acct-head">
             <AppIcon src={g.coverSmall} srcLarge={g.cover} size={72} alt="" />
-            <div className="t-headline" style={{ marginTop: 10 }}>{g.name}</div>
+            <div className="t-headline" style={{ marginTop: 10 }}>{t(g.name)}</div>
             <div className="t-num" style={{ fontFamily: 'var(--font-rounded)', fontSize: 44, fontWeight: 700, lineHeight: 1.15, color, marginTop: 6 }}>
-              {active ? '進行中' : fmtMult(mult)}
+              {active ? t('進行中') : fmtMult(mult)}
             </div>
-            {p.summary ? <div className="t-subhead t-2" style={{ marginTop: 2 }}>{p.summary}</div> : null}
+            {p.summary && getLocale() === 'zh-Hant' ? <div className="t-subhead t-2" style={{ marginTop: 2 }}>{p.summary}</div> : null}
             {active ? (
               <Button style={{ marginTop: 14 }} onClick={() => push(`/games/${p.game}`)}>
-                回到遊戲
+                {t('回到遊戲')}
               </Button>
             ) : null}
           </div>
 
           <List>
-            <Section header="結果">
-              <Row title="時間" detail={fmtTime(p.createdAt)} />
-              <Row title="下注" detail={<span className="t-num">{fmtMoney(p.stake)} USDT</span>} />
-              {!active ? <Row title="回購價" detail={<span className="t-num" style={{ color, fontWeight: 600 }}>{fmtMoney(p.payout ?? 0)} USDT</span>} /> : null}
+            <Section header={t('結果')}>
+              <Row title={t('時間')} detail={fmtTime(p.createdAt)} />
+              <Row title={t('下注')} detail={<span className="t-num">{fmtMoney(p.stake)} USDT</span>} />
+              {!active ? <Row title={t('回購價')} detail={<span className="t-num" style={{ color, fontWeight: 600 }}>{fmtMoney(p.payout ?? 0)} USDT</span>} /> : null}
             </Section>
 
             {d.card ? (
-              <Section header="開出的卡">
+              <Section header={t('開出的卡')}>
                 <Row
                   leading={<CardThumb cardId={d.card.cardId} size={40} rarity={d.card.rarity} />}
                   leadingSize={40}
-                  title={CARD_BY_ID[d.card.cardId]?.name ?? '收藏卡'}
-                  subtitle={`${RARITY_LABEL[d.card.rarity]} · ${CARD_STATUS[d.card.status] ?? ''}`}
+                  title={CARD_BY_ID[d.card.cardId] ? t(CARD_BY_ID[d.card.cardId].name) : t('收藏卡')}
+                  subtitle={`${t(RARITY_LABEL[d.card.rarity])} · ${CARD_STATUS[d.card.status] ? t(CARD_STATUS[d.card.status]) : ''}`}
                   trailing={<RarityBadge rarity={d.card.rarity} />}
                   chevron
                   onClick={() => push('/collection')}
@@ -188,33 +189,33 @@ export default function PlayDetail({ id }: { id: string }) {
               </Section>
             ) : null}
 
-            <Section header="公平資訊" footer={p.fairness.serverSeed ? undefined : '這一局用的伺服器種子還沒公開。到「公平驗證」換一組新種子，就能回來驗算。'}>
+            <Section header={t('公平資訊')} footer={p.fairness.serverSeed ? undefined : t('這一局用的伺服器種子還沒公開。到「公平驗證」換一組新種子，就能回來驗算。')}>
               <div className="info-block">
-                <span className="info-label">伺服器種子的指紋</span>
-                <button type="button" className="mono" style={{ textAlign: 'left' }} onClick={() => void copy(p.fairness.serverSeedHash, '指紋')}>
+                <span className="info-label">{t('伺服器種子的指紋')}</span>
+                <button type="button" className="mono" style={{ textAlign: 'left' }} onClick={() => void copy(p.fairness.serverSeedHash, t('指紋'))}>
                   {p.fairness.serverSeedHash}
                 </button>
               </div>
               {p.fairness.serverSeed ? (
                 <div className="info-block">
-                  <span className="info-label">伺服器種子（已公開）</span>
-                  <button type="button" className="mono" style={{ textAlign: 'left', color: 'var(--label)' }} onClick={() => void copy(p.fairness.serverSeed!, '伺服器種子')}>
+                  <span className="info-label">{t('伺服器種子（已公開）')}</span>
+                  <button type="button" className="mono" style={{ textAlign: 'left', color: 'var(--label)' }} onClick={() => void copy(p.fairness.serverSeed!, t('伺服器種子'))}>
                     {p.fairness.serverSeed}
                   </button>
                 </div>
               ) : null}
-              <Row title="你的種子" detail={<span className="mono">{p.fairness.clientSeed}</span>} />
-              <Row title="局數" detail={<span className="t-num">{p.fairness.nonce}</span>} />
+              <Row title={t('你的種子')} detail={<span className="mono">{p.fairness.clientSeed}</span>} />
+              <Row title={t('局數')} detail={<span className="t-num">{p.fairness.nonce}</span>} />
               {active ? null : anchor?.status === 'done' && anchor.explorerUrl ? (
                 <Row
-                  title="區塊鏈紀錄"
-                  detail="已上鏈"
+                  title={t('區塊鏈紀錄')}
+                  detail={t('已上鏈')}
                   trailing={<Icon name="arrow.up.right" size={15} weight={2.2} />}
-                  ariaLabel="已上鏈，查看區塊鏈上的紀錄"
+                  ariaLabel={t('已上鏈，查看區塊鏈上的紀錄')}
                   onClick={() => window.open(anchor.explorerUrl!, '_blank', 'noopener')}
                 />
               ) : anchor || d.anchorIntervalMinutes ? (
-                <Row title="區塊鏈紀錄" detail={waitText} />
+                <Row title={t('區塊鏈紀錄')} detail={waitText} />
               ) : null}
               {!active && anchor ? (
                 <>
@@ -227,7 +228,7 @@ export default function PlayDetail({ id }: { id: string }) {
                   <Row
                     icon="rectangle.stack"
                     iconColor="var(--sys-blue)"
-                    title={chainChecking ? '核對中…' : '核對鏈上紀錄'}
+                    title={chainChecking ? t('核對中…') : t('核對鏈上紀錄')}
                     tone="tint"
                     disabled={chainChecking}
                     onClick={() => void checkChain()}
@@ -245,9 +246,9 @@ export default function PlayDetail({ id }: { id: string }) {
                   </div>
                 ))}
                 {p.fairness.serverSeed ? (
-                  <Row icon="checkmark.shield" iconColor="var(--sys-green)" title={checking ? '驗算中…' : '驗算這一局'} tone="tint" disabled={checking} onClick={() => void verify()} />
+                  <Row icon="checkmark.shield" iconColor="var(--sys-green)" title={checking ? t('驗算中…') : t('驗算這一局')} tone="tint" disabled={checking} onClick={() => void verify()} />
                 ) : (
-                  <Row icon="key" iconColor="var(--sys-orange)" title="前往公平驗證" chevron onClick={() => push('/fairness')} />
+                  <Row icon="key" iconColor="var(--sys-orange)" title={t('前往公平驗證')} chevron onClick={() => push('/fairness')} />
                 )}
               </Section>
             ) : null}

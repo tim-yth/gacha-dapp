@@ -95,7 +95,7 @@ export async function requestWithdrawal(
   const token = tokenBySymbol(s, rawToken);
   if (!token) fail(400, 'BAD_INPUT', '請選擇要提領的幣。');
   const cents = parseAmountCents(rawAmount);
-  if (cents < s.minWithdrawCents) fail(400, 'LIMIT', `每次最少提領 ${usdt(s.minWithdrawCents).toFixed(2)} USDT。`);
+  if (cents < s.minWithdrawCents) fail(400, 'LIMIT', '每次最少提領 {amount} USDT。', undefined, { amount: usdt(s.minWithdrawCents).toFixed(2) });
   const now = m.now();
   const daily = await dailyTotal(m.db, account.id, now);
   let status: WithdrawalStatus = 'queued';

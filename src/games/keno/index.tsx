@@ -10,6 +10,7 @@ import { Button } from '../../ui';
 import { fmtMoney, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
 import { chime, pegTick, pop, whoosh } from '../_shared/audio';
 import { ResultBadge } from '../_shared/ResultBadge';
+import { tx } from '../_shared/tx';
 import { sleep, uiRandomInt, useAlive } from '../_shared/util';
 import { Board } from './Board';
 import type { TileState } from './Board';
@@ -17,6 +18,7 @@ import { Ladder } from './Ladder';
 import { Rail } from './Rail';
 import type { RailBalls } from './Rail';
 import { Rules } from './Rules';
+import { t, useLocale } from '../../lib/i18n';
 import '../_shared/g3.css';
 import './keno.css';
 
@@ -59,6 +61,7 @@ function shake(el: HTMLElement | null, full: boolean) {
 }
 
 export default function KenoGame() {
+  useLocale();
   const bet = useBet('keno');
   const round = useRound<KenoView>('keno');
   const full = useFullMotion();
@@ -286,7 +289,10 @@ export default function KenoGame() {
         result={{
           key: result.key,
           mult: result.mult,
-          caption: result.mult > 0 ? `中 ${result.hits.length} 個 · 回購 ${fmtMoney(result.payout)}` : `中 ${result.hits.length} 個 · 沒有回購`,
+          caption:
+            result.mult > 0
+              ? t('中 {n} 個 · 回購 {amount}', { n: result.hits.length, amount: fmtMoney(result.payout) })
+              : t('中 {n} 個 · 沒有回購', { n: result.hits.length }),
         }}
       />
     );
@@ -295,19 +301,19 @@ export default function KenoGame() {
       <div className="keno-head-text" key="live">
         {draw && draw.lit > 0 ? (
           <span className="keno-live">
-            中 <b key={liveHits} className="keno-live-n">{liveHits}</b> 個
+            {tx('中 {n} 個', { n: <b key={liveHits} className="keno-live-n">{liveHits}</b> })}
           </span>
         ) : (
-          <span className="keno-head-title">開獎中</span>
+          <span className="keno-head-title">{t('開獎中')}</span>
         )}
-        <span className="g3-caption">{draw && draw.lit > 0 ? `已開出 ${draw.lit} / ${KENO_DRAWN}` : `開出 ${KENO_DRAWN} 個號碼`}</span>
+        <span className="g3-caption">{draw && draw.lit > 0 ? t('已開出 {lit} / {total}', { lit: draw.lit, total: KENO_DRAWN }) : t('開出 {n} 個號碼', { n: KENO_DRAWN })}</span>
       </div>
     );
   } else {
     head = (
       <div className="keno-head-text" key={need > 0 ? 'pick' : 'ready'}>
-        <span className="keno-head-title">{need > 0 ? '選 10 個號碼' : '號碼選好了'}</span>
-        <span className="g3-caption">{need > 0 ? '開出 10 個，中越多回購越高' : '按開始，開出 10 個號碼'}</span>
+        <span className="keno-head-title">{need > 0 ? t('選 10 個號碼') : t('號碼選好了')}</span>
+        <span className="g3-caption">{need > 0 ? t('開出 10 個，中越多回購越高') : t('按開始，開出 10 個號碼')}</span>
       </div>
     );
   }
@@ -332,13 +338,13 @@ export default function KenoGame() {
   const controls = (
     <div className="keno-controls">
       <Button tone="secondary" size="small" className="keno-ctl" disabled={running} onClick={quickPick}>
-        隨機選號
+        {t('隨機選號')}
       </Button>
       <Button tone="secondary" size="small" className="keno-ctl" disabled={running || picks.length === 0} onClick={clearPicks}>
-        清除
+        {t('清除')}
       </Button>
       <span ref={counterRef} className="keno-count" data-full={need === 0 || undefined}>
-        已選 <b>{picks.length}/{KENO_PICKS}</b>
+        {tx('已選 {count}', { count: <b>{picks.length}/{KENO_PICKS}</b> })}
       </span>
     </div>
   );
@@ -350,10 +356,10 @@ export default function KenoGame() {
       controls={controls}
       actions={[
         {
-          label: '開始',
+          label: t('開始'),
           onPress: () => void play(),
           disabled: running || !bet.valid || need > 0,
-          detail: need > 0 ? `再選 ${need} 個號碼` : `中 10 個回購 ${fmtMoney(bet.amount * KENO_PAY[10])}`,
+          detail: need > 0 ? t('再選 {n} 個號碼', { n: need }) : t('中 10 個回購 {amount}', { amount: fmtMoney(bet.amount * KENO_PAY[10]) }),
         },
       ]}
       roundActive={running}

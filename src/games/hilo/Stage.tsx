@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import { useFullMotion } from '../../lib/motion';
 import { CardSpot, DealArea, DealtCard, PlayingCard, rankLabel, Shoe } from '../_cards';
 import type { HandSlot, ResultTone } from '../_cards';
+import { t } from '../../lib/i18n';
 import './hilo.css';
 
 export interface HiloTable {
@@ -29,7 +30,7 @@ const MARK: Record<HiloHistoryItem['result'], string> = { start: '起', win: '�
 function Ruler({ rank }: { rank: number | null }) {
   return (
     <div className="hl-ruler" aria-hidden="true">
-      <span className="hl-ruler-end">小</span>
+      <span className="hl-ruler-end">{t('小')}</span>
       <div className="hl-ruler-ticks">
         {Array.from({ length: 13 }, (_, i) => {
           const r = i + 1;
@@ -41,7 +42,7 @@ function Ruler({ rank }: { rank: number | null }) {
           );
         })}
       </div>
-      <span className="hl-ruler-end">大</span>
+      <span className="hl-ruler-end">{t('大')}</span>
     </div>
   );
 }
@@ -53,7 +54,7 @@ export function HiloStage({ table }: { table: HiloTable }): ReactElement {
   return (
     <DealArea className="hl" style={{ '--card-w': 'min(34cqw, 28cqh)' } as CSSProperties}>
       <div className="hl-head" role="status">
-        <span className="hl-head-label">{r ? r.title : table.level > 0 ? `連對 ${table.level} 次` : '目前倍率'}</span>
+        <span className="hl-head-label">{r ? r.title : table.level > 0 ? t('連對 {n} 次', { n: table.level }) : t('目前倍率')}</span>
         {r ? (
           <motion.span
             key="result"
@@ -90,16 +91,16 @@ export function HiloStage({ table }: { table: HiloTable }): ReactElement {
       </div>
       <Ruler rank={table.rank} />
       <div className="hl-foot">
-        <div className="hl-history" aria-label="這一局的牌">
+        <div className="hl-history" aria-label={t('這一局的牌')}>
           {recent.length ? (
             recent.map((h, i) => (
               <div key={`${table.history.length - recent.length + i}`} className="hl-hist" data-result={h.result}>
                 <PlayingCard card={h.card} faceUp />
-                <span className="hl-hist-mark">{MARK[h.result]}</span>
+                <span className="hl-hist-mark">{t(MARK[h.result])}</span>
               </div>
             ))
           ) : (
-            <span className="hl-history-empty">猜下一張比現在大還是小，同點數重抽</span>
+            <span className="hl-history-empty">{t('猜下一張比現在大還是小，同點數重抽')}</span>
           )}
         </div>
       </div>

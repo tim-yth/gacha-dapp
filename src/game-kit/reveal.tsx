@@ -20,6 +20,7 @@ import { useFullMotion } from '../lib/motion';
 import { bumpData } from '../lib/data';
 import { CardBack, CardFace, PackMark } from './CardFace';
 import './card.css';
+import { t } from '../lib/i18n';
 
 export type RevealResult = 'sold' | 'kept' | 'later' | 'done';
 
@@ -154,7 +155,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
       return;
     }
     if (busy) return;
-    if (canSell) showBanner({ title: '卡片放進收藏了', subtitle: '72 小時內都可以賣回', image: def?.art, duration: 2200 });
+    if (canSell) showBanner({ title: t('卡片放進收藏了'), subtitle: t('72 小時內都可以賣回'), image: def?.art, duration: 2200 });
     closeReveal(req.id, autoSold || !canSell ? 'done' : 'later');
   };
 
@@ -168,8 +169,8 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
       sfx('coin');
       haptic('success');
       showBanner({
-        title: `已賣回 ＋${fmtMoney(res.total || card.buyback)} USDT`,
-        subtitle: `${card.rarity} ${def?.name ?? ''}`,
+        title: t('已賣回 ＋{v} USDT', { v: fmtMoney(res.total || card.buyback) }),
+        subtitle: `${card.rarity} ${def ? t(def.name) : ''}`,
         tone: 'win',
         image: def?.art,
         trailing: fmtMult(card.mult),
@@ -178,7 +179,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
     } catch (e) {
       setBusy(null);
       haptic('error');
-      showBanner({ title: e instanceof ApiFailure ? e.message : '賣回沒有完成，請再試一次', tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
+      showBanner({ title: e instanceof ApiFailure ? e.message : t('賣回沒有完成，請再試一次'), tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
     }
   };
 
@@ -186,7 +187,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
   const keep = () => {
     haptic('light');
     bumpData();
-    showBanner({ title: '卡片放進收藏了', subtitle: '72 小時內都可以賣回', image: def?.art, duration: 2200 });
+    showBanner({ title: t('卡片放進收藏了'), subtitle: t('72 小時內都可以賣回'), image: def?.art, duration: 2200 });
     closeReveal(req.id, 'kept');
   };
 
@@ -200,7 +201,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
       className="rv"
       role="dialog"
       aria-modal="true"
-      aria-label="開卡結果"
+      aria-label={t('開卡結果')}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.22 } }}
@@ -247,7 +248,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
                 <div className="rv-pack-mark">
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3cqw', marginTop: '-12cqw' }}>
                     <PackMark size="30cqw" />
-                    <span className="cf-back-word">星匣</span>
+                    <span className="cf-back-word">{t('星匣')}</span>
                   </div>
                 </div>
                 <div className="rv-pack-sheen" />
@@ -266,7 +267,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
         >
           <div className="rv-name-row">
             <RarityBadge rarity={card.rarity} />
-            <span>{def?.name}</span>
+            <span>{def ? t(def.name) : null}</span>
           </div>
           <div className="rv-amount" data-tone={win ? 'win' : undefined}>
             {fmtMoney(card.buyback)}
@@ -274,33 +275,35 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
           </div>
           <div className="rv-sub">
             {autoSold
-              ? `已自動賣回 · ${fmtMult(card.mult)}`
+              ? t('已自動賣回 · {mult}', { mult: fmtMult(card.mult) })
               : card.buyback > 0
-                ? `回購價 · ${fmtMult(card.mult)}${gameName ? ` · ${gameName}` : ''}`
-                : `這局沒中，卡片已放進收藏 · ${RARITY_LABEL[card.rarity]}`}
+                ? gameName
+                  ? t('回購價 · {mult} · {game}', { mult: fmtMult(card.mult), game: t(gameName) })
+                  : t('回購價 · {mult}', { mult: fmtMult(card.mult) })
+                : t('這局沒中，卡片已放進收藏 · {rarity}', { rarity: t(RARITY_LABEL[card.rarity]) })}
           </div>
           <div className="rv-actions">
             {canSell ? (
               <>
                 <Button size="large" tone="primary" loading={busy === 'sell'} onClick={sell} feedback={false}>
-                  賣回 {fmtMoney(card.buyback)} USDT
+                  {t('賣回 {buyback} USDT', { buyback: fmtMoney(card.buyback) })}
                 </Button>
                 <Button size="large" tone="secondary" disabled={busy === 'sell'} onClick={keep}>
-                  放進收藏
+                  {t('放進收藏')}
                 </Button>
               </>
             ) : (
               <Button size="large" tone="primary" full onClick={() => closeReveal(req.id, 'done')}>
-                完成
+                {t('完成')}
               </Button>
             )}
           </div>
-          {canSell ? <div className="rv-hint">放進收藏的卡，72 小時內都可以賣回</div> : null}
+          {canSell ? <div className="rv-hint">{t('放進收藏的卡，72 小時內都可以賣回')}</div> : null}
         </motion.div>
       </div>
       {stage < 4 ? (
         <div className="rv-skip" aria-hidden="true">
-          點一下跳過
+          {t('點一下跳過')}
         </div>
       ) : null}
     </motion.div>

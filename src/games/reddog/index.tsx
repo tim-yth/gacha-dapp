@@ -7,6 +7,7 @@ import { fmtMoney, fmtMult, GameScreen, sfx, useBet, useRound } from '../../game
 import { feltBackground, rankLabel, toneForMult, useAlive, wait } from '../_cards';
 import { EMPTY_RD, RedDogStage } from './Stage';
 import type { RdTable } from './Stage';
+import { t, useLocale } from '../../lib/i18n';
 
 type Phase = 'idle' | 'dealing' | 'settling';
 
@@ -15,13 +16,13 @@ const BACKGROUND = feltBackground('var(--sys-brown)');
 function Rules() {
   return (
     <div className="cards-rules">
-      <p>先翻開兩張牌，A 最小，K 最大。兩張牌中間隔了幾種點數，就決定這一局的倍率；接著發第三張，點數落在兩張牌中間（不含兩端）就贏。</p>
-      <p>兩張一樣（對子）或剛好相連（連號），不發第三張，直接退回本金。每一局用一副重新洗好的 52 張牌。</p>
+      <p>{t('先翻開兩張牌，A 最小，K 最大。兩張牌中間隔了幾種點數，就決定這一局的倍率；接著發第三張，點數落在兩張牌中間（不含兩端）就贏。')}</p>
+      <p>{t('兩張一樣（對子）或剛好相連（連號），不發第三張，直接退回本金。每一局用一副重新洗好的 52 張牌。')}</p>
       <table className="cards-rules-table">
         <tbody>
           {RED_DOG_TABLE.map((r) => (
             <tr key={r.label}>
-              <td>{r.label}</td>
+              <td>{t(r.label)}</td>
               <td>{fmtMult(r.mult)}</td>
             </tr>
           ))}
@@ -32,6 +33,7 @@ function Rules() {
 }
 
 export default function RedDogScreen() {
+  useLocale();
   const bet = useBet('reddog');
   const round = useRound<RedDogView>('reddog');
   const alive = useAlive();
@@ -72,7 +74,7 @@ export default function RedDogScreen() {
     if (!alive.current) return;
     const mult = v.payoutMult;
     const title =
-      v.kind === 'pair' ? '對子，退回本金' : v.kind === 'consecutive' ? '連號，退回本金' : v.win ? `${rankLabel(v.third!.rank)} 落在中間` : `${rankLabel(v.third!.rank)} 沒落在中間`;
+      v.kind === 'pair' ? t('對子，退回本金') : v.kind === 'consecutive' ? t('連號，退回本金') : v.win ? t('{rank} 落在中間', { rank: rankLabel(v.third!.rank) }) : t('{rank} 沒落在中間', { rank: rankLabel(v.third!.rank) });
     setTable((t) => ({
       ...t,
       thirdRank: v.third ? v.third.rank : null,
@@ -107,8 +109,8 @@ export default function RedDogScreen() {
       stage={<RedDogStage table={table} />}
       actions={[
         {
-          label: '發牌',
-          detail: `最高回購 ${fmtMoney(amount * 6.95)}`,
+          label: t('發牌'),
+          detail: t('最高回購 {amount}', { amount: fmtMoney(amount * 6.95) }),
           onPress: () => void start(),
           disabled: !bet.valid || phase !== 'idle',
           loading: phase === 'dealing',

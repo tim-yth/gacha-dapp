@@ -3,6 +3,7 @@
 // the current hit count (green when it pays more than the bet).
 import type { CSSProperties } from 'react';
 import { KENO_PAY } from '../../../shared/games/keno';
+import { t } from '../../lib/i18n';
 
 const TIERS = [3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -18,7 +19,7 @@ export function Ladder({ hits }: { hits: number | null }) {
     <div
       className="keno-ladder"
       role="list"
-      aria-label="中幾個號碼的倍率"
+      aria-label={t('中幾個號碼的倍率')}
       data-on={at !== null || undefined}
       data-tier={tier}
       style={{ '--keno-at': at ?? 0 } as CSSProperties}
@@ -35,9 +36,9 @@ export function Ladder({ hits }: { hits: number | null }) {
             className="keno-rung"
             data-on={on || undefined}
             aria-current={on || undefined}
-            aria-label={`中 ${k} 個，${rungMult(m)}`}
+            aria-label={t('中 {n} 個，{mult}', { n: k, mult: rungMult(m) })}
           >
-            <span className="keno-rung-k">中 {k}</span>
+            <span className="keno-rung-k">{t('中 {n}', { n: k })}</span>
             <span className="keno-rung-m">{rungMult(m)}</span>
           </div>
         );

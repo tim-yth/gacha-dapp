@@ -8,6 +8,7 @@ import { haptic } from '../lib/haptics';
 import { fmtCountdown } from '../lib/format';
 import { useAccount } from '../api/account';
 import './pages.css';
+import { t } from '../lib/i18n';
 
 export function openGame(id: string) {
   haptic('light');
@@ -18,16 +19,16 @@ export function openGame(id: string) {
 export function GameRow({ game, icon = 64, showRtp = true }: { game: GameMeta; icon?: number; showRtp?: boolean }) {
   return (
     <div className="game-row" style={{ '--gr-icon': `${icon}px` } as CSSProperties}>
-      <button type="button" className="row-hit" data-press="soft" onClick={() => openGame(game.id)} aria-label={game.name}>
+      <button type="button" className="row-hit" data-press="soft" onClick={() => openGame(game.id)} aria-label={t(game.name)}>
         <AppIcon src={game.coverSmall} srcLarge={game.cover} size={icon} alt="" />
         <span className="game-row-main">
-          <span className="game-row-name">{game.name}</span>
-          <span className="game-row-pitch">{game.pitch}</span>
-          {showRtp ? <span className="game-row-rtp">{shortRtp(game.rtpLabel)}</span> : null}
+          <span className="game-row-name">{t(game.name)}</span>
+          <span className="game-row-pitch">{t(game.pitch)}</span>
+          {showRtp ? <span className="game-row-rtp">{shortRtp(t(game.rtpLabel))}</span> : null}
         </span>
       </button>
-      <button type="button" className="get-btn" data-press="strong" onClick={() => openGame(game.id)} aria-label={`開始 ${game.name}`}>
-        開始
+      <button type="button" className="get-btn" data-press="strong" onClick={() => openGame(game.id)} aria-label={t('開始 {name}', { name: t(game.name) })}>
+        {t('開始')}
       </button>
     </div>
   );
@@ -48,15 +49,15 @@ export function GameShelf({ games }: { games: GameMeta[] }) {
         <div className="shelf-col" key={i}>
           {col.map((g) => (
             <div className="shelf-item" key={g.id}>
-              <button type="button" className="row-hit" data-press="soft" onClick={() => openGame(g.id)} aria-label={g.name}>
+              <button type="button" className="row-hit" data-press="soft" onClick={() => openGame(g.id)} aria-label={t(g.name)}>
                 <AppIcon src={g.coverSmall} srcLarge={g.cover} size={56} alt="" />
                 <span className="game-row-main">
-                  <span className="game-row-name">{g.name}</span>
-                  <span className="game-row-pitch">{g.pitch}</span>
+                  <span className="game-row-name">{t(g.name)}</span>
+                  <span className="game-row-pitch">{t(g.pitch)}</span>
                 </span>
               </button>
-              <button type="button" className="get-btn" data-press="strong" onClick={() => openGame(g.id)} aria-label={`開始 ${g.name}`}>
-                開始
+              <button type="button" className="get-btn" data-press="strong" onClick={() => openGame(g.id)} aria-label={t('開始 {name}', { name: t(g.name) })}>
+                {t('開始')}
               </button>
             </div>
           ))}
@@ -72,8 +73,8 @@ export function ConnectionError({ message, onRetry, compact }: { message?: strin
   return (
     <EmptyState
       icon="wifi.slash"
-      title="暫時連不上"
-      message={message || '請確認網路連線，稍後再試一次。'}
+      title={t('暫時連不上')}
+      message={message || t('請確認網路連線，稍後再試一次。')}
       style={compact ? { padding: '28px 24px' } : undefined}
       action={
         <Button
@@ -83,7 +84,7 @@ export function ConnectionError({ message, onRetry, compact }: { message?: strin
             onRetry?.();
           }}
         >
-          再試一次
+          {t('再試一次')}
         </Button>
       }
     />
@@ -93,7 +94,7 @@ export function ConnectionError({ message, onRetry, compact }: { message?: strin
 /** Placeholder rows while a list loads. */
 export function LoadingRows({ rows = 4, icon = 44 }: { rows?: number; icon?: number }) {
   return (
-    <div className="surface" style={{ margin: '0 var(--gutter)', padding: '6px 0' }} aria-busy="true" aria-label="載入中">
+    <div className="surface" style={{ margin: '0 var(--gutter)', padding: '6px 0' }} aria-busy="true" aria-label={t('載入中')}>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px' }}>
           <Skeleton width={icon} height={icon} radius={Math.round(icon * 0.22)} />

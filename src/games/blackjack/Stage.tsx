@@ -2,6 +2,7 @@
 import type { CSSProperties, ReactElement } from 'react';
 import { CardSpot, DealArea, Hand, ResultBadge, Shoe, TablePrint, TotalChip } from '../_cards';
 import type { HandSlot, ResultTone, TotalChipProps } from '../_cards';
+import { t } from '../../lib/i18n';
 import './blackjack.css';
 
 export interface BjHand {
@@ -51,14 +52,14 @@ export function BlackjackStage({ table }: { table: BjTable }): ReactElement {
     <DealArea className="bj" style={{ '--card-w': 'min(21.5cqw, 21cqh)' } as CSSProperties}>
       <Shoe style={{ right: '6cqw', top: '5cqh' }} />
       <div className="bj-zone bj-dealer" data-clearing={table.clearing ? '' : undefined}>
-        <TotalChip label="莊家" value={table.dealerTotal} tone={table.dealerTone} />
-        {dealer.length ? <Hand slots={dealer} label="莊家的牌" maxWidth="70cqw" /> : <Spots />}
+        <TotalChip label={t('莊家')} value={table.dealerTotal} tone={table.dealerTone} />
+        {dealer.length ? <Hand slots={dealer} label={t('莊家的牌')} maxWidth="70cqw" /> : <Spots />}
       </div>
       <div className="bj-mid">
         {result ? (
           <ResultBadge key={`${result.mult}-${result.title}`} mult={result.mult} title={result.title} tone={result.tone} />
         ) : (
-          <TablePrint text="BLACKJACK 2.50x · 莊家 17 點停牌" sub="贏 2.00x · 平手退回" />
+          <TablePrint text={t('BLACKJACK 2.50x · 莊家 17 點停牌')} sub={t('贏 2.00x · 平手退回')} />
         )}
       </div>
       <div className="bj-zone bj-player" data-clearing={table.clearing ? '' : undefined} data-split={split ? '' : undefined}>
@@ -70,14 +71,14 @@ export function BlackjackStage({ table }: { table: BjTable }): ReactElement {
               data-active={table.active === i ? '' : undefined}
               data-waiting={table.active !== null && table.active !== i ? '' : undefined}
             >
-              <Hand slots={h.slots} label={`你的${HAND_NAME[i]}`} maxWidth="44cqw" />
-              <TotalChip label={HAND_NAME[i]} value={h.total} tone={table.active === i ? 'accent' : h.tone} />
+              <Hand slots={h.slots} label={t(i === 0 ? '你的第一手' : '你的第二手')} maxWidth="44cqw" />
+              <TotalChip label={t(HAND_NAME[i])} value={h.total} tone={table.active === i ? 'accent' : h.tone} />
             </div>
           ))
         ) : (
           <>
-            {hands[0]?.slots.length ? <Hand slots={hands[0].slots} label="你的牌" maxWidth="88cqw" /> : <Spots />}
-            <TotalChip label="你" value={hands[0]?.total ?? null} tone={hands[0]?.tone ?? 'neutral'} />
+            {hands[0]?.slots.length ? <Hand slots={hands[0].slots} label={t('你的牌')} maxWidth="88cqw" /> : <Spots />}
+            <TotalChip label={t('你')} value={hands[0]?.total ?? null} tone={hands[0]?.tone ?? 'neutral'} />
           </>
         )}
       </div>

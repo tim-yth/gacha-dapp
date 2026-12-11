@@ -18,6 +18,7 @@ import { fmtCountdown, fmtMoney, fmtMult, fmtTime } from '../lib/format';
 import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
 import { push } from '../app/nav';
+import { t, tn } from '../lib/i18n';
 
 const STATUS_LABEL: Record<CardDTO['status'], string> = {
   escrow: '可賣回',
@@ -45,12 +46,12 @@ export function CardSheet({ card: cardIn, def: defIn, owned, onClose }: { card?:
       const res = await sellCards({ ids: [card.id] });
       sfx('coin');
       haptic('success');
-      showBanner({ title: `已賣回 ＋${fmtMoney(res.total || card.buyback)} USDT`, subtitle: `${card.rarity} ${d?.name ?? ''}`, tone: 'win', image: d?.art });
+      showBanner({ title: t('已賣回 ＋{v} USDT', { v: fmtMoney(res.total || card.buyback) }), subtitle: `${card.rarity} ${d ? t(d.name) : ''}`, tone: 'win', image: d?.art });
       bumpData();
       onClose();
     } catch (e) {
       haptic('error');
-      showBanner({ title: e instanceof ApiFailure ? e.message : '賣回沒有完成，請再試一次', tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
+      showBanner({ title: e instanceof ApiFailure ? e.message : t('賣回沒有完成，請再試一次'), tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
     } finally {
       setBusy(false);
     }
@@ -61,11 +62,11 @@ export function CardSheet({ card: cardIn, def: defIn, owned, onClose }: { card?:
       open={open}
       onClose={onClose}
       detents={['large']}
-      title={d?.name}
+      title={d ? t(d.name) : undefined}
       footer={
         canSell ? (
           <Button size="large" tone="primary" full loading={busy} onClick={() => void sell()} feedback={false}>
-            賣回 {fmtMoney(card!.buyback)} USDT
+            {t('賣回 {buyback} USDT', { buyback: fmtMoney(card!.buyback) })}
           </Button>
         ) : undefined
       }
@@ -79,25 +80,25 @@ export function CardSheet({ card: cardIn, def: defIn, owned, onClose }: { card?:
           </div>
           <List>
             {card ? (
-              <Section header="這張卡">
-                <Row title="回購價" detail={<span className="t-num">{fmtMoney(card.buyback)} USDT</span>} />
-                <Row title="倍率" detail={<span className="t-num" style={{ color: card.mult > 1 ? 'var(--win)' : undefined }}>{fmtMult(card.mult)}</span>} />
-                <Row title="狀態" detail={STATUS_LABEL[card.status]} />
-                {canSell && card.expiresAt ? <Row title="剩餘時間" detail={<span className="t-num">{fmtCountdown(card.expiresAt - now)}</span>} /> : null}
-                <Row title="取得時間" detail={fmtTime(card.obtainedAt)} />
-                <Row title="來自" detail={GAME_BY_ID[card.game]?.name} chevron onClick={() => { onClose(); push(`/activity/${encodeURIComponent(card.playId)}`); }} />
+              <Section header={t('這張卡')}>
+                <Row title={t('回購價')} detail={<span className="t-num">{fmtMoney(card.buyback)} USDT</span>} />
+                <Row title={t('倍率')} detail={<span className="t-num" style={{ color: card.mult > 1 ? 'var(--win)' : undefined }}>{fmtMult(card.mult)}</span>} />
+                <Row title={t('狀態')} detail={t(STATUS_LABEL[card.status])} />
+                {canSell && card.expiresAt ? <Row title={t('剩餘時間')} detail={<span className="t-num">{fmtCountdown(card.expiresAt - now)}</span>} /> : null}
+                <Row title={t('取得時間')} detail={fmtTime(card.obtainedAt)} />
+                <Row title={t('來自')} detail={GAME_BY_ID[card.game] ? t(GAME_BY_ID[card.game].name) : undefined} chevron onClick={() => { onClose(); push(`/activity/${encodeURIComponent(card.playId)}`); }} />
               </Section>
             ) : null}
-            <Section header="卡片資料" footer={d.backing === 'physical' ? '這是實體卡，兌換實體在正式上線後開放。' : undefined}>
-              <Row title="稀有度" trailing={<RarityBadge rarity={d.rarity} />} />
-              <Row title="系列" detail={d.series} />
-              <Row title="編號" detail={<span className="t-num">{d.cert}</span>} />
-              <Row title="參考價" detail={<span className="t-num">{fmtMoney(d.refBuyback)} USDT</span>} />
-              {owned !== undefined ? <Row title="我擁有" detail={`${owned} 張`} /> : null}
-              {d.backing === 'physical' ? <Row title="類型" trailing={<Badge color="var(--sys-indigo)">實體</Badge>} /> : null}
+            <Section header={t('卡片資料')} footer={d.backing === 'physical' ? t('這是實體卡，兌換實體在正式上線後開放。') : undefined}>
+              <Row title={t('稀有度')} trailing={<RarityBadge rarity={d.rarity} />} />
+              <Row title={t('系列')} detail={t(d.series)} />
+              <Row title={t('編號')} detail={<span className="t-num">{d.cert}</span>} />
+              <Row title={t('參考價')} detail={<span className="t-num">{fmtMoney(d.refBuyback)} USDT</span>} />
+              {owned !== undefined ? <Row title={t('我擁有')} detail={tn('{owned} 張', owned, { owned })} /> : null}
+              {d.backing === 'physical' ? <Row title={t('類型')} trailing={<Badge color="var(--sys-indigo)">{t('實體')}</Badge>} /> : null}
             </Section>
             <p className="t-footnote t-2 t-pretty" style={{ padding: '0 20px' }}>
-              參考價是下注 10 USDT 時的大約回購價；實際回購價等於那一局的下注乘以倍率。{RARITY_LABEL[d.rarity]}卡由那一局的倍率決定。
+              {t('參考價是下注 10 USDT 時的大約回購價；實際回購價等於那一局的下注乘以倍率。{rarity}卡由那一局的倍率決定。', { rarity: t(RARITY_LABEL[d.rarity]) })}
             </p>
           </List>
         </>

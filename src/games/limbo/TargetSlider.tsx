@@ -4,6 +4,7 @@
 // are easy to hit while every legacy value stays reachable by keyboard.
 import type { ReactNode } from 'react';
 import { Slider } from '../../ui/controls';
+import { t } from '../../lib/i18n';
 import './target.css';
 
 const RES = 1000;
@@ -28,7 +29,7 @@ export interface TargetSliderProps {
   leading?: ReactNode;
 }
 
-export function TargetSlider({ value, onChange, min, max, disabled, label = '目標', valueText, leading }: TargetSliderProps) {
+export function TargetSlider({ value, onChange, min, max, disabled, label = t('目標'), valueText, leading }: TargetSliderProps) {
   const span = Math.log(max / min);
   const pos = Math.round((Math.log(value / min) / span) * RES);
   return (
@@ -45,7 +46,7 @@ export function TargetSlider({ value, onChange, min, max, disabled, label = '目
         max={RES}
         step={1}
         label={label}
-        valueText={`${label} ${value.toFixed(2)} 倍`}
+        valueText={t('{label} {value} 倍', { label, value: value.toFixed(2) })}
         disabled={disabled}
       />
     </div>

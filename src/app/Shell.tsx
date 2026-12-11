@@ -18,6 +18,7 @@ import type { ScreenInfo } from './Page';
 import { isFullScreen, renderRoute } from './routes';
 import { setSearchQuery, useSearchQuery } from './search';
 import './shell.css';
+import { t } from '../lib/i18n';
 
 const ALL_TABS: TabId[] = ['home', 'games', 'collection', 'activity', 'search'];
 const SPRING = { type: 'spring' as const, visualDuration: 0.48, bounce: 0 };
@@ -385,12 +386,12 @@ function TabBar({ hidden }: { hidden: boolean }) {
   if (searchMode) {
     const meta = TAB_META[nav.lastTab === 'search' ? 'home' : (nav.lastTab as Exclude<TabId, 'search'>)];
     return (
-      <nav className="tabbar" data-hidden={hidden ? '' : undefined} aria-label="分頁">
+      <nav className="tabbar" data-hidden={hidden ? '' : undefined} aria-label={t('分頁')}>
         <button
           type="button"
           className="tab-round glass"
           data-press="glass"
-          aria-label={`回到${meta.label}`}
+          aria-label={t('回到{label}', { label: t(meta.label) })}
           onClick={() => {
             haptic('selection');
             setSearchQuery('');
@@ -406,8 +407,8 @@ function TabBar({ hidden }: { hidden: boolean }) {
             type="search"
             inputMode="search"
             enterKeyHint="search"
-            placeholder="遊戲名稱"
-            aria-label="搜尋遊戲"
+            placeholder={t('遊戲名稱')}
+            aria-label={t('搜尋遊戲')}
             value={query}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -417,7 +418,7 @@ function TabBar({ hidden }: { hidden: boolean }) {
           {query ? (
             <button
               type="button"
-              aria-label="清除"
+              aria-label={t('清除')}
               onClick={() => {
                 setSearchQuery('');
                 inputRef.current?.focus();
@@ -433,7 +434,7 @@ function TabBar({ hidden }: { hidden: boolean }) {
   }
 
   return (
-    <nav className="tabbar" data-hidden={hidden ? '' : undefined} aria-label="分頁">
+    <nav className="tabbar" data-hidden={hidden ? '' : undefined} aria-label={t('分頁')}>
       <div
         ref={capRef}
         className="tabbar-capsule glass"
@@ -480,12 +481,12 @@ function TabBar({ hidden }: { hidden: boolean }) {
         }}
       >
         <span className="tab-lens" aria-hidden="true" />
-        {TABS.map((t) => {
-          const m = TAB_META[t as Exclude<TabId, 'search'>];
-          const sel = t === current;
+        {TABS.map((tab) => {
+          const m = TAB_META[tab as Exclude<TabId, 'search'>];
+          const sel = tab === current;
           return (
             <button
-              key={t}
+              key={tab}
               type="button"
               role="tab"
               aria-selected={sel}
@@ -494,11 +495,11 @@ function TabBar({ hidden }: { hidden: boolean }) {
               onClick={() => {
                 if (suppress.current) return;
                 haptic('selection');
-                selectTab(t);
+                selectTab(tab);
               }}
             >
               <Icon name={m.icon} filled={sel} size={26} />
-              <span>{m.label}</span>
+              <span>{t(m.label)}</span>
             </button>
           );
         })}
@@ -507,7 +508,7 @@ function TabBar({ hidden }: { hidden: boolean }) {
         type="button"
         className="tab-round glass"
         data-press="glass"
-        aria-label="搜尋"
+        aria-label={t('搜尋')}
         aria-selected={false}
         onClick={() => {
           haptic('selection');
@@ -539,7 +540,7 @@ function OfflinePill() {
   return (
     <div className="offline-pill glass" role="status">
       <Icon name="wifi.slash" size={16} weight={2} />
-      {online ? '暫時連不上，正在重試' : '目前沒有網路'}
+      {online ? t('暫時連不上，正在重試') : t('目前沒有網路')}
     </div>
   );
 }

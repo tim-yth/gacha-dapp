@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { IconButton } from '../ui/Button';
 import { back } from './nav';
+import { t } from '../lib/i18n';
 
 export interface ScreenInfo {
   /** Index in its tab stack (0 = tab root). */
@@ -103,7 +104,7 @@ export function Page({ title, large, eyebrow, accessory, barTrailing, noBack, ch
       </div>
       <div className="page-bar">
         <div className="page-bar-bg" />
-        <div className="page-bar-lead">{showBack ? <IconButton icon="chevron.left" label="返回" onClick={() => back()} /> : null}</div>
+        <div className="page-bar-lead">{showBack ? <IconButton icon="chevron.left" label={t('返回')} onClick={() => back()} /> : null}</div>
         <div className="page-bar-title" aria-hidden={large ? true : undefined}>
           {title}
         </div>

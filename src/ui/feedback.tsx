@@ -10,6 +10,7 @@ import { useFullMotion } from '../lib/motion';
 import { safeArea, isStandalone } from '../lib/viewport';
 import './sheet.css';
 import './display.css';
+import { t } from '../lib/i18n';
 
 /* ------------------------------------------------------------------ */
 /* Tiny external store helper                                          */
@@ -116,7 +117,7 @@ export function AlertHost() {
 }
 
 function AlertButtons({ entry }: { entry: AlertEntry }) {
-  const actions = entry.opts.actions?.length ? entry.opts.actions : [{ label: '好', value: 'ok', tone: 'primary' as const }];
+  const actions = entry.opts.actions?.length ? entry.opts.actions : [{ label: t('好'), value: 'ok', tone: 'primary' as const }];
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Focus the dialog itself (no focus ring on a touch screen); Tab reaches the buttons.
@@ -216,7 +217,7 @@ export function BannerHost() {
   return createPortal(
     <div className="island-layer" style={{ ['--island-top' as string]: `${geo.top}px` }}>
       <div className="sr-only" role="status" aria-live="polite">
-        {cur ? `${cur.title}${cur.subtitle ? '，' + cur.subtitle : ''}` : ''}
+        {cur ? (cur.subtitle ? t('{title}，{subtitle}', { title: cur.title, subtitle: cur.subtitle }) : cur.title) : ''}
       </div>
       <AnimatePresence>
         {cur ? (

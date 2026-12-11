@@ -7,6 +7,7 @@ import { useFullMotion } from '../lib/motion';
 import type { Rarity } from '../../shared/cards';
 import { RARITY_LABEL } from '../../shared/cards';
 import './display.css';
+import { t } from '../lib/i18n';
 
 const SQUIRCLE =
   'M64.208 0c12.528 0 18.793 0 23.578 2.438a22.37 22.37 0 0 1 9.776 9.776c2.438 4.785 2.438 11.049 2.438 23.578L100 64.208c0 12.528 0 18.793 -2.438 23.578a22.37 22.37 0 0 1 -9.776 9.776c-4.785 2.438 -11.049 2.438 -23.578 2.438L35.792 100c-12.528 0 -18.793 0 -23.578 -2.438a22.37 22.37 0 0 1 -9.776 -9.776c-2.438 -4.785 -2.438 -11.049 -2.438 -23.578L0 35.792c0 -12.528 0 -18.793 2.438 -23.578a22.37 22.37 0 0 1 9.776 -9.776c4.785 -2.438 11.049 -2.438 23.578 -2.438Z';
@@ -103,7 +104,7 @@ export function RarityBadge({ rarity, size = 'regular', withLabel = true }: { ra
       style={{ '--badge-c': RARITY_COLOR[rarity] } as CSSProperties}
     >
       {rarity}
-      {withLabel ? <span style={{ fontWeight: 500 }}>{RARITY_LABEL[rarity]}</span> : null}
+      {withLabel ? <span style={{ fontWeight: 500 }}>{t(RARITY_LABEL[rarity])}</span> : null}
     </span>
   );
 }

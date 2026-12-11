@@ -13,11 +13,12 @@ import { Icon } from '../ui/icons';
 import type { IconName } from '../ui/icons';
 import { showAlert, showBanner } from '../ui/feedback';
 import { bumpData, useResource } from '../lib/data';
-import { fmtMoney } from '../lib/format';
+import { fmtMoney, intlLocale } from '../lib/format';
 import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
 import { ensureChain, findProviderFor, isUserRejection, sendTokenTransfer, WalletIssue } from './wallets';
 import './money.css';
+import { t } from '../lib/i18n';
 
 /** Official page that gives out test BNB (the network fee on the test network). */
 export const TEST_BNB_URL = 'https://www.bnbchain.org/en/testnet-faucet';
@@ -34,7 +35,7 @@ export function openExternal(url: string): void {
   window.open(url, '_blank', 'noopener');
 }
 
-export async function copyText(text: string, title = '地址已複製'): Promise<void> {
+export async function copyText(text: string, title = t('地址已複製')): Promise<void> {
   await navigator.clipboard?.writeText(text).catch(() => {});
   haptic('light');
   showBanner({ title, subtitle: shortAddress(text), icon: 'copy' });
@@ -42,7 +43,7 @@ export async function copyText(text: string, title = '地址已複製'): Promise
 
 /** 「USDT」 or 「USDT、USDC」 */
 export function tokenNames(money: MoneyConfigDTO): string {
-  return money.tokens.map((t) => t.symbol).join('、');
+  return money.tokens.map((t) => t.symbol).join(t('、'));
 }
 
 /** The chosen token (falls back to the first one when the list changed). */
@@ -320,12 +321,12 @@ function finishDeposit(f: DepositFlow): void {
   if (f.step === 'done') {
     haptic('success');
     sfx('coin');
-    showBanner({ title: `已入帳 ＋${fmtMoney(f.amount)} ${f.symbol}`, subtitle: '已加到餘額', tone: 'win', icon: 'arrow.down', iconColor: 'var(--win)' });
+    showBanner({ title: t('已入帳 ＋{amount} {symbol}', { amount: fmtMoney(f.amount), symbol: f.symbol }), subtitle: t('已加到餘額'), tone: 'win', icon: 'arrow.down', iconColor: 'var(--win)' });
   } else if (f.step === 'held') {
-    showBanner({ title: '這筆儲值需要人工確認', subtitle: '確認後就會加到餘額', icon: 'clock', iconColor: 'var(--warning)', duration: 4000 });
+    showBanner({ title: t('這筆儲值需要人工確認'), subtitle: t('確認後就會加到餘額'), icon: 'clock', iconColor: 'var(--warning)', duration: 4000 });
   } else if (f.step === 'failed') {
     haptic('error');
-    showBanner({ title: '儲值沒有成功', subtitle: '錢還在你的錢包裡', tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
+    showBanner({ title: t('儲值沒有成功'), subtitle: t('錢還在你的錢包裡'), tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
   }
   bumpData();
 }
@@ -333,7 +334,7 @@ function finishDeposit(f: DepositFlow): void {
 // ---------- telling the player what the wallet said ----------
 
 function alertOk(title: string, message: string) {
-  return showAlert({ title, message, actions: [{ label: '好', value: true, tone: 'primary' }] });
+  return showAlert({ title, message, actions: [{ label: t('好'), value: true, tone: 'primary' }] });
 }
 
 export interface WalletErrorContext {
@@ -350,7 +351,7 @@ export interface WalletErrorContext {
 /** Declined → a quiet 「你取消了」; known problems → a short explanation; anything else → a banner. */
 export async function showWalletError(e: unknown, ctx: WalletErrorContext): Promise<void> {
   if (isUserRejection(e)) {
-    showBanner({ title: '你取消了', icon: 'xmark', iconColor: 'var(--sys-gray)' });
+    showBanner({ title: t('你取消了'), icon: 'xmark', iconColor: 'var(--sys-gray)' });
     return;
   }
   const problem = e instanceof WalletIssue ? e.problem : /insufficient funds/i.test(String((e as Error | null)?.message ?? '')) ? 'no-fee' : null;
@@ -361,47 +362,47 @@ export async function showWalletError(e: unknown, ctx: WalletErrorContext): Prom
       ctx.onNoWallet();
       return;
     case 'other-account':
-      await alertOk('請切換錢包帳戶', `你是用 ${shortAddress(ctx.address)} 登入星匣的。請在錢包裡切換到這個帳戶，再試一次。`);
+      await alertOk(t('請切換錢包帳戶'), t('你是用 {address} 登入星匣的。請在錢包裡切換到這個帳戶，再試一次。', { address: shortAddress(ctx.address) }));
       return;
     case 'network':
-      await alertOk(`請切換到 ${chain}`, `錢包沒有切換到 ${chain}。請在錢包裡切換網路，再試一次。`);
+      await alertOk(t('請切換到 {chain}', { chain }), t('錢包沒有切換到 {chain}。請在錢包裡切換網路，再試一次。', { chain }));
       return;
     case 'busy':
-      await alertOk('錢包裡還有一個請求', '請先打開錢包，確認或取消上一個請求，再回來試一次。');
+      await alertOk(t('錢包裡還有一個請求'), t('請先打開錢包，確認或取消上一個請求，再回來試一次。'));
       return;
     case 'low-balance': {
       const have = e instanceof WalletIssue ? (e.have ?? 0) : 0;
-      const tip = ctx.money.testTokens ? `可以先用下方的「領取測試 ${ctx.symbol}」領一些。` : `請調整金額，或先把 ${ctx.symbol} 轉進這個錢包。`;
-      await alertOk(`錢包裡的 ${ctx.symbol} 不夠`, `你的錢包目前有 ${fmtMoney(have)} ${ctx.symbol}。${tip}`);
+      const tip = ctx.money.testTokens ? t('可以先用下方的「領取測試 {symbol}」領一些。', { symbol: ctx.symbol }) : t('請調整金額，或先把 {symbol} 轉進這個錢包。', { symbol: ctx.symbol });
+      await alertOk(t('錢包裡的 {symbol} 不夠', { symbol: ctx.symbol }), t('你的錢包目前有 {have} {symbol}。{tip}', { have: fmtMoney(have), symbol: ctx.symbol, tip }));
       return;
     }
     case 'faucet-cooldown': {
       const issue = e as WalletIssue;
-      const at = issue.until ? new Date(issue.until).toLocaleTimeString('zh-TW', { hour: 'numeric', minute: '2-digit' }) : '一小時';
-      const have = issue.have !== undefined ? `你的錢包已經有 ${fmtMoney(issue.have)} 測試 ${ctx.symbol}，可以直接儲值。` : '';
-      await alertOk('這小時已經領過了', `${have}每個錢包每小時可以領一次，${at} 後可以再領。`);
+      const at = issue.until ? new Date(issue.until).toLocaleTimeString(intlLocale(), { hour: 'numeric', minute: '2-digit' }) : t('一小時');
+      const have = issue.have !== undefined ? t('你的錢包已經有 {have} 測試 {symbol}，可以直接儲值。', { have: fmtMoney(issue.have), symbol: ctx.symbol }) : '';
+      await alertOk(t('這小時已經領過了'), t('{have}每個錢包每小時可以領一次，{at} 後可以再領。', { have, at }));
       return;
     }
     case 'no-fee': {
       const test = ctx.money.testTokens;
       const go = await showAlert({
-        title: '需要一點 BNB 付手續費',
+        title: t('需要一點 BNB 付手續費'),
         message: test
-          ? '每次轉帳都要付一點手續費。測試網用的 BNB 可以到 BNB Chain 官方網站免費領取，領到後再試一次。'
-          : '每次轉帳都要付一點手續費。請先在錢包裡準備少量 BNB，再試一次。',
+          ? t('每次轉帳都要付一點手續費。測試網用的 BNB 可以到 BNB Chain 官方網站免費領取，領到後再試一次。')
+          : t('每次轉帳都要付一點手續費。請先在錢包裡準備少量 BNB，再試一次。'),
         actions: test
           ? [
-              { label: '好', value: false, tone: 'cancel' },
-              { label: '免費領取', value: true, tone: 'primary' },
+              { label: t('好'), value: false, tone: 'cancel' },
+              { label: t('免費領取'), value: true, tone: 'primary' },
             ]
-          : [{ label: '好', value: false, tone: 'primary' }],
+          : [{ label: t('好'), value: false, tone: 'primary' }],
       });
       if (go) openExternal(TEST_BNB_URL);
       return;
     }
   }
   showBanner({
-    title: e instanceof ApiFailure ? e.message : (ctx.fallback ?? '錢包沒有送出，請再試一次'),
+    title: e instanceof ApiFailure ? e.message : (ctx.fallback ?? t('錢包沒有送出，請再試一次')),
     tone: 'error',
     icon: 'exclamationmark.triangle',
     iconColor: 'var(--loss)',
@@ -427,7 +428,7 @@ export function MoneyHero({ icon, color, title, text, badge, children }: { icon:
 
 /** What to show instead of the form: sign in first, not allowed, loading, can't connect. */
 export function MoneyNotice({ state, purpose, onSignIn }: { state: MoneyState; purpose: 'deposit' | 'withdraw'; onSignIn: () => void }) {
-  const verb = purpose === 'deposit' ? '儲值' : '提領';
+  const verb = purpose === 'deposit' ? t('儲值') : t('提領');
   const names = state.money ? tokenNames(state.money) : 'USDT';
   switch (state.gate) {
     case 'guest':
@@ -435,31 +436,31 @@ export function MoneyNotice({ state, purpose, onSignIn }: { state: MoneyState; p
         <MoneyHero
           icon="wallet"
           color="var(--tint)"
-          title={`用錢包登入後就能${verb}`}
+          title={t('用錢包登入後就能{verb}', { verb })}
           text={
             purpose === 'deposit'
-              ? `登入後可以把錢包裡的 ${names} 存進星匣，之後也能提領回同一個錢包。登入只要簽名確認，不會花任何費用。`
-              : '提領會直接轉到你登入的錢包。登入只要簽名確認，不會花任何費用。'
+              ? t('登入後可以把錢包裡的 {names} 存進星匣，之後也能提領回同一個錢包。登入只要簽名確認，不會花任何費用。', { names })
+              : t('提領會直接轉到你登入的錢包。登入只要簽名確認，不會花任何費用。')
           }
         >
           <Button size="large" full icon="wallet" onClick={onSignIn}>
-            用錢包登入
+            {t('用錢包登入')}
           </Button>
         </MoneyHero>
       );
     case 'blocked':
       return (
-        <MoneyHero icon="lock" color="var(--sys-gray)" title={`這個錢包還不能${verb}`} text="儲值和提領目前只開放給部分錢包，開放後就能使用。">
+        <MoneyHero icon="lock" color="var(--sys-gray)" title={t('這個錢包還不能{verb}', { verb })} text={t('儲值和提領目前只開放給部分錢包，開放後就能使用。')}>
           <Button tone="gray" icon="wallet" onClick={onSignIn}>
-            換一個錢包登入
+            {t('換一個錢包登入')}
           </Button>
         </MoneyHero>
       );
     case 'error':
       return (
-        <MoneyHero icon="wifi.slash" color="var(--sys-gray)" title="暫時連不上" text={state.error ?? '請確認網路連線，稍後再試一次。'}>
+        <MoneyHero icon="wifi.slash" color="var(--sys-gray)" title={t('暫時連不上')} text={state.error ?? t('請確認網路連線，稍後再試一次。')}>
           <Button tone="gray" onClick={state.reload}>
-            再試一次
+            {t('再試一次')}
           </Button>
         </MoneyHero>
       );

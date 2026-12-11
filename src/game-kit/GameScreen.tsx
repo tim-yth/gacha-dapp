@@ -17,6 +17,7 @@ import { RevealHost } from './reveal';
 import { DepositSheet } from '../pages/DepositSheet';
 import type { GameScreenProps } from './types';
 import './game.css';
+import { t, tc } from '../lib/i18n';
 
 export function GameScreen({ gameId, stage, controls, actions, roundActive, rules, stageBackground, stageTone }: GameScreenProps) {
   const meta = GAME_BY_ID[gameId];
@@ -30,29 +31,29 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
   const [deposit, setDeposit] = useState(false);
 
   useEffect(() => {
-    const prev = document.title;
-    document.title = `${meta?.name ?? '遊戲'} · 星匣`;
+    document.title = t('{name} · 星匣', { name: meta ? t(meta.name) : tc('遊戲', 'title') });
     return () => {
-      document.title = prev;
+      // Back to the plain app name, in the language in use when the game closes.
+      document.title = t('星匣');
     };
   }, [meta]);
 
   return (
     <div className="gs" style={stageBackground ? { background: stageBackground } : undefined} data-game={gameId}>
       <header className="gs-nav" data-tone={tone}>
-        <IconButton icon="chevron.left" label="返回" onClick={() => back()} />
-        <h1 className="gs-title">{meta?.name}</h1>
-        <IconButton icon="info" label="玩法說明" onClick={() => setInfo(true)} />
+        <IconButton icon="chevron.left" label={t('返回')} onClick={() => back()} />
+        <h1 className="gs-title">{meta ? t(meta.name) : null}</h1>
+        <IconButton icon="info" label={t('玩法說明')} onClick={() => setInfo(true)} />
       </header>
 
       <main className="gs-stage">{stage}</main>
 
-      <section className="gs-panel glass glass-strong in-glass" aria-label="下注">
+      <section className="gs-panel glass glass-strong in-glass" aria-label={t('下注')}>
         <div className="gs-line">
-          <span>金額</span>
+          <span>{t('金額')}</span>
           {status === 'ready' && account ? (
             <span>
-              餘額 <NumberTicker className="t-num" value={account.balance} format={fmtMoney} /> USDT
+              {t('餘額')} <NumberTicker className="t-num" value={account.balance} format={fmtMoney} /> USDT
             </span>
           ) : (
             <Skeleton width={120} height={12} radius={6} />
@@ -64,8 +65,8 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
           {showError ? (
             // The amount can't be played: say why on the button (short of money → straight to 儲值).
             short ? (
-              <Button tone="primary" size="large" detail={`這次下注 ${fmtMoney(bet.amount)} · 去儲值`} onClick={() => setDeposit(true)}>
-                餘額不足
+              <Button tone="primary" size="large" detail={t('這次下注 {amount} · 去儲值', { amount: fmtMoney(bet.amount) })} onClick={() => setDeposit(true)}>
+                {t('餘額不足')}
               </Button>
             ) : (
               <Button tone="primary" size="large" disabled>
@@ -92,30 +93,30 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
 function GameInfoSheet({ open, onClose, meta, rules }: { open: boolean; onClose: () => void; meta: GameMeta; rules?: ReactNode }) {
   const s = useSettings();
   return (
-    <Sheet open={open} onClose={onClose} detents={['medium', 'large']} title="玩法說明">
+    <Sheet open={open} onClose={onClose} detents={['medium', 'large']} title={t('玩法說明')}>
       <div className="gi-head">
         <AppIcon src={meta.coverSmall} srcLarge={meta.cover} size={64} alt="" />
         <div style={{ minWidth: 0 }}>
-          <div className="t-title3">{meta.name}</div>
+          <div className="t-title3">{t(meta.name)}</div>
           <div className="t-subhead t-2" style={{ marginTop: 2 }}>
-            {meta.pitch}
+            {t(meta.pitch)}
           </div>
         </div>
       </div>
       <List>
         {rules ? (
-          <Section header="怎麼玩">
+          <Section header={t('怎麼玩')}>
             <div className="gi-rules">{rules}</div>
           </Section>
         ) : null}
-        <Section header="回報率" footer="長期平均下來，每下注 100 USDT 約有這個比例回到玩家手上；每一局仍有輸有贏。">
-          <Row title={meta.rtpLabel} wrap />
+        <Section header={t('回報率')} footer={t('長期平均下來，每下注 100 USDT 約有這個比例回到玩家手上；每一局仍有輸有贏。')}>
+          <Row title={t(meta.rtpLabel)} wrap />
         </Section>
-        <Section header="公平" footer="每一局的結果在你下注前就已決定，結束後可以自己重算驗證。">
+        <Section header={t('公平')} footer={t('每一局的結果在你下注前就已決定，結束後可以自己重算驗證。')}>
           <Row
             icon="checkmark.shield"
             iconColor="var(--sys-green)"
-            title="公平驗證"
+            title={t('公平驗證')}
             chevron
             onClick={() => {
               onClose();
@@ -123,9 +124,9 @@ function GameInfoSheet({ open, onClose, meta, rules }: { open: boolean; onClose:
             }}
           />
         </Section>
-        <Section header="聲音與觸感">
-          <Row icon="speaker.wave" iconColor="var(--sys-pink)" title="音效" trailing={<Switch checked={s.sound} onChange={(v) => setSetting('sound', v)} label="音效" />} />
-          <Row icon="haptics" iconColor="var(--sys-orange)" title="觸感回饋" trailing={<Switch checked={s.haptics} onChange={(v) => setSetting('haptics', v)} label="觸感回饋" />} />
+        <Section header={t('聲音與觸感')}>
+          <Row icon="speaker.wave" iconColor="var(--sys-pink)" title={t('音效')} trailing={<Switch checked={s.sound} onChange={(v) => setSetting('sound', v)} label={t('音效')} />} />
+          <Row icon="haptics" iconColor="var(--sys-orange)" title={t('觸感回饋')} trailing={<Switch checked={s.haptics} onChange={(v) => setSetting('haptics', v)} label={t('觸感回饋')} />} />
         </Section>
       </List>
     </Sheet>

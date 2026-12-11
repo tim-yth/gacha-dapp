@@ -22,13 +22,14 @@ import {
   canCancelWithdrawal, copyText, explorerTxUrl, MoneyHero, MoneyNotice, openExternal, shortAddress, useMoney, usePoll, useTokenChoice,
   WITHDRAW_STATUS, withdrawalInProgress,
 } from './money';
+import { t } from '../lib/i18n';
 
 const NONE: WithdrawalDTO[] = [];
 
 /** LIMIT / BAD_INPUT explain themselves (shown in full); anything else is a short banner. */
 function showMoneyError(e: unknown, title: string, fallback: string): void {
   if (e instanceof ApiFailure && (e.code === 'LIMIT' || e.code === 'BAD_INPUT')) {
-    void showAlert({ title, message: e.message, actions: [{ label: '好', value: true, tone: 'primary' }] });
+    void showAlert({ title, message: e.message, actions: [{ label: t('好'), value: true, tone: 'primary' }] });
     return;
   }
   showBanner({ title: e instanceof ApiFailure ? e.message : fallback, tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
@@ -51,12 +52,12 @@ function useStatusNotices(open: boolean, list: WithdrawalDTO[]): void {
       if (w.status === 'done') {
         haptic('success');
         sfx('coin');
-        showBanner({ title: `已到帳 ${fmtMoney(w.amount)} ${w.token}`, subtitle: '提領已轉到你的錢包', tone: 'win', icon: 'checkmark', iconColor: 'var(--win)' });
+        showBanner({ title: t('已到帳 {amount} {token}', { amount: fmtMoney(w.amount), token: w.token }), subtitle: t('提領已轉到你的錢包'), tone: 'win', icon: 'checkmark', iconColor: 'var(--win)' });
       } else if (w.status === 'failed' || w.status === 'rejected') {
         haptic('error');
         showBanner({
-          title: w.status === 'failed' ? '提領沒有成功' : '提領未通過',
-          subtitle: `${fmtMoney(w.amount)} ${w.token} 已退回餘額`,
+          title: w.status === 'failed' ? t('提領沒有成功') : t('提領未通過'),
+          subtitle: t('{amount} {token} 已退回餘額', { amount: fmtMoney(w.amount), token: w.token }),
           tone: 'error',
           icon: 'arrow.uturn.left',
           iconColor: 'var(--loss)',
@@ -94,11 +95,11 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
     const symbol = token!.symbol;
     const reviewed = value > money!.autoWithdrawMax;
     const ok = await showAlert({
-      title: `提領 ${fmtMoney(value)} ${symbol}？`,
-      message: `會轉到你登入的錢包 ${shortAddress(address!)}（${money!.chainName}）。${reviewed ? '這筆金額較大，會先人工確認再出款。' : '通常幾分鐘內到帳。'}`,
+      title: t('提領 {value} {symbol}？', { value: fmtMoney(value), symbol }),
+      message: t('會轉到你登入的錢包 {address}（{chainName}）。{v}', { address: shortAddress(address!), chainName: money!.chainName, v: reviewed ? t('這筆金額較大，會先人工確認再出款。') : t('通常幾分鐘內到帳。') }),
       actions: [
-        { label: '取消', value: false, tone: 'cancel' },
-        { label: '提領', value: true, tone: 'primary' },
+        { label: t('取消'), value: false, tone: 'cancel' },
+        { label: t('提領'), value: true, tone: 'primary' },
       ],
     });
     if (!ok) return;
@@ -109,8 +110,8 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
       haptic('success');
       mutate((d) => (d ? { ...d, balance: res.balance, withdrawals: [w, ...d.withdrawals.filter((x) => x.id !== w.id)] } : d));
       showBanner({
-        title: `已送出提領 ${fmtMoney(w.amount)} ${w.token}`,
-        subtitle: w.status === 'review' ? '等待確認，確認後就會出款' : '出款中，通常幾分鐘內到帳',
+        title: t('已送出提領 {amount} {token}', { amount: fmtMoney(w.amount), token: w.token }),
+        subtitle: w.status === 'review' ? t('等待確認，確認後就會出款') : t('出款中，通常幾分鐘內到帳'),
         icon: 'arrow.up',
         iconColor: 'var(--tint)',
       });
@@ -118,7 +119,7 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
       bumpData();
     } catch (e) {
       haptic('error');
-      showMoneyError(e, '沒辦法提領', '提領沒有送出，請再試一次');
+      showMoneyError(e, t('沒辦法提領'), t('提領沒有送出，請再試一次'));
       if (e instanceof ApiFailure && (e.code === 'FORBIDDEN' || e.code === 'INSUFFICIENT_FUNDS')) {
         reload();
         bumpData();
@@ -130,11 +131,11 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
 
   const cancel = async (w: WithdrawalDTO) => {
     const ok = await showAlert({
-      title: '取消這筆提領？',
-      message: `${fmtMoney(w.amount)} ${w.token} 會退回餘額。`,
+      title: t('取消這筆提領？'),
+      message: t('{amount} {token} 會退回餘額。', { amount: fmtMoney(w.amount), token: w.token }),
       actions: [
-        { label: '不要', value: false, tone: 'cancel' },
-        { label: '取消提領', value: true, tone: 'destructive' },
+        { label: t('不要'), value: false, tone: 'cancel' },
+        { label: t('取消提領'), value: true, tone: 'destructive' },
       ],
     });
     if (!ok) return;
@@ -143,11 +144,11 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
       const res = await cancelWithdrawal(w.id);
       mutate((d) => (d ? { ...d, balance: res.balance, withdrawals: d.withdrawals.map((x) => (x.id === res.withdrawal.id ? res.withdrawal : x)) } : d));
       haptic('success');
-      showBanner({ title: '已取消提領', subtitle: `${fmtMoney(w.amount)} ${w.token} 已退回餘額`, icon: 'arrow.uturn.left', iconColor: 'var(--tint)' });
+      showBanner({ title: t('已取消提領'), subtitle: t('{amount} {token} 已退回餘額', { amount: fmtMoney(w.amount), token: w.token }), icon: 'arrow.uturn.left', iconColor: 'var(--tint)' });
       bumpData();
     } catch (e) {
       haptic('error');
-      showMoneyError(e, '沒辦法取消', '沒有取消成功，請再試一次');
+      showMoneyError(e, t('沒辦法取消'), t('沒有取消成功，請再試一次'));
       reload();
     } finally {
       setCancelling(null);
@@ -158,11 +159,11 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
     <div className="money-foot">
       {!enough ? (
         <div className="money-status" role="status">
-          餘額至少要有 {fmtMoney(min)} USDT 才能提領
+          {t('餘額至少要有 {min} USDT 才能提領', { min: fmtMoney(min) })}
         </div>
       ) : null}
       <Button size="large" full icon="arrow.up" loading={busy} disabled={!enough} onClick={() => void submit()} feedback={false}>
-        {enough ? `提領 ${fmtMoney(value)} ${token!.symbol}` : '提領'}
+        {enough ? t('提領 {value} {symbol}', { value: fmtMoney(value), symbol: token!.symbol }) : t('提領')}
       </Button>
     </div>
   ) : undefined;
@@ -171,16 +172,16 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
 
   return (
     <>
-      <Sheet open={open} onClose={onClose} detents={['fit', 'large']} title="提領" footer={footer} dismissible={!busy}>
+      <Sheet open={open} onClose={onClose} detents={['fit', 'large']} title={t('提領')} footer={footer} dismissible={!busy}>
         {!money ? (
           <MoneyHero
             icon="arrow.up"
             color="var(--sys-gray)"
-            title="目前不能提領"
-            text={testnet ? '現在是測試版本，餘額是測試額度，只能用來試玩。' : '提領功能正式上線後開放。'}
+            title={t('目前不能提領')}
+            text={testnet ? t('現在是測試版本，餘額是測試額度，只能用來試玩。') : t('提領功能正式上線後開放。')}
           >
             <Button size="large" full tone="secondary" onClick={onClose}>
-              好
+              {t('好')}
             </Button>
           </MoneyHero>
         ) : !ready ? (
@@ -188,8 +189,8 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
         ) : (
           <>
             <div className="money-hero">
-              {money.testTokens ? <Badge color="var(--tint)">測試網</Badge> : null}
-              <div className="t-subhead t-2">可提領</div>
+              {money.testTokens ? <Badge color="var(--tint)">{t('測試網')}</Badge> : null}
+              <div className="t-subhead t-2">{t('可提領')}</div>
               <div className="money-balance">
                 <NumberTicker value={balance} format={fmtMoney} />
                 <small>USDT</small>
@@ -197,16 +198,16 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
             </div>
             <List>
               {money.tokens.length > 1 ? (
-                <Section header="幣別" footer="不管領哪一種，都從 USDT 餘額 1:1 扣除。">
+                <Section header={t('幣別')} footer={t('不管領哪一種，都從 USDT 餘額 1:1 扣除。')}>
                   <div className="money-pad">
-                    <Segmented value={token!.symbol} onChange={setToken} options={money.tokens.map((t) => ({ value: t.symbol, label: t.symbol }))} label="幣別" disabled={busy} />
+                    <Segmented value={token!.symbol} onChange={setToken} options={money.tokens.map((t) => ({ value: t.symbol, label: t.symbol }))} label={t('幣別')} disabled={busy} />
                   </div>
                 </Section>
               ) : null}
-              <Section header="金額" footer={`最少 ${fmtMoney(min)} USDT`}>
+              <Section header={t('金額')} footer={t('最少 {min} USDT', { min: fmtMoney(min) })}>
                 <div className="money-pad">
                   <div className="money-amount">
-                    <AmountField value={value} onChange={setAmount} min={min} max={max} unit={token!.symbol} disabled={!enough || busy} label="提領金額" compact />
+                    <AmountField value={value} onChange={setAmount} min={min} max={max} unit={token!.symbol} disabled={!enough || busy} label={t('提領金額')} compact />
                     <button
                       type="button"
                       className="amount-chip glass"
@@ -217,14 +218,14 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
                         setAmount(max);
                       }}
                     >
-                      全部
+                      {t('全部')}
                     </button>
                   </div>
                 </div>
               </Section>
               <Section
-                header="轉到你登入的錢包"
-                footer={`小額通常幾分鐘內到帳；超過 ${fmtMoney(money.autoWithdrawMax)} USDT，或 24 小時內累計超過 ${fmtMoney(money.dailyWithdrawMax)} USDT，會先人工確認再出款。`}
+                header={t('轉到你登入的錢包')}
+                footer={t('小額通常幾分鐘內到帳；超過 {autoWithdrawMax} USDT，或 24 小時內累計超過 {dailyWithdrawMax} USDT，會先人工確認再出款。', { autoWithdrawMax: fmtMoney(money.autoWithdrawMax), dailyWithdrawMax: fmtMoney(money.dailyWithdrawMax) })}
               >
                 <Row
                   icon="wallet"
@@ -233,11 +234,11 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
                   subtitle={money.chainName}
                   trailing={<Icon name="copy" size={18} className="money-ext" />}
                   onClick={() => void copyText(address!)}
-                  ariaLabel={`收款錢包 ${address}，點一下複製`}
+                  ariaLabel={t('收款錢包 {address}，點一下複製', { address })}
                 />
               </Section>
               {withdrawals.length > 0 ? (
-                <Section header="最近提領">
+                <Section header={t('最近提領')}>
                   {withdrawals.slice(0, 10).map((w) => {
                     const s = WITHDRAW_STATUS[w.status] ?? WITHDRAW_STATUS.queued;
                     const cancellable = canCancelWithdrawal(w);
@@ -250,20 +251,20 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
                         title={`${fmtMoney(w.amount)} ${w.token}`}
                         subtitle={
                           <>
-                            <span style={{ color: s.color }}>{s.label}</span> · {fmtTime(w.createdAt)}
+                            <span style={{ color: s.color }}>{t(s.label)}</span> · {fmtTime(w.createdAt)}
                           </>
                         }
                         trailing={
                           cancellable ? (
                             <Button size="small" tone="gray" loading={cancelling === w.id} disabled={cancelling !== null && cancelling !== w.id} onClick={() => void cancel(w)}>
-                              取消
+                              {t('取消')}
                             </Button>
                           ) : view ? (
                             <Icon name="arrow.up.right" size={16} weight={2} className="money-ext" />
                           ) : null
                         }
                         onClick={view}
-                        ariaLabel={`${fmtMoney(w.amount)} ${w.token}，${s.label}${view ? '，查看交易' : ''}`}
+                        ariaLabel={t('{amount} {token}，{label}{v}', { amount: fmtMoney(w.amount), token: w.token, label: t(s.label), v: view ? t('，查看交易') : '' })}
                       />
                     );
                   })}

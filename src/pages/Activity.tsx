@@ -15,6 +15,7 @@ import type { GameId } from '../../shared/catalog';
 import { useResource } from '../lib/data';
 import { dayKey, fmtClock, fmtDay, fmtMoney, fmtMult } from '../lib/format';
 import { ConnectionError, LoadingRows } from './parts';
+import { getLocale, t } from '../lib/i18n';
 
 function Amounts({ p }: { p: PlayDTO }) {
   const active = p.status === 'active';
@@ -23,9 +24,9 @@ function Amounts({ p }: { p: PlayDTO }) {
   return (
     <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1 }}>
       <span className="t-num t-headline" style={{ color }}>
-        {active ? '進行中' : fmtMult(mult)}
+        {active ? t('進行中') : fmtMult(mult)}
       </span>
-      <span className="t-num t-footnote t-2">{active ? `下注 ${fmtMoney(p.stake)}` : `${fmtMoney(p.stake)} → ${fmtMoney(p.payout ?? 0)}`}</span>
+      <span className="t-num t-footnote t-2">{active ? t('下注 {stake}', { stake: fmtMoney(p.stake) }) : `${fmtMoney(p.stake)} → ${fmtMoney(p.payout ?? 0)}`}</span>
     </span>
   );
 }
@@ -36,8 +37,8 @@ export function PlayRow({ p }: { p: PlayDTO }) {
     <Row
       leading={g ? <AppIcon src={g.coverSmall} size={40} alt="" /> : null}
       leadingSize={40}
-      title={g?.name ?? p.game}
-      subtitle={`${fmtClock(p.createdAt)}${p.summary ? ` · ${p.summary}` : ''}`}
+      title={g ? t(g.name) : p.game}
+      subtitle={`${fmtClock(p.createdAt)}${p.summary && getLocale() === 'zh-Hant' ? ` · ${p.summary}` : ''}`}
       trailing={<Amounts p={p} />}
       onClick={() => push(`/activity/${encodeURIComponent(p.id)}`)}
     />
@@ -81,11 +82,11 @@ export default function Activity() {
   };
 
   return (
-    <Page title="紀錄" large accessory={<AccountButton />}>
+    <Page title={t('紀錄')} large accessory={<AccountButton />}>
       <div style={{ padding: '4px var(--gutter) 14px', display: 'flex' }}>
         <Button size="small" tone="gray" onClick={() => setPicker(true)}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            {game ? GAME_BY_ID[game].name : '全部遊戲'}
+            {game ? t(GAME_BY_ID[game].name) : t('全部遊戲')}
             <Icon name="chevron.down" size={14} weight={2.4} />
           </span>
         </Button>
@@ -97,9 +98,9 @@ export default function Activity() {
       ) : plays.length === 0 ? (
         <EmptyState
           icon="clock"
-          title={game ? '這款遊戲還沒有紀錄' : '還沒有紀錄'}
-          message="玩過的每一局都會出現在這裡，也能逐局驗證結果。"
-          action={<Button tone="gray" onClick={() => switchTab('games', { popToRoot: true })}>去玩一局</Button>}
+          title={game ? t('這款遊戲還沒有紀錄') : t('還沒有紀錄')}
+          message={t('玩過的每一局都會出現在這裡，也能逐局驗證結果。')}
+          action={<Button tone="gray" onClick={() => switchTab('games', { popToRoot: true })}>{t('去玩一局')}</Button>}
         />
       ) : (
         <List>
@@ -112,20 +113,20 @@ export default function Activity() {
           ))}
           {cursor ? (
             <Button tone="gray" full loading={loadingMore} onClick={loadMore}>
-              載入更早的紀錄
+              {t('載入更早的紀錄')}
             </Button>
           ) : null}
         </List>
       )}
-      <Sheet open={picker} onClose={() => setPicker(false)} title="篩選遊戲" detents={['medium', 'large']}>
+      <Sheet open={picker} onClose={() => setPicker(false)} title={t('篩選遊戲')} detents={['medium', 'large']}>
         <List>
           <Section>
-            <Row title="全部遊戲" trailing={game === null ? <Icon name="checkmark" size={18} weight={2.4} style={{ color: 'var(--tint)' }} /> : null} onClick={() => { setGame(null); setPicker(false); }} />
+            <Row title={t('全部遊戲')} trailing={game === null ? <Icon name="checkmark" size={18} weight={2.4} style={{ color: 'var(--tint)' }} /> : null} onClick={() => { setGame(null); setPicker(false); }} />
             {GAMES.map((g) => (
               <Row
                 key={g.id}
                 leading={<AppIcon src={g.coverSmall} size={30} alt="" />}
-                title={g.name}
+                title={t(g.name)}
                 trailing={game === g.id ? <Icon name="checkmark" size={18} weight={2.4} style={{ color: 'var(--tint)' }} /> : null}
                 onClick={() => {
                   setGame(g.id);

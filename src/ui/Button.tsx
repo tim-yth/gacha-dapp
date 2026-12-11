@@ -5,6 +5,7 @@ import type { IconName } from './icons';
 import { haptic } from '../lib/haptics';
 import type { HapticKind } from '../lib/haptics';
 import './button.css';
+import { t } from '../lib/i18n';
 
 export type ButtonTone = 'primary' | 'secondary' | 'success' | 'destructive' | 'gray' | 'plain' | 'plain-destructive';
 export type ButtonSize = 'large' | 'regular' | 'small';
@@ -136,7 +137,7 @@ export function GlassSurface({ as: Tag = 'div', radius = 'var(--r-xl)', strong, 
 }
 
 /** iOS activity indicator: 8 spokes, stepping rotation. */
-export function ActivityIndicator({ size = 20, color, label = '載入中', className }: { size?: number; color?: string; label?: string; className?: string }) {
+export function ActivityIndicator({ size = 20, color, label = t('載入中'), className }: { size?: number; color?: string; label?: string; className?: string }) {
   const spokes = Array.from({ length: 8 }, (_, i) => i);
   return (
     <svg

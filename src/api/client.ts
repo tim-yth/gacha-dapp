@@ -5,6 +5,7 @@
 // faucet) is reported to the account store, and NO_SESSION failures trigger a
 // session re-boot, so callers never have to refetch /api/me for those.
 import type { ApiError, ErrorCode } from '../../shared/api-types';
+import { getLocale, t } from '../lib/i18n';
 
 export class ApiFailure extends Error {
   code: ErrorCode;
@@ -43,7 +44,8 @@ async function request<T>(
   const startEpoch = epoch;
   let res: Response;
   try {
-    const headers: Record<string, string> = { ...extraHeaders };
+    // x-lang: the server answers error messages in the player's language.
+    const headers: Record<string, string> = { 'x-lang': getLocale(), ...extraHeaders };
     if (body !== undefined) headers['content-type'] = 'application/json';
     res = await fetch(path, {
       method,
@@ -54,14 +56,14 @@ async function request<T>(
     });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
-    throw new ApiFailure('INTERNAL', '連線不穩，請稍後再試。', 0, null);
+    throw new ApiFailure('INTERNAL', t('連線不穩，請稍後再試。'), 0, null);
   }
   const data = (await res.json().catch(() => null)) as (T & { ok?: boolean }) | ApiError | null;
   if (!res.ok || !data || (data as { ok?: boolean }).ok === false) {
     const err = (data as ApiError | null)?.error;
     const code = err?.code ?? 'INTERNAL';
     if (code === 'NO_SESSION' && startEpoch === epoch) hooks.onNoSession?.();
-    throw new ApiFailure(code, err?.message ?? '系統忙碌，請稍後再試。', res.status, data);
+    throw new ApiFailure(code, err?.message ?? t('系統忙碌，請稍後再試。'), res.status, data);
   }
   const balance = (data as { balance?: unknown }).balance;
   if (typeof balance === 'number' && startEpoch === epoch) hooks.onBalance?.(balance);

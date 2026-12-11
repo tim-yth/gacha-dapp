@@ -67,7 +67,7 @@ function checkMaxPayout(amountCents: number, maxMult: number, capCents: number):
   if (centsTimes(amountCents, maxMult) <= capCents) return;
   let allowed = Math.floor(capCents / maxMult);
   while (allowed > 0 && centsTimes(allowed, maxMult) > capCents) allowed--;
-  if (allowed >= LIMITS.minBetCents) fail(400, 'LIMIT', `這個玩法單局最高可下 ${money(allowed)} USDT。`);
+  if (allowed >= LIMITS.minBetCents) fail(400, 'LIMIT', '這個玩法單局最高可下 {amount} USDT。', undefined, { amount: money(allowed) });
   fail(400, 'LIMIT', '這個金額的最高回購超過單局上限，請調低金額。');
 }
 

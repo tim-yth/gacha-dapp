@@ -8,6 +8,7 @@ import { Segmented } from '../../ui';
 import { feltBackground, toneForMult, useAlive, wait } from '../_cards';
 import { DragonTigerStage, EMPTY_DT } from './Stage';
 import type { DtTable } from './Stage';
+import { t, useLocale } from '../../lib/i18n';
 
 type Phase = 'idle' | 'dealing' | 'settling';
 
@@ -16,13 +17,13 @@ const BACKGROUND = feltBackground('var(--sys-red)', 0.72);
 function Rules() {
   return (
     <div className="cards-rules">
-      <p>龍和虎各發一張牌，比點數大小：A 最小，K 最大，花色不比。押中的一邊贏 1.98x。</p>
-      <p>兩張點數一樣是和局：押和贏 16.83x，押龍或押虎退回本金。每一局用一副重新洗好的 52 張牌。</p>
+      <p>{t('龍和虎各發一張牌，比點數大小：A 最小，K 最大，花色不比。押中的一邊贏 1.98x。')}</p>
+      <p>{t('兩張點數一樣是和局：押和贏 16.83x，押龍或押虎退回本金。每一局用一副重新洗好的 52 張牌。')}</p>
       <table className="cards-rules-table">
         <tbody>
-          <tr><td>押龍或押虎贏</td><td>{fmtMult(DRAGON_TIGER_PAY.dragon)}</td></tr>
-          <tr><td>押和中</td><td>{fmtMult(DRAGON_TIGER_PAY.tie)}</td></tr>
-          <tr><td>和局時押龍或押虎</td><td>{fmtMult(1)}</td></tr>
+          <tr><td>{t('押龍或押虎贏')}</td><td>{fmtMult(DRAGON_TIGER_PAY.dragon)}</td></tr>
+          <tr><td>{t('押和中')}</td><td>{fmtMult(DRAGON_TIGER_PAY.tie)}</td></tr>
+          <tr><td>{t('和局時押龍或押虎')}</td><td>{fmtMult(1)}</td></tr>
         </tbody>
       </table>
     </div>
@@ -30,6 +31,7 @@ function Rules() {
 }
 
 export default function DragonTigerScreen() {
+  useLocale();
   const bet = useBet('dragontiger');
   const round = useRound<DragonTigerView>('dragontiger');
   const alive = useAlive();
@@ -66,7 +68,7 @@ export default function DragonTigerScreen() {
     sfx('flip');
     await wait(380);
     const mult = v.payoutMult;
-    const title = v.winner === 'tie' ? '和局' : `${DRAGON_TIGER_SIDE_LABEL[v.winner]}贏`;
+    const title = v.winner === 'tie' ? t('和局') : t('{side}贏', { side: t(DRAGON_TIGER_SIDE_LABEL[v.winner]) });
     setTable((t) => ({
       ...t,
       tigerRank: rankLabel(v.tiger.rank),
@@ -97,7 +99,7 @@ export default function DragonTigerScreen() {
 
   const amount = bet.amount;
   const pay = DRAGON_TIGER_PAY[side];
-  const detail = side === 'tie' ? `押和 · 中了回購 ${fmtMoney(amount * pay)}` : `押${DRAGON_TIGER_SIDE_LABEL[side]} · 贏了回購 ${fmtMoney(amount * pay)}`;
+  const detail = side === 'tie' ? t('押和 · 中了回購 {amount}', { amount: fmtMoney(amount * pay) }) : t('押{side} · 贏了回購 {amount}', { side: t(DRAGON_TIGER_SIDE_LABEL[side]), amount: fmtMoney(amount * pay) });
 
   return (
     <GameScreen
@@ -105,18 +107,18 @@ export default function DragonTigerScreen() {
       stage={<DragonTigerStage table={table} bet={side} />}
       controls={
         <Segmented
-          label="押注"
+          label={t('押注')}
           value={side}
           onChange={setSide}
           disabled={phase !== 'idle'}
           options={[
-            { value: 'dragon', label: `龍 ${fmtMult(DRAGON_TIGER_PAY.dragon)}` },
-            { value: 'tie', label: `和 ${fmtMult(DRAGON_TIGER_PAY.tie)}` },
-            { value: 'tiger', label: `虎 ${fmtMult(DRAGON_TIGER_PAY.tiger)}` },
+            { value: 'dragon', label: t('龍 {mult}', { mult: fmtMult(DRAGON_TIGER_PAY.dragon) }) },
+            { value: 'tie', label: t('和 {mult}', { mult: fmtMult(DRAGON_TIGER_PAY.tie) }) },
+            { value: 'tiger', label: t('虎 {mult}', { mult: fmtMult(DRAGON_TIGER_PAY.tiger) }) },
           ]}
         />
       }
-      actions={[{ label: '發牌', detail, onPress: () => void start(), disabled: !bet.valid || phase !== 'idle', loading: phase === 'dealing' }]}
+      actions={[{ label: t('發牌'), detail, onPress: () => void start(), disabled: !bet.valid || phase !== 'idle', loading: phase === 'dealing' }]}
       roundActive={phase !== 'idle'}
       rules={<Rules />}
       stageBackground={BACKGROUND}

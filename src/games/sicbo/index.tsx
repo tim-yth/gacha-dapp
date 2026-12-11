@@ -11,49 +11,52 @@ import { sleep, useAlive } from '../_shared/util';
 import '../_shared/g3.css';
 import { Shaker } from './Shaker';
 import type { ShakerHandle } from './Shaker';
+import { t, useLocale } from '../../lib/i18n';
 import './sicbo.css';
 
 const INITIAL = [5, 2, 6];
 const pct = (ways: number) => `${((ways / 216) * 100).toFixed(2)}%`;
+/** sicboLabel() in the current language (the shared one builds 總和 {n} in Chinese). */
+const betName = (b: SicboBet) => (b.kind === 'total' ? t('總和 {n}', { n: b.total }) : t(sicboLabel(b)));
 
 function Rules() {
   return (
     <div className="sicbo-rules">
-      <p>搖三顆骰子，每局押一個位置。大、小遇到三顆同點（圍骰）都不算中。</p>
+      <p>{t('搖三顆骰子，每局押一個位置。大、小遇到三顆同點（圍骰）都不算中。')}</p>
       <table>
         <thead>
           <tr>
-            <th>押法</th>
-            <td>機率</td>
-            <td>中了</td>
+            <th>{t('押法')}</th>
+            <td>{t('機率')}</td>
+            <td>{t('中了')}</td>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <th>小（總和 4–10）</th>
+            <th>{t('小（總和 4–10）')}</th>
             <td>{pct(105)}</td>
             <td>{SICBO_BIG_SMALL_PAY.toFixed(2)}x</td>
           </tr>
           <tr>
-            <th>大（總和 11–17）</th>
+            <th>{t('大（總和 11–17）')}</th>
             <td>{pct(105)}</td>
             <td>{SICBO_BIG_SMALL_PAY.toFixed(2)}x</td>
           </tr>
           <tr>
-            <th>圍骰（三顆同點，任一點數）</th>
+            <th>{t('圍骰（三顆同點，任一點數）')}</th>
             <td>{pct(6)}</td>
             <td>{SICBO_TRIPLE_PAY.toFixed(2)}x</td>
           </tr>
-          {SICBO_TOTALS.map((t) => (
-            <tr key={t}>
-              <th>總和 {t}</th>
-              <td>{pct(SICBO_COUNTS[t])}</td>
-              <td>{SICBO_TOTAL_PAY[t].toFixed(2)}x</td>
+          {SICBO_TOTALS.map((total) => (
+            <tr key={total}>
+              <th>{t('總和 {n}', { n: total })}</th>
+              <td>{pct(SICBO_COUNTS[total])}</td>
+              <td>{SICBO_TOTAL_PAY[total].toFixed(2)}x</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p>每種押法的長期回報在 98.96%–99.17% 之間。</p>
+      <p>{t('每種押法的長期回報在 98.96%–99.17% 之間。')}</p>
     </div>
   );
 }
@@ -64,7 +67,7 @@ function Cell({ bet, choice, hit, locked, onPick, big, sub }: { bet: SicboBet; c
       type="button"
       className="sicbo-cell"
       aria-pressed={sameSicboBet(bet, choice)}
-      aria-label={`押${sicboLabel(bet)}，中了 ${sicboPay(bet).toFixed(2)}x`}
+      aria-label={t('押{bet}，中了 {mult}', { bet: betName(bet), mult: `${sicboPay(bet).toFixed(2)}x` })}
       data-hit={hit ? '' : undefined}
       data-press={locked ? undefined : 'soft'}
       disabled={locked}
@@ -77,6 +80,7 @@ function Cell({ bet, choice, hit, locked, onPick, big, sub }: { bet: SicboBet; c
 }
 
 export default function SicboGame() {
+  useLocale();
   const bet = useBet('sicbo');
   const round = useRound<SicboView>('sicbo');
   const full = useFullMotion();
@@ -131,38 +135,40 @@ export default function SicboGame() {
               <span className="sicbo-roll-dice">
                 {[...showResult.view.dice].sort((a, b) => a - b).join('・')} = {showResult.view.sum}
               </span>
-              <span className="sicbo-roll-note">{showResult.view.triple ? '圍骰' : showResult.view.sum >= 11 ? '大' : '小'}</span>
+              <span className="sicbo-roll-note">{showResult.view.triple ? t('圍骰') : showResult.view.sum >= 11 ? t('大') : t('小')}</span>
             </div>
             <ResultBadge
               reduced={!full}
               result={{
                 key: showResult.id,
                 mult: showResult.view.mult,
-                caption: showResult.view.win ? `押${sicboLabel(choice)} · 回購 ${fmtMoney(bet.amount * showResult.view.mult)}` : `押${sicboLabel(choice)} · 沒有中`,
+                caption: showResult.view.win
+                  ? t('押{bet} · 回購 {amount}', { bet: betName(choice), amount: fmtMoney(bet.amount * showResult.view.mult) })
+                  : t('押{bet} · 沒有中', { bet: betName(choice) }),
               }}
             />
           </div>
         ) : (
           <div className="sicbo-hint">
-            <span className="sicbo-hint-title">押{sicboLabel(choice)}</span>
+            <span className="sicbo-hint-title">{t('押{bet}', { bet: betName(choice) })}</span>
             <span className="g3-caption">
-              機率 {pct(sicboWays(choice))} · 中了 {pay.toFixed(2)}x
+              {t('機率 {pct} · 中了 {mult}', { pct: pct(sicboWays(choice)), mult: `${pay.toFixed(2)}x` })}
             </span>
           </div>
         )}
       </div>
-      <div className="sicbo-board" data-locked={running ? '' : undefined} role="radiogroup" aria-label="押注位置">
+      <div className="sicbo-board" data-locked={running ? '' : undefined} role="radiogroup" aria-label={t('押注位置')}>
         <div className="sicbo-row sicbo-row-main">
-          <Cell bet={{ kind: 'small' }} choice={choice} hit={wins({ kind: 'small' })} locked={running} onPick={pick} big="小" sub={`4–10 · ${SICBO_BIG_SMALL_PAY.toFixed(2)}x`} />
-          <Cell bet={{ kind: 'triple' }} choice={choice} hit={wins({ kind: 'triple' })} locked={running} onPick={pick} big="圍骰" sub={`${SICBO_TRIPLE_PAY.toFixed(2)}x`} />
-          <Cell bet={{ kind: 'big' }} choice={choice} hit={wins({ kind: 'big' })} locked={running} onPick={pick} big="大" sub={`11–17 · ${SICBO_BIG_SMALL_PAY.toFixed(2)}x`} />
+          <Cell bet={{ kind: 'small' }} choice={choice} hit={wins({ kind: 'small' })} locked={running} onPick={pick} big={t('小')} sub={`4–10 · ${SICBO_BIG_SMALL_PAY.toFixed(2)}x`} />
+          <Cell bet={{ kind: 'triple' }} choice={choice} hit={wins({ kind: 'triple' })} locked={running} onPick={pick} big={t('圍骰')} sub={`${SICBO_TRIPLE_PAY.toFixed(2)}x`} />
+          <Cell bet={{ kind: 'big' }} choice={choice} hit={wins({ kind: 'big' })} locked={running} onPick={pick} big={t('大')} sub={`11–17 · ${SICBO_BIG_SMALL_PAY.toFixed(2)}x`} />
         </div>
         {[SICBO_TOTALS.slice(0, 7), SICBO_TOTALS.slice(7)].map((row, i) => (
           <div key={i} className="sicbo-row sicbo-row-totals">
-            {row.map((t) => {
-              const b: SicboBet = { kind: 'total', total: t };
-              const p = SICBO_TOTAL_PAY[t];
-              return <Cell key={t} bet={b} choice={choice} hit={wins(b)} locked={running} onPick={pick} big={String(t)} sub={`${p.toFixed(2)}x`} />;
+            {row.map((total) => {
+              const b: SicboBet = { kind: 'total', total };
+              const p = SICBO_TOTAL_PAY[total];
+              return <Cell key={total} bet={b} choice={choice} hit={wins(b)} locked={running} onPick={pick} big={String(total)} sub={`${p.toFixed(2)}x`} />;
             })}
           </div>
         ))}
@@ -174,7 +180,7 @@ export default function SicboGame() {
     <GameScreen
       gameId="sicbo"
       stage={stage}
-      actions={[{ label: '開始', onPress: () => void play(), disabled: running || !bet.valid, detail: `押${sicboLabel(choice)} · 中了回購 ${fmtMoney(bet.amount * pay)}` }]}
+      actions={[{ label: t('開始'), onPress: () => void play(), disabled: running || !bet.valid, detail: t('押{bet} · 中了回購 {amount}', { bet: betName(choice), amount: fmtMoney(bet.amount * pay) }) }]}
       roundActive={running}
       rules={<Rules />}
     />

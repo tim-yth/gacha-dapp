@@ -2,6 +2,7 @@
 import { useAccount } from '../api/account';
 import { push } from './nav';
 import { haptic } from '../lib/haptics';
+import { t } from '../lib/i18n';
 
 const PAIRS: [string, string][] = [
   ['var(--sys-blue)', 'var(--sys-indigo)'],
@@ -39,7 +40,7 @@ export function AccountButton() {
     <button
       type="button"
       className="avatar-btn"
-      aria-label="帳戶"
+      aria-label={t('帳戶')}
       data-press="strong"
       onClick={() => {
         haptic('light');

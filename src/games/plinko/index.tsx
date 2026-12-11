@@ -8,6 +8,7 @@ import type { PlinkoRisk, PlinkoRows, PlinkoView } from '../../../shared/games/p
 import { contactPoints, hitPegIndex, jitter, layoutBoard, pegX, rowY, segmentDurations, slotColor, slotLabel, slotX } from './board';
 import type { BoardGeo } from './board';
 import { pegTick, slotKnock, warmAudio } from './sound';
+import { t, useLocale } from '../../lib/i18n';
 import './plinko.css';
 
 type Phase = 'idle' | 'dropping' | 'landed';
@@ -44,6 +45,7 @@ function slotType(geo: BoardGeo, labels: string[]): { font: number; x: boolean }
 }
 
 export default function Game() {
+  useLocale();
   const bet = useBet('plinko');
   const round = useRound<PlinkoView>('plinko');
   const full = useFullMotion();
@@ -347,9 +349,9 @@ export default function Game() {
 
   const shown = phase === 'landed' && landed ? landed : null;
   const result = shown ? (shown.view.multiplier >= 1 ? 'win' : 'low') : undefined;
-  let caption = '彈珠落在哪一格，就拿那一格的倍率';
-  if (phase === 'dropping') caption = '彈珠落下中';
-  else if (shown) caption = `回購價 ${fmtMoney(shown.payout)}`;
+  let caption = t('彈珠落在哪一格，就拿那一格的倍率');
+  if (phase === 'dropping') caption = t('彈珠落下中');
+  else if (shown) caption = t('回購價 {amount}', { amount: fmtMoney(shown.payout) });
 
   const boardStyle = geo
     ? ({ '--peg-r': `${geo.pegR}px`, '--ball-r': `${geo.ballR}px`, '--slot-font': `${type.font}px` } as CSSProperties)
@@ -363,7 +365,7 @@ export default function Game() {
             fmtMult(shown.view.multiplier)
           ) : (
             <>
-              <span className="plinko-mult-pre">最高</span>
+              <span className="plinko-mult-pre">{t('最高')}</span>
               {fmtMult(max)}
             </>
           )}
@@ -446,10 +448,10 @@ export default function Game() {
   const controls = (
     <div className="plinko-controls">
       <div className="plinko-ctl">
-        <span className="plinko-ctl-label">排數</span>
+        <span className="plinko-ctl-label">{t('排數')}</span>
         <Segmented
           size="large"
-          label="排數"
+          label={t('排數')}
           value={rows}
           onChange={changeRows}
           disabled={busy}
@@ -457,14 +459,14 @@ export default function Game() {
         />
       </div>
       <div className="plinko-ctl">
-        <span className="plinko-ctl-label">風險</span>
+        <span className="plinko-ctl-label">{t('風險')}</span>
         <Segmented
           size="large"
-          label="風險"
+          label={t('風險')}
           value={risk}
           onChange={changeRisk}
           disabled={busy}
-          options={PLINKO_RISKS.map((k) => ({ value: k, label: PLINKO_RISK_LABEL[k] }))}
+          options={PLINKO_RISKS.map((k) => ({ value: k, label: t(PLINKO_RISK_LABEL[k]) }))}
         />
       </div>
     </div>
@@ -478,19 +480,19 @@ export default function Game() {
       roundActive={busy}
       actions={[
         {
-          label: busy ? '彈珠落下中' : '投下彈珠',
-          detail: `最高回購 ${fmtMoney(bet.amount * max)}`,
+          label: busy ? t('彈珠落下中') : t('投下彈珠'),
+          detail: t('最高回購 {amount}', { amount: fmtMoney(bet.amount * max) }),
           onPress: drop,
           disabled: busy || !bet.valid,
         },
       ]}
       rules={
         <>
-          <p>選好排數和風險，按「投下彈珠」。彈珠每碰到一根釘子，往左或往右彈的機會各一半，最後落進底部的一格。</p>
-          <p>落在哪一格就拿那一格的倍率，回購價 = 金額 × 倍率。越靠兩邊倍率越高、也越難落到；中間最常落到，倍率最低。</p>
-          <p>風險越高，兩邊越高、中間越低；排數越多，兩邊的倍率越高。</p>
+          <p>{t('選好排數和風險，按「投下彈珠」。彈珠每碰到一根釘子，往左或往右彈的機會各一半，最後落進底部的一格。')}</p>
+          <p>{t('落在哪一格就拿那一格的倍率，回購價 = 金額 × 倍率。越靠兩邊倍率越高、也越難落到；中間最常落到，倍率最低。')}</p>
+          <p>{t('風險越高，兩邊越高、中間越低；排數越多，兩邊的倍率越高。')}</p>
           <p>
-            目前 {rows} 排 · {PLINKO_RISK_LABEL[risk]}風險，各格倍率：{table.map(fmtMult).join('、')}。長期回購率 {(plinkoRtp(rows, risk) * 100).toFixed(2)}%。
+            {t('目前 {rows} 排 · {risk}風險，各格倍率：{table}。長期回購率 {rtp}%。', { rows, risk: t(PLINKO_RISK_LABEL[risk]), table: table.map(fmtMult).join(t('、')), rtp: (plinkoRtp(rows, risk) * 100).toFixed(2) })}
           </p>
         </>
       }

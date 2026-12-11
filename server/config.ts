@@ -1,6 +1,8 @@
 // Limits, mode and the public ConfigDTO.
 import type { ConfigDTO } from '../shared/api-types';
 import type { Env } from './env';
+import type { Lang } from './i18n';
+import { DEFAULT_LANG, t } from './i18n';
 import { moneyConfigDto, moneySettings } from './money/config';
 
 export const LIMITS = {
@@ -41,11 +43,14 @@ export async function isPaused(db: D1Database): Promise<boolean> {
   return row?.value === '1';
 }
 
-export function configDto(env: Env, paused: boolean): ConfigDTO {
+/** Network names are shown to players, so they come in the player's language. */
+export function configDto(env: Env, paused: boolean, lang: Lang = DEFAULT_LANG): ConfigDTO {
   const testnet = isTestnet(env);
+  const network = networkFor(env);
+  const money = moneyConfigDto(moneySettings(env));
   return {
     mode: testnet ? 'testnet' : 'mainnet',
-    network: networkFor(env),
+    network: { ...network, name: t(lang, network.name) },
     currency: 'USDT',
     minBet: LIMITS.minBetCents / 100,
     maxBet: LIMITS.maxBetCents / 100,
@@ -53,6 +58,6 @@ export function configDto(env: Env, paused: boolean): ConfigDTO {
     buybackHours: LIMITS.buybackMs / 3_600_000,
     faucet: testnet ? { amount: LIMITS.faucetCents / 100, cooldownMinutes: LIMITS.faucetCooldownMs / 60_000 } : null,
     paused,
-    money: moneyConfigDto(moneySettings(env)),
+    money: money && { ...money, chainName: t(lang, money.chainName) },
   };
 }

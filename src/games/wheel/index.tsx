@@ -12,6 +12,7 @@ import { sleep, useAlive } from '../_shared/util';
 import '../_shared/g3.css';
 import { LuckyWheel, toneOf } from './LuckyWheel';
 import { useWheelRig } from './rig';
+import { t, useLocale } from '../../lib/i18n';
 import './wheel.css';
 
 const BOUNDARIES = WHEEL_GEOMETRY.map((g) => g.start);
@@ -20,13 +21,13 @@ const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
 function Rules() {
   return (
     <div className="wheel-rules">
-      <p>轉盤共 54 格，停在哪一格就拿那一格的倍率。</p>
+      <p>{t('轉盤共 54 格，停在哪一格就拿那一格的倍率。')}</p>
       <table>
         <thead>
           <tr>
-            <th>倍率</th>
-            <td>機率</td>
-            <td>格數</td>
+            <th>{t('倍率')}</th>
+            <td>{t('機率')}</td>
+            <td>{t('格數')}</td>
           </tr>
         </thead>
         <tbody>
@@ -37,17 +38,18 @@ function Rules() {
                 {o.mult.toFixed(2)}x
               </th>
               <td>{pct(o.chance)}</td>
-              <td>{o.segments} 格</td>
+              <td>{t('{n} 格', { n: o.segments })}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p>每一格畫成和它的機率一樣寬，你看到的就是真實的機會。長期回報 98.75%。</p>
+      <p>{t('每一格畫成和它的機率一樣寬，你看到的就是真實的機會。長期回報 98.75%。')}</p>
     </div>
   );
 }
 
 export default function WheelGame() {
+  useLocale();
   const bet = useBet('wheel');
   const round = useRound<WheelView>('wheel');
   const full = useFullMotion();
@@ -101,7 +103,7 @@ export default function WheelGame() {
     else rig.jump(r.view.at);
     if (!alive.current) return;
     setLanded(r.view.segment);
-    setResult({ key: r.play.id, mult: r.view.mult, caption: r.view.mult > 0 ? `回購 ${fmtMoney(bet.amount * r.view.mult)}` : '沒有中' });
+    setResult({ key: r.play.id, mult: r.view.mult, caption: r.view.mult > 0 ? t('回購 {amount}', { amount: fmtMoney(bet.amount * r.view.mult) }) : t('沒有中') });
     await sleep(full ? 650 : 200);
     if (!alive.current) return;
     await round.finish(r);
@@ -113,7 +115,7 @@ export default function WheelGame() {
     <ResultBadge result={result} reduced={!full} />
   ) : (
     <div className="wheel-hub-idle" data-dim={running ? '' : undefined}>
-      <span className="wheel-hub-cap">最高</span>
+      <span className="wheel-hub-cap">{t('最高')}</span>
       <span className="wheel-hub-max">50x</span>
     </div>
   );
@@ -139,7 +141,7 @@ export default function WheelGame() {
     <GameScreen
       gameId="wheel"
       stage={stage}
-      actions={[{ label: '開始', onPress: () => void play(), disabled: running || !bet.valid, detail: `最高回購 ${fmtMoney(bet.amount * 50)}` }]}
+      actions={[{ label: t('開始'), onPress: () => void play(), disabled: running || !bet.valid, detail: t('最高回購 {amount}', { amount: fmtMoney(bet.amount * 50) }) }]}
       roundActive={running}
       rules={<Rules />}
     />

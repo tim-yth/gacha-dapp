@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import type { AccountDTO, ConfigDTO, MeResponse } from '../../shared/api-types';
 import { bumpSessionEpoch, setApiHooks } from './client';
 import { createSession, logoutSession, verifySignIn } from './endpoints';
+import { t } from '../lib/i18n';
 
 export type AccountStatus = 'loading' | 'ready' | 'error';
 
@@ -99,7 +100,7 @@ export function refresh(): Promise<void> {
     } catch (e) {
       // Keep showing the last good account on a failed background refresh.
       if (snapshot.status !== 'ready') {
-        emit({ status: 'error', error: e instanceof Error && e.message ? e.message : '連線不穩，請稍後再試。' });
+        emit({ status: 'error', error: e instanceof Error && e.message ? e.message : t('連線不穩，請稍後再試。') });
         scheduleRetry();
       }
     } finally {

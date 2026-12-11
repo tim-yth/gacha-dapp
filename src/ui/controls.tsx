@@ -5,6 +5,7 @@ import type { IconName } from './icons';
 import { haptic } from '../lib/haptics';
 import { cents, fmtMoney } from '../lib/format';
 import './controls.css';
+import { t } from '../lib/i18n';
 
 /* ------------------------------------------------------------------ */
 /* Segmented control                                                   */
@@ -488,7 +489,7 @@ export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step
       <button
         type="button"
         className="stepper-btn"
-        aria-label={`減少${label}`}
+        aria-label={t('減少{label}', { label })}
         disabled={disabled || value <= min}
         data-press="glass"
         {...decR.handlers}
@@ -504,7 +505,7 @@ export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step
       <button
         type="button"
         className="stepper-btn"
-        aria-label={`增加${label}`}
+        aria-label={t('增加{label}', { label })}
         disabled={disabled || value >= max}
         data-press="glass"
         {...incR.handlers}
@@ -546,7 +547,7 @@ export interface AmountFieldProps {
   compact?: boolean;
 }
 
-export function AmountField({ value, onChange, min, max, unit = 'USDT', disabled, invalid, label = '金額', compact }: AmountFieldProps) {
+export function AmountField({ value, onChange, min, max, unit = 'USDT', disabled, invalid, label = t('金額'), compact }: AmountFieldProps) {
   const [text, setText] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const valRef = useRef(value);
@@ -577,7 +578,7 @@ export function AmountField({ value, onChange, min, max, unit = 'USDT', disabled
         type="button"
         className="icon-btn glass"
         data-tone="glass"
-        aria-label="減少金額"
+        aria-label={t('減少金額')}
         disabled={disabled || value <= min}
         data-press="glass"
         {...decR.handlers}
@@ -628,7 +629,7 @@ export function AmountField({ value, onChange, min, max, unit = 'USDT', disabled
         type="button"
         className="icon-btn glass"
         data-tone="glass"
-        aria-label="增加金額"
+        aria-label={t('增加金額')}
         disabled={disabled || value >= max}
         data-press="glass"
         {...incR.handlers}
@@ -645,7 +646,7 @@ export function AmountField({ value, onChange, min, max, unit = 'USDT', disabled
           <button
             type="button"
             className="amount-chip glass"
-            aria-label="金額減半"
+            aria-label={t('金額減半')}
             disabled={disabled || value <= min}
             data-press="glass"
             onClick={() => {
@@ -658,7 +659,7 @@ export function AmountField({ value, onChange, min, max, unit = 'USDT', disabled
           <button
             type="button"
             className="amount-chip glass"
-            aria-label="金額加倍"
+            aria-label={t('金額加倍')}
             disabled={disabled || value >= max}
             data-press="glass"
             onClick={() => {
@@ -696,7 +697,7 @@ export function TextField({ value, onChange, icon, clearable = true, fieldClassN
       {clearable && value ? (
         <button
           type="button"
-          aria-label="清除"
+          aria-label={t('清除')}
           className="field-clear"
           onClick={() => {
             onChange('');

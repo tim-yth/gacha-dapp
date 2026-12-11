@@ -7,6 +7,7 @@ import { showAlert, showBanner } from '../ui/feedback';
 import { signIn } from '../api/account';
 import { requestSignInMessage } from '../api/endpoints';
 import { ApiFailure } from '../api/client';
+import { t } from '../lib/i18n';
 
 export interface Eip1193 {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
@@ -130,7 +131,7 @@ function injectedName(p: Eip1193): { id: string; name: string; icon: string; kno
   if (p.isBitKeep) return pick('bitget');
   if (p.isCoinbaseWallet) return pick('coinbase');
   if (p.isMetaMask) return pick('metamask');
-  return { id: 'browser', name: '瀏覽器錢包', icon: '' };
+  return { id: 'browser', name: t('瀏覽器錢包'), icon: '' };
 }
 
 /** Wallets found only as window.ethereum (and Binance's in-app browser), for browsers without EIP-6963. */
@@ -238,7 +239,7 @@ export async function signInWithWallet(w: Detected, onStep: (s: SignInStep) => v
 }
 
 export function signInErrorText(e: unknown): string {
-  return rejected(e) ? '你取消了這次連接。' : e instanceof ApiFailure ? e.message : '沒有連上錢包，請再試一次。';
+  return rejected(e) ? t('你取消了這次連接。') : e instanceof ApiFailure ? e.message : t('沒有連上錢包，請再試一次。');
 }
 
 // ---------- opening StarBox inside a wallet app ----------
@@ -277,25 +278,25 @@ export async function openInWallet(k: Known, path = window.location.pathname): P
   if (isPhone()) {
     const plain = window.location.origin + path;
     const copy = await showAlert({
-      title: `在 ${k.name} 裡開啟`,
-      message: `打開 ${k.name}，在它的瀏覽器貼上這個網址：${plain}`,
+      title: t('在 {name} 裡開啟', { name: k.name }),
+      message: t('打開 {name}，在它的瀏覽器貼上這個網址：{plain}', { name: k.name, plain }),
       actions: [
-        { label: '好', value: false, tone: 'cancel' },
-        { label: '複製網址', value: true, tone: 'primary' },
+        { label: t('好'), value: false, tone: 'cancel' },
+        { label: t('複製網址'), value: true, tone: 'primary' },
       ],
     });
     if (copy) {
       await navigator.clipboard?.writeText(plain).catch(() => {});
-      showBanner({ title: '網址已複製', icon: 'copy' });
+      showBanner({ title: t('網址已複製'), icon: 'copy' });
     }
     return;
   }
   const go = await showAlert({
-    title: `沒有找到 ${k.name}`,
-    message: `請先在這個瀏覽器安裝 ${k.name}，裝好後重新整理這一頁。`,
+    title: t('沒有找到 {name}', { name: k.name }),
+    message: t('請先在這個瀏覽器安裝 {name}，裝好後重新整理這一頁。', { name: k.name }),
     actions: [
-      { label: '取消', value: false, tone: 'cancel' },
-      { label: '前往下載', value: true, tone: 'primary' },
+      { label: t('取消'), value: false, tone: 'cancel' },
+      { label: t('前往下載'), value: true, tone: 'primary' },
     ],
   });
   if (go) window.open(k.download, '_blank', 'noopener');

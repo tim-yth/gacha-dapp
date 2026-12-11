@@ -5,6 +5,7 @@ import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useR
 import { Segmented } from '../../ui/controls';
 import { COIN_LABEL, FLIP_MULT } from '../../../shared/games/flip';
 import type { CoinSide, FlipView } from '../../../shared/games/flip';
+import { t, useLocale } from '../../lib/i18n';
 import './flip.css';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
@@ -55,7 +56,7 @@ function Face({ side }: { side: CoinSide }) {
         <>
           <path d={STAR} fill="#b07a12" opacity="0.55" transform="translate(1.6 2.2)" strokeLinejoin="round" />
           <path d={STAR} fill="#ffe592" stroke="#c98d17" strokeWidth="2.4" strokeLinejoin="round" />
-          <text x="100" y="166" textAnchor="middle" fontSize="30" fontWeight="800" fill="#9a6408" fontFamily="var(--font-rounded)">正</text>
+          <text x="100" y="166" textAnchor="middle" fontSize="30" fontWeight="800" fill="#9a6408" fontFamily="var(--font-rounded)">{t('正')}</text>
         </>
       ) : (
         <>
@@ -63,7 +64,7 @@ function Face({ side }: { side: CoinSide }) {
           <circle cx="98" cy="90" r="36" fill="#f6f8fc" stroke="#8d96aa" strokeWidth="2.2" mask={`url(#${id}m)`} />
           <circle cx="133" cy="63" r="4" fill="#8d96aa" />
           <circle cx="146" cy="88" r="2.6" fill="#8d96aa" />
-          <text x="100" y="158" textAnchor="middle" fontSize="28" fontWeight="800" fill="#5e6678" fontFamily="var(--font-rounded)">反</text>
+          <text x="100" y="158" textAnchor="middle" fontSize="28" fontWeight="800" fill="#5e6678" fontFamily="var(--font-rounded)">{t('反')}</text>
         </>
       )}
       <ellipse cx="74" cy="52" rx="38" ry="18" fill="#fff" opacity="0.16" transform="rotate(-28 74 52)" />
@@ -72,6 +73,7 @@ function Face({ side }: { side: CoinSide }) {
 }
 
 export default function Game() {
+  useLocale();
   const bet = useBet('flip');
   const round = useRound<FlipView>('flip');
   const full = useFullMotion();
@@ -175,20 +177,20 @@ export default function Game() {
   }
 
   const result = phase === 'done' && last ? (last.win ? 'win' : 'lose') : undefined;
-  let title = COIN_LABEL[side];
-  let caption = `猜中拿 ${fmtMult(FLIP_MULT)}`;
-  if (phase === 'tossing') caption = '硬幣飛起來了';
+  let title = t(COIN_LABEL[side]);
+  let caption = t('猜中拿 {mult}', { mult: fmtMult(FLIP_MULT) });
+  if (phase === 'tossing') caption = t('硬幣飛起來了');
   else if (phase === 'done' && last) {
-    title = COIN_LABEL[last.result];
-    caption = last.win ? `猜中了 · 回購 ${fmtMoney(bet.amount * FLIP_MULT)}` : `你猜${COIN_LABEL[last.side]}，沒猜中`;
+    title = t(COIN_LABEL[last.result]);
+    caption = last.win ? t('猜中了 · 回購 {amount}', { amount: fmtMoney(bet.amount * FLIP_MULT) }) : t('你猜{side}，沒猜中', { side: t(COIN_LABEL[last.side]) });
   }
 
   const stage = (
     <div className="flip-stage" data-phase={phase} data-result={result}>
       {history.length ? (
-        <div className="flip-history" aria-label="最近幾次的結果">
+        <div className="flip-history" aria-label={t('最近幾次的結果')}>
           {history.map((h, i) => (
-            <span key={history.length - i} className="flip-dot" data-side={h.result} data-lose={h.win ? undefined : ''}>{h.result === 'heads' ? '正' : '反'}</span>
+            <span key={history.length - i} className="flip-dot" data-side={h.result} data-lose={h.win ? undefined : ''}>{h.result === 'heads' ? t('正') : t('反')}</span>
           ))}
         </div>
       ) : null}
@@ -213,15 +215,15 @@ export default function Game() {
       </div>
       <div className="flip-stats">
         <div className="flip-stat">
-          <span className="flip-stat-label">你猜</span>
-          <span className="flip-stat-value">{COIN_LABEL[side]}</span>
+          <span className="flip-stat-label">{t('你猜')}</span>
+          <span className="flip-stat-value">{t(COIN_LABEL[side])}</span>
         </div>
         <div className="flip-stat">
-          <span className="flip-stat-label">倍率</span>
+          <span className="flip-stat-label">{t('倍率')}</span>
           <span className="flip-stat-value">{fmtMult(FLIP_MULT)}</span>
         </div>
         <div className="flip-stat">
-          <span className="flip-stat-label">猜中回購</span>
+          <span className="flip-stat-label">{t('猜中回購')}</span>
           <span className="flip-stat-value">{fmtMoney(bet.amount * FLIP_MULT)}</span>
         </div>
       </div>
@@ -240,20 +242,20 @@ export default function Game() {
             if (phase === 'done') setPhase('idle');
           }}
           options={[
-            { value: 'heads', label: '正面' },
-            { value: 'tails', label: '反面' },
+            { value: 'heads', label: t('正面') },
+            { value: 'tails', label: t('反面') },
           ]}
           size="large"
-          label="猜正面或反面"
+          label={t('猜正面或反面')}
           disabled={busy}
         />
       }
       roundActive={busy}
-      actions={[{ label: busy ? '拋硬幣中' : '拋硬幣', detail: `猜中回購 ${fmtMoney(bet.amount * FLIP_MULT)}`, onPress: play, disabled: busy || !bet.valid }]}
+      actions={[{ label: busy ? t('拋硬幣中') : t('拋硬幣'), detail: t('猜中回購 {amount}', { amount: fmtMoney(bet.amount * FLIP_MULT) }), onPress: play, disabled: busy || !bet.valid }]}
       rules={
         <>
-          <p>先選正面或反面，按下拋硬幣。猜中就回購 金額 × {fmtMult(FLIP_MULT)}，沒猜中是 0。</p>
-          <p>正反面機會各一半，長期回購率 99%。</p>
+          <p>{t('先選正面或反面，按下拋硬幣。猜中就回購 金額 × {mult}，沒猜中是 0。', { mult: fmtMult(FLIP_MULT) })}</p>
+          <p>{t('正反面機會各一半，長期回購率 99%。')}</p>
         </>
       }
     />

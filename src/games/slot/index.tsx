@@ -11,12 +11,13 @@ import { LINE_COLOR } from './lines';
 import { SlotStage } from './Stage';
 import type { SlotStageHandle } from './Stage';
 import { SymbolIcon } from './symbols';
+import { t, useLocale } from '../../lib/i18n';
 import './slot.css';
 
 function LineDiagram({ line }: { line: number }) {
   const rows = SLOT_LINES[line];
   return (
-    <svg className="slot-rule-line" viewBox="0 0 50 30" aria-label={`第 ${line + 1} 線`}>
+    <svg className="slot-rule-line" viewBox="0 0 50 30" aria-label={t('第 {n} 線', { n: line + 1 })}>
       {Array.from({ length: 15 }, (_, i) => {
         const reel = Math.floor(i / 3);
         const row = i % 3;
@@ -30,14 +31,14 @@ function LineDiagram({ line }: { line: number }) {
 function Rules() {
   return (
     <div className="slot-rules">
-      <p>5 軸 3 行，共 10 條固定的中獎線。每條線從最左邊那一軸開始，連續 3、4 或 5 個相同符號就中獎，照下表以下注金額計算；同時中好幾條線就加總。</p>
+      <p>{t('5 軸 3 行，共 10 條固定的中獎線。每條線從最左邊那一軸開始，連續 3、4 或 5 個相同符號就中獎，照下表以下注金額計算；同時中好幾條線就加總。')}</p>
       <table>
         <thead>
           <tr>
-            <th>符號</th>
-            <td>3 連</td>
-            <td>4 連</td>
-            <td>5 連</td>
+            <th>{t('符號')}</th>
+            <td>{t('{n} 連', { n: 3 })}</td>
+            <td>{t('{n} 連', { n: 4 })}</td>
+            <td>{t('{n} 連', { n: 5 })}</td>
           </tr>
         </thead>
         <tbody>
@@ -46,7 +47,7 @@ function Rules() {
               <th>
                 <span className="slot-rule-sym">
                   <SymbolIcon sym={s} size={26} />
-                  {SLOT_SYMBOLS[s].name}
+                  {t(SLOT_SYMBOLS[s].name)}
                 </span>
               </th>
               {SLOT_PAY[s].map((p, i) => (
@@ -60,16 +61,17 @@ function Rules() {
         {SLOT_LINES.map((_, i) => (
           <div key={i} className="slot-rule-line-item">
             <LineDiagram line={i} />
-            <span>第 {i + 1} 線</span>
+            <span>{t('第 {n} 線', { n: i + 1 })}</span>
           </div>
         ))}
       </div>
-      <p>長期回報 98.94%。</p>
+      <p>{t('長期回報 98.94%。')}</p>
     </div>
   );
 }
 
 export default function SlotGame() {
+  useLocale();
   const bet = useBet('slot');
   const round = useRound<SlotView>('slot');
   const full = useFullMotion();
@@ -102,7 +104,7 @@ export default function SlotGame() {
     <GameScreen
       gameId="slot"
       stage={<SlotStage ref={stage} full={full} />}
-      actions={[{ label: '開始', onPress: () => void play(), disabled: running || !bet.valid, detail: '10 條線 · 單線最高 844.13x' }]}
+      actions={[{ label: t('開始'), onPress: () => void play(), disabled: running || !bet.valid, detail: t('10 條線 · 單線最高 844.13x') }]}
       roundActive={running}
       rules={<Rules />}
     />

@@ -7,6 +7,7 @@ import { SLIDE_TARGET_MAX, SLIDE_TARGET_MIN, slideRailPosition } from '../../../
 import type { SlideView } from '../../../shared/games/slide';
 import { targetWinChance } from '../../../shared/games/limbo';
 import { TargetSlider } from '../limbo/TargetSlider';
+import { t, useLocale } from '../../lib/i18n';
 import './slide.css';
 
 const MAJOR = [1, 2, 3, 5, 10];
@@ -21,6 +22,7 @@ const easeOutBack = (t: number) => {
 };
 
 export default function Game() {
+  useLocale();
   const bet = useBet('slide');
   const round = useRound<SlideView>('slide');
   const full = useFullMotion();
@@ -111,14 +113,14 @@ export default function Game() {
   const shownTarget = phase === 'done' && last ? last.target : target;
   const ft = slideRailPosition(shownTarget);
   const result = phase === 'done' && last ? (last.win ? 'win' : 'lose') : undefined;
-  let caption = `停在 ${fmtMult(target)} 或更遠就贏`;
-  if (phase === 'rolling') caption = '滑動中';
-  else if (phase === 'done' && last) caption = last.win ? `停在 ${fmtMult(last.result)}，贏了` : `停在 ${fmtMult(last.result)}，沒到 ${fmtMult(last.target)}`;
+  let caption = t('停在 {mult} 或更遠就贏', { mult: fmtMult(target) });
+  if (phase === 'rolling') caption = t('滑動中');
+  else if (phase === 'done' && last) caption = last.win ? t('停在 {mult}，贏了', { mult: fmtMult(last.result) }) : t('停在 {mult}，沒到 {target}', { mult: fmtMult(last.result), target: fmtMult(last.target) });
 
   const stage = (
     <div className="slide-stage" data-phase={phase} data-result={result} style={{ '--ft': ft } as CSSProperties}>
       {history.length ? (
-        <div className="slide-history" aria-label="最近幾局">
+        <div className="slide-history" aria-label={t('最近幾局')}>
           {history.map((h, i) => (
             <span key={history.length - i} className="slide-pill" data-win={h.win ? '' : undefined}>{fmtMult(h.result)}</span>
           ))}
@@ -132,7 +134,7 @@ export default function Game() {
       </div>
       <div className="slide-rail-wrap">
         <div className="slide-flag" aria-hidden="true">
-          <span className="slide-flag-pill">目標 {fmtMult(shownTarget)}</span>
+          <span className="slide-flag-pill">{t('目標 {mult}', { mult: fmtMult(shownTarget) })}</span>
         </div>
         <div className="slide-rail" ref={trackRef}>
           <div className="slide-zone" />
@@ -155,15 +157,15 @@ export default function Game() {
       </div>
       <div className="slide-stats">
         <div className="slide-stat">
-          <span className="slide-stat-label">目標</span>
+          <span className="slide-stat-label">{t('目標')}</span>
           <span className="slide-stat-value">{fmtMult(target)}</span>
         </div>
         <div className="slide-stat">
-          <span className="slide-stat-label">勝率</span>
+          <span className="slide-stat-label">{t('勝率')}</span>
           <span className="slide-stat-value">{(chance * 100).toFixed(2)}%</span>
         </div>
         <div className="slide-stat">
-          <span className="slide-stat-label">贏了回購</span>
+          <span className="slide-stat-label">{t('贏了回購')}</span>
           <span className="slide-stat-value">{fmtMoney(bet.amount * target)}</span>
         </div>
       </div>
@@ -187,12 +189,12 @@ export default function Game() {
         />
       }
       roundActive={busy}
-      actions={[{ label: busy ? '滑動中' : '開始', detail: `贏了回購 ${fmtMoney(bet.amount * target)}`, onPress: play, disabled: busy || !bet.valid }]}
+      actions={[{ label: busy ? t('滑動中') : t('開始'), detail: t('贏了回購 {amount}', { amount: fmtMoney(bet.amount * target) }), onPress: play, disabled: busy || !bet.valid }]}
       rules={
         <>
-          <p>先選目標倍率，按下開始後圓盤會沿著滑軌滑出去；停在目標旗子上或更遠就贏，回購 = 金額 × 目標倍率。</p>
-          <p>滑軌從 1.00x 到 10.00x。勝率 = 99% ÷ 目標倍率，例如目標 2.00x 的勝率是 49.50%。</p>
-          <p>不論選哪個目標，長期回購率都是 99%。</p>
+          <p>{t('先選目標倍率，按下開始後圓盤會沿著滑軌滑出去；停在目標旗子上或更遠就贏，回購 = 金額 × 目標倍率。')}</p>
+          <p>{t('滑軌從 1.00x 到 10.00x。勝率 = 99% ÷ 目標倍率，例如目標 2.00x 的勝率是 49.50%。')}</p>
+          <p>{t('不論選哪個目標，長期回購率都是 99%。')}</p>
         </>
       }
     />

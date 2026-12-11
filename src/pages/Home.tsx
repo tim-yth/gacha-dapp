@@ -22,6 +22,7 @@ import { DepositSheet } from './DepositSheet';
 import { WithdrawSheet } from './WithdrawSheet';
 import { LoginCard } from './LoginCard';
 import { ConnectionError, GameShelf, SectionTitle, openGame } from './parts';
+import { t, tn } from '../lib/i18n';
 
 const FEATURED = GAMES.filter((g) => g.featured);
 
@@ -38,11 +39,11 @@ export default function Home() {
   const sellAll = async () => {
     if (!escrow) return;
     const ok = await showAlert({
-      title: '全部賣回？',
-      message: `${escrow.count} 張卡合計 ${fmtMoney(escrow.total)} USDT 會回到餘額。`,
+      title: t('全部賣回？'),
+      message: tn('{count} 張卡合計 {total} USDT 會回到餘額。', escrow.count, { count: escrow.count, total: fmtMoney(escrow.total) }),
       actions: [
-        { label: '取消', value: false, tone: 'cancel' },
-        { label: '全部賣回', value: true, tone: 'primary' },
+        { label: t('取消'), value: false, tone: 'cancel' },
+        { label: t('全部賣回'), value: true, tone: 'primary' },
       ],
     });
     if (!ok) return;
@@ -50,16 +51,16 @@ export default function Home() {
       const res = await sellCards({ all: true });
       sfx('coin');
       haptic('success');
-      showBanner({ title: `已賣回 ＋${fmtMoney(res.total)} USDT`, subtitle: `${res.sold} 張卡`, tone: 'win', icon: 'banknote', iconColor: 'var(--win)' });
+      showBanner({ title: t('已賣回 ＋{total} USDT', { total: fmtMoney(res.total) }), subtitle: tn('{sold} 張卡', res.sold, { sold: res.sold }), tone: 'win', icon: 'banknote', iconColor: 'var(--win)' });
       bumpData();
     } catch (e) {
       haptic('error');
-      showBanner({ title: e instanceof ApiFailure ? e.message : '賣回沒有完成，請再試一次', tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
+      showBanner({ title: e instanceof ApiFailure ? e.message : t('賣回沒有完成，請再試一次'), tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
     }
   };
 
   return (
-    <Page title="今天" large eyebrow={fmtLongDate(now)} accessory={<AccountButton />}>
+    <Page title={t('今天')} large eyebrow={fmtLongDate(now)} accessory={<AccountButton />}>
       <div className="pg-stack">
         {/* guests: sign in with a wallet */}
         <LoginCard />
@@ -68,8 +69,8 @@ export default function Home() {
         <div className="pg-section">
           <div className="balance-card">
             <div className="balance-top">
-              <span>餘額</span>
-              {config?.mode !== 'mainnet' ? <span className="balance-net">測試網</span> : null}
+              <span>{t('餘額')}</span>
+              {config?.mode !== 'mainnet' ? <span className="balance-net">{t('測試網')}</span> : null}
             </div>
             <div className="balance-amount">
               {status === 'ready' && account ? (
@@ -81,20 +82,20 @@ export default function Home() {
             </div>
             {account && account.stats.plays > 0 ? (
               <div className="t-footnote" style={{ marginTop: 4, color: 'rgba(255,255,255,0.82)' }}>
-                已玩 {account.stats.plays} 局 · 淨盈虧 {fmtSigned(account.stats.net)}
+                {tn('已玩 {plays} 局 · 淨盈虧 {net}', account.stats.plays, { plays: account.stats.plays, net: fmtSigned(account.stats.net) })}
               </div>
             ) : null}
             <div className="balance-actions">
               <Button size="small" icon="plus" className="on-color-strong" tone="gray" onClick={() => setDeposit(true)}>
-                儲值
+                {t('儲值')}
               </Button>
               {config?.money ? (
                 <Button size="small" icon="arrow.up" className="on-color" tone="gray" onClick={() => setWithdraw(true)}>
-                  提領
+                  {t('提領')}
                 </Button>
               ) : null}
               <Button size="small" icon="list.bullet" className="on-color" tone="gray" onClick={() => push('/account/ledger')}>
-                明細
+                {t('明細')}
               </Button>
             </div>
           </div>
@@ -110,14 +111,14 @@ export default function Home() {
                 <Icon name="timer" size={22} weight={2} />
               </span>
               <button type="button" className="row-hit" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 1 }} onClick={() => push('/collection')}>
-                <span className="t-headline">{escrow.count} 張卡可賣回</span>
+                <span className="t-headline">{tn('{count} 張卡可賣回', escrow.count, { count: escrow.count })}</span>
                 <span className="t-footnote t-2">
-                  合計 {fmtMoney(escrow.total)} USDT
-                  {escrow.nextExpiresAt ? ` · 最快 ${fmtCountdown(escrow.nextExpiresAt - now)} 後到期` : ''}
+                  {t('合計 {total} USDT', { total: fmtMoney(escrow.total) })}
+                  {escrow.nextExpiresAt ? t(' · 最快 {v} 後到期', { v: fmtCountdown(escrow.nextExpiresAt - now) }) : ''}
                 </span>
               </button>
               <Button size="small" tone="gray" onClick={sellAll}>
-                全部賣回
+                {t('全部賣回')}
               </Button>
             </div>
           </div>
@@ -126,19 +127,19 @@ export default function Home() {
         {/* featured */}
         {featured ? (
           <div className="pg-section">
-            <button type="button" className="feature" data-press="soft" onClick={() => openGame(featured.id)} aria-label={`精選：${featured.name}`}>
+            <button type="button" className="feature" data-press="soft" onClick={() => openGame(featured.id)} aria-label={t('精選：{name}', { name: t(featured.name) })}>
               <img src={featured.cover} alt="" decoding="async" />
               <div className="feature-top">
-                <div className="feature-eyebrow">今日精選</div>
-                <div className="feature-title">{featured.name}</div>
+                <div className="feature-eyebrow">{t('今日精選')}</div>
+                <div className="feature-title">{t(featured.name)}</div>
               </div>
               <div className="feature-bar">
                 <AppIcon src={featured.coverSmall} size={44} alt="" />
                 <span className="game-row-main">
-                  <span className="game-row-name">{featured.name}</span>
-                  <span className="game-row-pitch">{featured.pitch}</span>
+                  <span className="game-row-name">{t(featured.name)}</span>
+                  <span className="game-row-pitch">{t(featured.pitch)}</span>
                 </span>
-                <span className="get-btn">開始</span>
+                <span className="get-btn">{t('開始')}</span>
               </div>
             </button>
           </div>
@@ -148,8 +149,8 @@ export default function Home() {
         {CATEGORIES.map((c) => (
           <section key={c.id}>
             <SectionTitle
-              title={c.name}
-              sub={c.blurb}
+              title={t(c.name)}
+              sub={t(c.blurb)}
               action={
                 <button
                   type="button"
@@ -159,7 +160,7 @@ export default function Home() {
                     switchTab('games', { popToRoot: true });
                   }}
                 >
-                  全部
+                  {t('全部')}
                 </button>
               }
             />
@@ -170,7 +171,7 @@ export default function Home() {
         {/* recent big wins (real data only) */}
         {wins.data && wins.data.wins.length > 0 ? (
           <List>
-            <Section header="最近大獎" prominent>
+            <Section header={t('最近大獎')} prominent>
               {wins.data.wins.slice(0, 6).map((w, i) => {
                 const g = GAME_BY_ID[w.game];
                 return (
@@ -178,8 +179,8 @@ export default function Home() {
                     key={`${w.at}-${i}`}
                     leading={g ? <AppIcon src={g.coverSmall} size={40} alt="" /> : null}
                     leadingSize={40}
-                    title={`${w.displayName} · ${g?.name ?? ''}`}
-                    subtitle={`回購 ${fmtMoney(w.payout)} USDT`}
+                    title={`${w.displayName} · ${g ? t(g.name) : ''}`}
+                    subtitle={t('回購 {payout} USDT', { payout: fmtMoney(w.payout) })}
                     trailing={<Badge color="var(--win)">{fmtMult(w.mult)}</Badge>}
                     onClick={g ? () => openGame(g.id) : undefined}
                   />

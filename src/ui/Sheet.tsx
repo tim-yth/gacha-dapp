@@ -7,6 +7,7 @@ import { IconButton } from './Button';
 import { clamp, fullMotionNow, rubberband } from '../lib/motion';
 import { safeArea } from '../lib/viewport';
 import './sheet.css';
+import { tc } from '../lib/i18n';
 
 /* ------------------------------------------------------------------ */
 /* Presenting-view push-back (iOS: the view behind a large sheet       */
@@ -415,7 +416,7 @@ function SheetImpl({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const trailing =
-    headerTrailing === undefined ? <IconButton icon="xmark" label="關閉" size="regular" onClick={() => requestClose()} /> : headerTrailing;
+    headerTrailing === undefined ? <IconButton icon="xmark" label={tc('關閉', 'close')} size="regular" onClick={() => requestClose()} /> : headerTrailing;
   const showHeader = title != null || headerLeading != null || trailing != null;
 
   return (

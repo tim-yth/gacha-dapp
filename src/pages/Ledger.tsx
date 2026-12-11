@@ -10,6 +10,7 @@ import { useResource } from '../lib/data';
 import { dayKey, fmtClock, fmtDay, fmtMoney, fmtSigned } from '../lib/format';
 import { ConnectionError, LoadingRows } from './parts';
 import type { IconName } from '../ui/icons';
+import { t } from '../lib/i18n';
 
 const KIND: Record<LedgerEntryDTO['kind'], { label: string; icon: IconName; color: string }> = {
   grant: { label: '新帳號贈送', icon: 'gift', color: 'var(--sys-pink)' },
@@ -57,10 +58,10 @@ export default function Ledger() {
   };
 
   return (
-    <Page title="餘額明細">
+    <Page title={t('餘額明細')}>
       {res.error && !res.data ? <ConnectionError message={res.error} onRetry={res.reload} /> : null}
       {!res.data && !res.error ? <LoadingRows rows={6} icon={30} /> : null}
-      {res.data && entries.length === 0 ? <EmptyState icon="list.bullet" title="還沒有明細" message="開局、賣回和領取額度都會記在這裡。" /> : null}
+      {res.data && entries.length === 0 ? <EmptyState icon="list.bullet" title={t('還沒有明細')} message={t('開局、賣回和領取額度都會記在這裡。')} /> : null}
 
       {groups.length > 0 ? (
         <List>
@@ -73,14 +74,14 @@ export default function Ledger() {
                     key={e.id}
                     icon={k.icon}
                     iconColor={k.color}
-                    title={k.label}
+                    title={t(k.label)}
                     subtitle={fmtClock(e.createdAt)}
                     trailing={
                       <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1 }}>
                         <span className="t-num t-headline" style={{ color: e.amount > 0 ? 'var(--win)' : 'var(--label)' }}>
                           {fmtSigned(e.amount)}
                         </span>
-                        <span className="t-num t-footnote t-2">餘額 {fmtMoney(e.balanceAfter)}</span>
+                        <span className="t-num t-footnote t-2">{t('餘額 {balance}', { balance: fmtMoney(e.balanceAfter) })}</span>
                       </span>
                     }
                   />
@@ -94,7 +95,7 @@ export default function Ledger() {
       {cursor ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '4px 0 24px' }}>
           <Button tone="gray" loading={loadingMore} onClick={() => void loadMore()}>
-            載入更多
+            {t('載入更多')}
           </Button>
         </div>
       ) : null}

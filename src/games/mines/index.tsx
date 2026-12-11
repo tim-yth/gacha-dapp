@@ -8,6 +8,8 @@ import { MINES_CAP, MINES_COLUMNS, MINES_OPTIONS, MINES_TILES, minesMultiplier }
 import type { MinesCount, MinesView } from '../../../shared/games/mines';
 import type { RoundResponse } from '../../../shared/api-types';
 import { Bomb, Gem } from './art';
+import { t, useLocale } from '../../lib/i18n';
+import { tx } from '../_shared/tx';
 import './mines.css';
 
 type Phase = 'idle' | 'starting' | 'active' | 'ending' | 'done';
@@ -74,6 +76,7 @@ function Pill({ children, tone }: { children: ReactNode; tone?: 'win' | 'lose' }
 }
 
 export default function Game() {
+  useLocale();
   const bet = useBet('mines');
   const round = useRound<MinesView>('mines');
   const full = useFullMotion();
@@ -247,12 +250,12 @@ export default function Game() {
     return Math.round(Math.hypot(r - or, c - oc) * 48);
   };
   const tileLabel = (i: number, st: TileState) => {
-    const where = `第 ${Math.floor(i / MINES_COLUMNS) + 1} 排第 ${(i % MINES_COLUMNS) + 1} 格`;
-    if (st === 'gem') return `${where}，寶石`;
-    if (st === 'hit') return `${where}，地雷`;
-    if (st === 'ghost-gem') return `${where}，沒挖到的寶石`;
-    if (st === 'ghost-mine') return `${where}，地雷`;
-    return `${where}，還沒挖開`;
+    const where = { row: Math.floor(i / MINES_COLUMNS) + 1, col: (i % MINES_COLUMNS) + 1 };
+    if (st === 'gem') return t('第 {row} 排第 {col} 格，寶石', where);
+    if (st === 'hit') return t('第 {row} 排第 {col} 格，地雷', where);
+    if (st === 'ghost-gem') return t('第 {row} 排第 {col} 格，沒挖到的寶石', where);
+    if (st === 'ghost-mine') return t('第 {row} 排第 {col} 格，地雷', where);
+    return t('第 {row} 排第 {col} 格，還沒挖開', where);
   };
 
   let pills: ReactNode;
@@ -260,20 +263,20 @@ export default function Game() {
     pills = (
       <>
         <Pill>
-          第一格 <b>{fmtMult(minesMultiplier(count, 1))}</b>
+          {tx('第一格 {mult}', { mult: <b>{fmtMult(minesMultiplier(count, 1))}</b> })}
         </Pill>
         <Pill>
-          <b>{gems}</b> 顆寶石
+          {tx('{n} 顆寶石', { n: <b>{gems}</b> })}
         </Pill>
       </>
     );
   } else if (over) {
-    const status = lost ? '踩到地雷' : opened === gems ? '全部挖開' : '已領取';
+    const status = lost ? t('踩到地雷') : opened === gems ? t('全部挖開') : t('已領取');
     pills = (
       <>
         <Pill tone={lost ? 'lose' : 'win'}>{status}</Pill>
         <Pill>
-          已挖開 <b>{opened}</b> 格
+          {tx('已挖開 {n} 格', { n: <b>{opened}</b> })}
         </Pill>
       </>
     );
@@ -281,16 +284,16 @@ export default function Game() {
     pills = (
       <>
         <Pill>
-          下一格 <b>{view.next != null ? fmtMult(view.next) : fmtMult(mult)}</b>
+          {tx('下一格 {mult}', { mult: <b>{view.next != null ? fmtMult(view.next) : fmtMult(mult)}</b> })}
         </Pill>
         <Pill>
-          已挖開 <b>{opened}</b> 格
+          {tx('已挖開 {n} 格', { n: <b>{opened}</b> })}
         </Pill>
       </>
     );
   }
 
-  const announce = over ? (lost ? '踩到地雷，這一局歸零' : `領取 ${fmtMult(mult)}`) : `目前倍率 ${fmtMult(mult)}`;
+  const announce = over ? (lost ? t('踩到地雷，這一局歸零') : t('領取 {mult}', { mult: fmtMult(mult) })) : t('目前倍率 {mult}', { mult: fmtMult(mult) });
 
   const stage = (
     <div className="mines-stage" data-phase={phase} data-outcome={outcome} data-still={full ? undefined : ''}>
@@ -301,7 +304,7 @@ export default function Game() {
           {announce}
         </span>
       </div>
-      <div className="mines-board" role="group" aria-label="礦格" data-outcome={outcome} data-shake={lost && full ? '' : undefined}>
+      <div className="mines-board" role="group" aria-label={t('礦格')} data-outcome={outcome} data-shake={lost && full ? '' : undefined}>
         {TILES.map((i) => {
           const st = stateOf(i);
           const isFresh = fresh === i && st === 'gem';
@@ -351,8 +354,8 @@ export default function Game() {
           setFresh(null);
         }
       }}
-      options={MINES_OPTIONS.map((m) => ({ value: m, label: `${m} 顆雷` }))}
-      label="地雷數"
+      options={MINES_OPTIONS.map((m) => ({ value: m, label: t('{n} 顆雷', { n: m }) }))}
+      label={t('地雷數')}
       disabled={playing}
     />
   );
@@ -361,22 +364,22 @@ export default function Game() {
   const actions =
     phase === 'active'
       ? [
-          { label: '隨機挖一格', tone: 'secondary' as const, onPress: digRandom },
+          { label: t('隨機挖一格'), tone: 'secondary' as const, onPress: digRandom },
           opened > 0
-            ? { label: `領取 ${fmtMult(mult)}`, tone: 'success' as const, detail: `回購 ${fmtMoney(value)}`, onPress: collect, loading: collecting }
-            : { label: '領取', tone: 'success' as const, detail: '先挖開一格', onPress: collect, disabled: true },
+            ? { label: t('領取 {mult}', { mult: fmtMult(mult) }), tone: 'success' as const, detail: t('回購 {amount}', { amount: fmtMoney(value) }), onPress: collect, loading: collecting }
+            : { label: t('領取'), tone: 'success' as const, detail: t('先挖開一格'), onPress: collect, disabled: true },
         ]
       : [
           {
-            label: phase === 'done' || phase === 'ending' ? '再來一局' : '開始',
-            detail: '挖越多倍率越高',
+            label: phase === 'done' || phase === 'ending' ? t('再來一局') : t('開始'),
+            detail: t('挖越多倍率越高'),
             onPress: begin,
             loading: phase === 'starting',
             disabled: phase === 'ending' || !bet.valid,
           },
         ];
 
-  const sample = [1, 3, 5].map((k) => `${k} 格 ${fmtMult(minesMultiplier(mines, k))}`).join('、');
+  const sample = [1, 3, 5].map((k) => t('{n} 格 {mult}', { n: k, mult: fmtMult(minesMultiplier(mines, k)) })).join(t('、'));
 
   return (
     <GameScreen
@@ -387,12 +390,10 @@ export default function Game() {
       roundActive={playing}
       rules={
         <>
-          <p>5×5 的礦格裡藏著寶石和地雷。開始前先選地雷數：3、5 或 10 顆。</p>
-          <p>每挖開一顆寶石，可領取的倍率就往上加，隨時可以按「領取」收下目前的倍率；挖到地雷，這一局的回購價歸零。</p>
-          <p>
-            地雷越多，倍率漲得越快，最高 {fmtMult(MINES_CAP)}。{mines} 顆雷時：挖開 {sample}。
-          </p>
-          <p>把所有寶石都挖開會自動領取。</p>
+          <p>{t('5×5 的礦格裡藏著寶石和地雷。開始前先選地雷數：3、5 或 10 顆。')}</p>
+          <p>{t('每挖開一顆寶石，可領取的倍率就往上加，隨時可以按「領取」收下目前的倍率；挖到地雷，這一局的回購價歸零。')}</p>
+          <p>{t('地雷越多，倍率漲得越快，最高 {cap}。{mines} 顆雷時：挖開 {sample}。', { cap: fmtMult(MINES_CAP), mines, sample })}</p>
+          <p>{t('把所有寶石都挖開會自動領取。')}</p>
         </>
       }
     />

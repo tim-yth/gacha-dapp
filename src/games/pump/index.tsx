@@ -9,6 +9,7 @@ import { TargetSlider } from '../limbo/TargetSlider';
 import { BASE_Y, BODY_H, KNOT_Y, NOZ_X, PumpRig, SHRED_COUNT, VB_H, VB_W, makeRigRefs, progressFor } from './rig';
 import type { PumpRun } from './rig';
 import { primePumpAudio } from './sounds';
+import { t, useLocale } from '../../lib/i18n';
 import './pump.css';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
@@ -25,6 +26,7 @@ function gaugePoint(p: number, r: number) {
 }
 
 export default function Game() {
+  useLocale();
   const bet = useBet('pump');
   const round = useRound<PumpView>('pump');
   const full = useFullMotion();
@@ -85,9 +87,9 @@ export default function Game() {
   const tp = progressFor(shownTarget);
   const tIn = gaugePoint(tp, GAUGE.r - 12);
   const tOut = gaugePoint(tp, GAUGE.r - 2);
-  let caption = `撐到 ${fmtMult(target)} 就贏`;
-  if (phase === 'pumping') caption = '充氣中';
-  else if (phase === 'done' && last) caption = last.win ? `撐到 ${fmtMult(last.target)} 沒爆，這顆會在 ${fmtMult(last.burst)} 爆` : `在 ${fmtMult(last.burst)} 爆了，沒撐到 ${fmtMult(last.target)}`;
+  let caption = t('撐到 {mult} 就贏', { mult: fmtMult(target) });
+  if (phase === 'pumping') caption = t('充氣中');
+  else if (phase === 'done' && last) caption = last.win ? t('撐到 {target} 沒爆，這顆會在 {burst} 爆', { target: fmtMult(last.target), burst: fmtMult(last.burst) }) : t('在 {burst} 爆了，沒撐到 {target}', { burst: fmtMult(last.burst), target: fmtMult(last.target) });
 
   const stage = (
     <div className="pump-stage" data-phase={phase} data-result={result}>
@@ -187,15 +189,15 @@ export default function Game() {
       </div>
       <div className="pump-stats">
         <div className="pump-stat">
-          <span className="pump-stat-label">目標</span>
+          <span className="pump-stat-label">{t('目標')}</span>
           <span className="pump-stat-value">{fmtMult(target)}</span>
         </div>
         <div className="pump-stat">
-          <span className="pump-stat-label">勝率</span>
+          <span className="pump-stat-label">{t('勝率')}</span>
           <span className="pump-stat-value">{(chance * 100).toFixed(2)}%</span>
         </div>
         <div className="pump-stat">
-          <span className="pump-stat-label">贏了回購</span>
+          <span className="pump-stat-label">{t('贏了回購')}</span>
           <span className="pump-stat-value">{fmtMoney(bet.amount * target)}</span>
         </div>
       </div>
@@ -222,12 +224,12 @@ export default function Game() {
         />
       }
       roundActive={busy}
-      actions={[{ label: busy ? '充氣中' : '充氣', detail: `贏了回購 ${fmtMoney(bet.amount * target)}`, onPress: play, disabled: busy || !bet.valid }]}
+      actions={[{ label: busy ? t('充氣中') : t('充氣'), detail: t('贏了回購 {amount}', { amount: fmtMoney(bet.amount * target) }), onPress: play, disabled: busy || !bet.valid }]}
       rules={
         <>
-          <p>先選目標倍率，按下充氣後氣球會一路變大，倍率從 1.00x 往上。氣球撐到目標還沒爆就贏，回購 = 金額 × 目標倍率；提早爆掉就是 0。</p>
-          <p>每顆氣球會在哪裡爆，在開始前就決定好了。勝率 = 99% ÷ 目標倍率，例如目標 2.00x 的勝率是 49.50%。</p>
-          <p>不論選哪個目標，長期回購率都是 99%。</p>
+          <p>{t('先選目標倍率，按下充氣後氣球會一路變大，倍率從 1.00x 往上。氣球撐到目標還沒爆就贏，回購 = 金額 × 目標倍率；提早爆掉就是 0。')}</p>
+          <p>{t('每顆氣球會在哪裡爆，在開始前就決定好了。勝率 = 99% ÷ 目標倍率，例如目標 2.00x 的勝率是 49.50%。')}</p>
+          <p>{t('不論選哪個目標，長期回購率都是 99%。')}</p>
         </>
       }
     />

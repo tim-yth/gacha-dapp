@@ -5,6 +5,7 @@ import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useR
 import { LIMBO_RESULT_MAX, LIMBO_TARGET_MAX, LIMBO_TARGET_MIN, targetWinChance } from '../../../shared/games/limbo';
 import type { LimboView } from '../../../shared/games/limbo';
 import { TargetSlider } from './TargetSlider';
+import { t, useLocale } from '../../lib/i18n';
 import './limbo.css';
 
 const CX = 100;
@@ -29,6 +30,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)))
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3.2);
 
 export default function Game() {
+  useLocale();
   const bet = useBet('limbo');
   const round = useRound<LimboView>('limbo');
   const full = useFullMotion();
@@ -119,14 +121,14 @@ export default function Game() {
   const result = phase === 'done' && last ? (last.win ? 'win' : 'lose') : undefined;
   const ft = frac(shownTarget);
   const pin = pt(ft);
-  let caption = `開出的數字達到 ${fmtMult(target)} 就贏`;
-  if (phase === 'rolling') caption = '開獎中';
-  else if (phase === 'done' && last) caption = last.win ? `開出 ${fmtMult(last.result)}，贏了` : `開出 ${fmtMult(last.result)}，沒到 ${fmtMult(last.target)}`;
+  let caption = t('開出的數字達到 {mult} 就贏', { mult: fmtMult(target) });
+  if (phase === 'rolling') caption = t('開獎中');
+  else if (phase === 'done' && last) caption = last.win ? t('開出 {mult}，贏了', { mult: fmtMult(last.result) }) : t('開出 {mult}，沒到 {target}', { mult: fmtMult(last.result), target: fmtMult(last.target) });
 
   const stage = (
     <div className="limbo-stage" data-phase={phase} data-result={result}>
       {history.length ? (
-        <div className="limbo-history" aria-label="最近幾局">
+        <div className="limbo-history" aria-label={t('最近幾局')}>
           {history.map((h, i) => (
             <span key={history.length - i} className="limbo-pill" data-win={h.win ? '' : undefined}>{fmtMult(h.result)}</span>
           ))}
@@ -162,15 +164,15 @@ export default function Game() {
       </div>
       <div className="limbo-stats">
         <div className="limbo-stat">
-          <span className="limbo-stat-label">目標</span>
+          <span className="limbo-stat-label">{t('目標')}</span>
           <span className="limbo-stat-value">{fmtMult(target)}</span>
         </div>
         <div className="limbo-stat">
-          <span className="limbo-stat-label">勝率</span>
+          <span className="limbo-stat-label">{t('勝率')}</span>
           <span className="limbo-stat-value">{(chance * 100).toFixed(2)}%</span>
         </div>
         <div className="limbo-stat">
-          <span className="limbo-stat-label">贏了回購</span>
+          <span className="limbo-stat-label">{t('贏了回購')}</span>
           <span className="limbo-stat-value">{fmtMoney(bet.amount * target)}</span>
         </div>
       </div>
@@ -194,12 +196,12 @@ export default function Game() {
         />
       }
       roundActive={busy}
-      actions={[{ label: busy ? '開獎中' : '開始', detail: `贏了回購 ${fmtMoney(bet.amount * target)}`, onPress: play, disabled: busy || !bet.valid }]}
+      actions={[{ label: busy ? t('開獎中') : t('開始'), detail: t('贏了回購 {amount}', { amount: fmtMoney(bet.amount * target) }), onPress: play, disabled: busy || !bet.valid }]}
       rules={
         <>
-          <p>先選一個目標倍率，按下開始會開出一個倍率；開出的數字達到目標就贏，回購 = 金額 × 目標倍率。</p>
-          <p>目標越高越難達到：勝率 = 99% ÷ 目標倍率，例如目標 2.00x 的勝率是 49.50%。開出的數字最高顯示 100.00x。</p>
-          <p>不論選哪個目標，長期回購率都是 99%。</p>
+          <p>{t('先選一個目標倍率，按下開始會開出一個倍率；開出的數字達到目標就贏，回購 = 金額 × 目標倍率。')}</p>
+          <p>{t('目標越高越難達到：勝率 = 99% ÷ 目標倍率，例如目標 2.00x 的勝率是 49.50%。開出的數字最高顯示 100.00x。')}</p>
+          <p>{t('不論選哪個目標，長期回購率都是 99%。')}</p>
         </>
       }
     />

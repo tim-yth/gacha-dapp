@@ -9,6 +9,7 @@ import { bumpData } from '../lib/data';
 import { haptic } from '../lib/haptics';
 import { isPhone, KNOWN, openInWallet, signInErrorText, signInWithWallet, STEP_TEXT, takeLoginRequest, useDetectedWallets } from './wallets';
 import type { Detected, Known, SignInStep } from './wallets';
+import { t } from '../lib/i18n';
 
 interface Tile {
   key: string;
@@ -39,7 +40,7 @@ export function LoginCard() {
       const signedIn = await signInWithWallet(w, setStep);
       haptic('success');
       bumpData();
-      showBanner({ title: '錢包已連接', subtitle: signedIn.displayName, tone: 'win', icon: 'wallet', iconColor: 'var(--tint)' });
+      showBanner({ title: t('錢包已連接'), subtitle: signedIn.displayName, tone: 'win', icon: 'wallet', iconColor: 'var(--tint)' });
     } catch (e) {
       haptic('error');
       showBanner({ title: signInErrorText(e), tone: 'error', icon: 'exclamationmark.triangle', iconColor: 'var(--loss)' });
@@ -66,27 +67,27 @@ export function LoginCard() {
   if (!guest) return null;
   return (
     <div className="pg-section">
-      <section className="login-card" aria-label="用錢包登入">
+      <section className="login-card" aria-label={t('用錢包登入')}>
         <div className="login-head">
           <span className="login-icon">
             <Icon name="wallet" size={22} weight={2} />
           </span>
           <div className="login-text">
-            <div className="t-headline">用錢包登入</div>
+            <div className="t-headline">{t('用錢包登入')}</div>
             <div className="t-footnote t-2" role="status">
-              {step ? STEP_TEXT[step] : '換手機也能接著玩。登入只要簽名確認，不會花任何費用。'}
+              {step ? t(STEP_TEXT[step]) : t('換手機也能接著玩。登入只要簽名確認，不會花任何費用。')}
             </div>
           </div>
         </div>
         <div className="login-wallets" role="list">
-          {tiles.map((t) => (
-            <button key={t.key} type="button" role="listitem" className="login-wallet" data-press="soft" disabled={step !== null} onClick={() => tap(t)}>
-              <span className="login-logo">{t.icon ? <img src={t.icon} alt="" width={36} height={36} /> : <Icon name="wallet" size={26} />}</span>
-              <span className="login-name">{t.name}</span>
+          {tiles.map((tile) => (
+            <button key={tile.key} type="button" role="listitem" className="login-wallet" data-press="soft" disabled={step !== null} onClick={() => tap(tile)}>
+              <span className="login-logo">{tile.icon ? <img src={tile.icon} alt="" width={36} height={36} /> : <Icon name="wallet" size={26} />}</span>
+              <span className="login-name">{tile.name}</span>
             </button>
           ))}
         </div>
-        {isPhone() && !detected.length ? <div className="login-foot t-caption1 t-2">點了會跳到錢包 App，在裡面確認登入。</div> : null}
+        {isPhone() && !detected.length ? <div className="login-foot t-caption1 t-2">{t('點了會跳到錢包 App，在裡面確認登入。')}</div> : null}
       </section>
     </div>
   );

@@ -5,6 +5,7 @@ import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useR
 import { Slider } from '../../ui/controls';
 import { DICE_CHANCE_MAX, DICE_CHANCE_MIN, diceMultiplier, diceRtp } from '../../../shared/games/dice';
 import type { DiceView } from '../../../shared/games/dice';
+import { t, useLocale } from '../../lib/i18n';
 import './dice.css';
 
 const MIN_SPIN_MS = 380;
@@ -51,6 +52,7 @@ class Reel {
 }
 
 export default function Game() {
+  useLocale();
   const bet = useBet('dice');
   const round = useRound<DiceView>('dice');
   const full = useFullMotion();
@@ -121,9 +123,9 @@ export default function Game() {
   const result = phase === 'done' && last ? (last.win ? 'win' : 'lose') : undefined;
   const pos = last ? (last.roll + 0.5) / 100 : chance / 100;
   const zone = phase === 'done' && last ? last.chance : chance;
-  let caption = `擲出小於 ${chance} 就贏`;
-  if (phase === 'rolling') caption = '擲骰中';
-  else if (phase === 'done' && last) caption = last.win ? `擲出 ${last.roll}，贏了` : `擲出 ${last.roll}，沒有小於 ${last.chance}`;
+  let caption = t('擲出小於 {chance} 就贏', { chance });
+  if (phase === 'rolling') caption = t('擲骰中');
+  else if (phase === 'done' && last) caption = last.win ? t('擲出 {roll}，贏了', { roll: last.roll }) : t('擲出 {roll}，沒有小於 {chance}', { roll: last.roll, chance: last.chance });
 
   const stage = (
     <div className="dice-stage" data-phase={phase} data-result={result} data-marker={last ? '' : undefined} style={{ '--chance': zone } as CSSProperties}>
@@ -154,19 +156,19 @@ export default function Game() {
             <span key={t} style={{ left: `${t}%`, opacity: Math.abs(t - zone) < 13 ? 0 : 1 }}>{t}</span>
           ))}
         </div>
-        <div className="dice-threshold">小於 {zone}</div>
+        <div className="dice-threshold">{t('小於 {zone}', { zone })}</div>
       </div>
       <div className="dice-stats">
         <div className="dice-stat">
-          <span className="dice-stat-label">倍率</span>
+          <span className="dice-stat-label">{t('倍率')}</span>
           <span className="dice-stat-value">{fmtMult(mult)}</span>
         </div>
         <div className="dice-stat">
-          <span className="dice-stat-label">勝率</span>
+          <span className="dice-stat-label">{t('勝率')}</span>
           <span className="dice-stat-value">{chance}%</span>
         </div>
         <div className="dice-stat">
-          <span className="dice-stat-label">贏了回購</span>
+          <span className="dice-stat-label">{t('贏了回購')}</span>
           <span className="dice-stat-value">{fmtMoney(bet.amount * mult)}</span>
         </div>
       </div>
@@ -176,7 +178,7 @@ export default function Game() {
   const controls = (
     <div className="dice-control">
       <div className="dice-control-label">
-        <span>勝率</span>
+        <span>{t('勝率')}</span>
         <b>{chance}%</b>
       </div>
       <Slider
@@ -188,8 +190,8 @@ export default function Game() {
         min={DICE_CHANCE_MIN}
         max={DICE_CHANCE_MAX}
         step={1}
-        label="勝率"
-        valueText={`勝率 ${chance}%，倍率 ${fmtMult(mult)}`}
+        label={t('勝率')}
+        valueText={t('勝率 {chance}%，倍率 {mult}', { chance, mult: fmtMult(mult) })}
         disabled={busy}
       />
     </div>
@@ -201,12 +203,12 @@ export default function Game() {
       stage={stage}
       controls={controls}
       roundActive={busy}
-      actions={[{ label: busy ? '擲骰中' : '擲骰', detail: `贏了回購 ${fmtMoney(bet.amount * mult)}`, onPress: roll, disabled: busy || !bet.valid }]}
+      actions={[{ label: busy ? t('擲骰中') : t('擲骰'), detail: t('贏了回購 {amount}', { amount: fmtMoney(bet.amount * mult) }), onPress: roll, disabled: busy || !bet.valid }]}
       rules={
         <>
-          <p>拖動勝率，擲出 0 到 99 的數字；數字小於勝率就贏。</p>
-          <p>倍率 = 0.99 ÷ 勝率，勝率越低倍率越高。例如勝率 50% 贏了是 {fmtMult(diceMultiplier(50))}，勝率 10% 是 {fmtMult(diceMultiplier(10))}。</p>
-          <p>目前設定的長期回購率：{(diceRtp(chance) * 100).toFixed(2)}%。</p>
+          <p>{t('拖動勝率，擲出 0 到 99 的數字；數字小於勝率就贏。')}</p>
+          <p>{t('倍率 = 0.99 ÷ 勝率，勝率越低倍率越高。例如勝率 50% 贏了是 {mult50}，勝率 10% 是 {mult10}。', { mult50: fmtMult(diceMultiplier(50)), mult10: fmtMult(diceMultiplier(10)) })}</p>
+          <p>{t('目前設定的長期回購率：{rtp}%。', { rtp: (diceRtp(chance) * 100).toFixed(2) })}</p>
         </>
       }
     />

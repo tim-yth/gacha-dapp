@@ -15,6 +15,7 @@ import { configDto, isPaused, LIMITS } from './config';
 import type { AppEnv, C, CrashTiming, Deps } from './env';
 import { ApiErr, fail, MSG } from './errors';
 import { fairnessDto, parseClientSeed, rotateSeeds } from './fairness';
+import { requestLang, t } from './i18n';
 import { winFeed } from './feed';
 import { enforceGeo, recordCountry } from './geo';
 import { listPlays, playDetail } from './plays';
@@ -128,22 +129,24 @@ export function createApp(overrides: Partial<Deps> = {}) {
     await next();
   });
 
+  // Error messages go out in the player's language (x-lang, else Accept-Language; server/i18n.ts).
   app.onError((err, c) => {
+    const lang = requestLang(c);
     if (err instanceof ApiErr) {
-      return c.json({ ...err.extra, ok: false, error: { code: err.code, message: err.message } }, err.status as ContentfulStatusCode);
+      return c.json({ ...err.extra, ok: false, error: { code: err.code, message: err.messageIn(lang) } }, err.status as ContentfulStatusCode);
     }
     if (err instanceof HTTPException && err.status < 500) {
-      return c.json({ ok: false, error: { code: 'BAD_INPUT', message: MSG.badJson } }, err.status as ContentfulStatusCode);
+      return c.json({ ok: false, error: { code: 'BAD_INPUT', message: t(lang, MSG.badJson) } }, err.status as ContentfulStatusCode);
     }
     console.error('[api]', c.req.method, c.req.path, err);
-    return c.json({ ok: false, error: { code: 'INTERNAL', message: MSG.internal } }, 500);
+    return c.json({ ok: false, error: { code: 'INTERNAL', message: t(lang, MSG.internal) } }, 500);
   });
 
-  app.notFound((c) => c.json({ ok: false, error: { code: 'NOT_FOUND', message: MSG.notFound } }, 404));
+  app.notFound((c) => c.json({ ok: false, error: { code: 'NOT_FOUND', message: t(requestLang(c), MSG.notFound) } }, 404));
 
   // ---------- config & session ----------
 
-  app.get('/config', async (c) => c.json({ ok: true, config: configDto(c.env, await isPaused(c.env.DB)) }));
+  app.get('/config', async (c) => c.json({ ok: true, config: configDto(c.env, await isPaused(c.env.DB), requestLang(c)) }));
 
   app.get('/me', async (c) => {
     const session = await findSession(c);

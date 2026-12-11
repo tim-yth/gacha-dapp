@@ -4,6 +4,7 @@ import { configDto, isPaused } from './config';
 import type { AccountRow } from './db';
 import { accountDto } from './dto';
 import type { C } from './env';
+import { requestLang } from './i18n';
 
 export function expireCardsStatement(db: D1Database, accountId: string, now: number): D1PreparedStatement {
   return db
@@ -27,10 +28,10 @@ export async function accountSnapshot(c: C, accountId: string): Promise<AccountD
   const account = accountRes.results[0] as AccountRow | undefined;
   if (!account) throw new Error(`account ${accountId} missing`);
   const pending = pendingRes.results[0] as { n: number; cents: number };
-  return accountDto(account, { cents: pending.cents, count: pending.n }, now);
+  return accountDto(account, { cents: pending.cents, count: pending.n }, now, requestLang(c));
 }
 
 export async function meResponse(c: C, accountId: string): Promise<MeResponse> {
   const [account, paused] = await Promise.all([accountSnapshot(c, accountId), isPaused(c.env.DB)]);
-  return { ok: true, account, config: configDto(c.env, paused) };
+  return { ok: true, account, config: configDto(c.env, paused, requestLang(c)) };
 }

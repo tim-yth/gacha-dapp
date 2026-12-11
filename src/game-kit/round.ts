@@ -17,6 +17,7 @@ import { betError, betLimits, getBet } from './bet';
 import { revealCard } from './reveal';
 import { resyncGameScreen } from './resync';
 import type { RoundApi } from './types';
+import { t } from '../lib/i18n';
 
 function errorBanner(message: string) {
   haptic('error');
@@ -36,15 +37,15 @@ function refreshStatsSoon() {
 /** Banner used when the full reveal is skipped (quick reveal) or after auto-sell. */
 function resultBanner(card: CardDTO, autoSold: boolean) {
   const def = CARD_BY_ID[card.cardId];
-  const name = `${card.rarity} ${def?.name ?? ''}`.trim();
+  const name = `${card.rarity} ${def ? t(def.name) : ''}`.trim();
   const win = card.mult > 1;
   if (card.buyback <= 0) {
-    showBanner({ title: '這局沒中', subtitle: `${name} · 已放進收藏`, tone: 'loss', image: def?.art });
+    showBanner({ title: t('這局沒中'), subtitle: t('{name} · 已放進收藏', { name }), tone: 'loss', image: def?.art });
     return;
   }
   showBanner({
-    title: autoSold ? `已賣回 ＋${fmtMoney(card.buyback)} USDT` : `＋${fmtMoney(card.buyback)} USDT`,
-    subtitle: autoSold ? name : `${name} · 可在收藏賣回`,
+    title: autoSold ? t('已賣回 ＋{buyback} USDT', { buyback: fmtMoney(card.buyback) }) : t('＋{buyback} USDT', { buyback: fmtMoney(card.buyback) }),
+    subtitle: autoSold ? name : t('{name} · 可在收藏賣回', { name }),
     tone: win ? 'win' : 'neutral',
     image: def?.art,
     trailing: fmtMult(card.mult),
@@ -137,7 +138,7 @@ export function useRound<V>(gameId: GameId): RoundApi<V> {
       if (e instanceof ApiFailure) {
         const body = e.body as ApiError | null;
         if ((e.code === 'ROUND_ACTIVE' || e.code === 'ROUND_OVER') && body?.round) setRound(body.round as RoundResponse<V>, true);
-        errorBanner(e.code === 'ROUND_ACTIVE' ? '這款遊戲還有一局沒結束，先把它完成' : e.message);
+        errorBanner(e.code === 'ROUND_ACTIVE' ? t('這款遊戲還有一局沒結束，先把它完成') : e.message);
         if (e.code === 'ROUND_CHANGED') resyncGameScreen();
       } else if (e instanceof Error && e.message) errorBanner(e.message);
     },
@@ -183,7 +184,7 @@ export function useRound<V>(gameId: GameId): RoundApi<V> {
   const act = useCallback(
     (action: unknown) => {
       const cur = roundRef.current;
-      if (!cur) return Promise.reject(new Error('目前沒有進行中的局'));
+      if (!cur) return Promise.reject(new Error(t('目前沒有進行中的局')));
       // Not blocked by an in-flight wait(): crash cash-outs must go out immediately.
       return tracked(async () => {
         const r = await actRound<V>(cur.play.id, action, cur.play.steps);
@@ -196,7 +197,7 @@ export function useRound<V>(gameId: GameId): RoundApi<V> {
 
   const wait = useCallback(async () => {
     const cur = roundRef.current;
-    if (!cur) throw new Error('目前沒有進行中的局');
+    if (!cur) throw new Error(t('目前沒有進行中的局'));
     const id = cur.play.id;
     // Long-poll until settled; not counted as busy.
     for (;;) {

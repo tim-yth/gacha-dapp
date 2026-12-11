@@ -2,6 +2,7 @@
 // framed court cards), the 星匣 card back, and a 3D flip between them.
 // Size comes from the CSS variable --card-w (5:7 card).
 import type { CSSProperties, ReactElement } from 'react';
+import { t } from '../../lib/i18n';
 import { isRed, SuitShape } from './suits';
 import './cards.css';
 
@@ -12,10 +13,11 @@ export function rankLabel(rank: number): string {
   return rank === 1 ? 'A' : rank === 11 ? 'J' : rank === 12 ? 'Q' : rank === 13 ? 'K' : String(rank);
 }
 
-const SUIT_ZH = ['黑桃', '紅心', '方塊', '梅花'];
+const SUIT_CARD = ['黑桃 {rank}', '紅心 {rank}', '方塊 {rank}', '梅花 {rank}'];
 /** Spoken name, e.g. 「紅心 Q」. */
 export function cardName(c: PlayingCardData): string {
-  return `${SUIT_ZH[c.suit] ?? ''} ${rankLabel(c.rank)}`;
+  const key = SUIT_CARD[c.suit];
+  return key ? t(key, { rank: rankLabel(c.rank) }) : rankLabel(c.rank);
 }
 
 const W = 250;
@@ -144,7 +146,7 @@ export function PlayingCard({ card, faceUp, emphasis = null, className, style }:
       data-emphasis={emphasis ?? undefined}
       style={style}
       role="img"
-      aria-label={up && card ? cardName(card) : '蓋著的牌'}
+      aria-label={up && card ? cardName(card) : t('蓋著的牌')}
     >
       <div className="pc-flip">
         <div className="pc-side pc-front">{card ? <CardFace card={card} /> : null}</div>

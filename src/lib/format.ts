@@ -1,6 +1,24 @@
 // 金額 / 倍率顯示：全站一律小數 2 位（避免 135.90000000000003 這類浮點誤差直接上畫面）。
+// Dates and numbers follow the chosen language (zh-TW / zh-CN / en-US).
+import { getLocale, t } from './i18n';
+import type { Locale } from './i18n';
 
-const money = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const INTL_TAG: Record<Locale, string> = { 'zh-Hant': 'zh-TW', 'zh-Hans': 'zh-CN', en: 'en-US' };
+
+/** BCP 47 tag of the current language, for Intl / toLocaleString. */
+export function intlLocale(): string {
+  return INTL_TAG[getLocale()];
+}
+
+const moneyFormats = new Map<string, Intl.NumberFormat>();
+const money = {
+  format(n: number): string {
+    const tag = intlLocale();
+    let f = moneyFormats.get(tag);
+    if (!f) moneyFormats.set(tag, (f = new Intl.NumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
+    return f.format(n);
+  },
+};
 
 /** 金額取到分：所有加減乘之後的結果先過這裡再存 / 比較 */
 export function cents(n: number): number {
@@ -30,8 +48,12 @@ export function fmtPct(p: number): string {
   return (Math.round(p * 10) / 10).toString() + '%';
 }
 
-export function fmtTime(t: number): string {
-  const d = new Date(t);
+/** '12/2 14:05' (English: 'Dec 2, 14:05') */
+export function fmtTime(ms: number): string {
+  const d = new Date(ms);
+  if (getLocale() === 'en') {
+    return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  }
   const p = (x: number) => String(x).padStart(2, '0');
   return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
@@ -42,45 +64,49 @@ export function shortHash(h: string, head = 6, tail = 4): string {
 
 /** Remaining time for countdown chips: '2 天 4 小時' / '5 小時 12 分' / '42:08' / '0:09'. */
 export function fmtCountdown(ms: number): string {
-  if (ms <= 0) return '已到期';
+  if (ms <= 0) return t('已到期');
   const s = Math.floor(ms / 1000);
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
-  if (d > 0) return `${d} 天 ${h} 小時`;
-  if (h > 0) return `${h} 小時 ${m} 分`;
+  if (d > 0) return t('{d} 天 {h} 小時', { d, h });
+  if (h > 0) return t('{h} 小時 {m} 分', { h, m });
   return `${m}:${String(sec).padStart(2, '0')}`;
 }
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 
-/** '12月2日 星期三' */
-export function fmtLongDate(t: number): string {
-  const d = new Date(t);
+/** '12月2日 星期三' (English: 'Wednesday, December 2') */
+export function fmtLongDate(ms: number): string {
+  const d = new Date(ms);
+  if (getLocale() === 'en') return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   return `${d.getMonth() + 1}月${d.getDate()}日 星期${WEEK[d.getDay()]}`;
 }
 
 /** Section title for a day: 今天 / 昨天 / 12月2日 星期三. */
-export function fmtDay(t: number, now = Date.now()): string {
-  const a = new Date(t);
+export function fmtDay(ms: number, now = Date.now()): string {
+  const a = new Date(ms);
   const b = new Date(now);
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(b) - day(a)) / 86400000);
-  if (diff === 0) return '今天';
-  if (diff === 1) return '昨天';
-  if (a.getFullYear() !== b.getFullYear()) return `${a.getFullYear()}年${a.getMonth() + 1}月${a.getDate()}日`;
-  return fmtLongDate(t);
+  if (diff === 0) return t('今天');
+  if (diff === 1) return t('昨天');
+  if (a.getFullYear() !== b.getFullYear()) {
+    if (getLocale() === 'en') return a.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    return `${a.getFullYear()}年${a.getMonth() + 1}月${a.getDate()}日`;
+  }
+  return fmtLongDate(ms);
 }
 
 /** '14:05' */
-export function fmtClock(t: number): string {
-  const d = new Date(t);
+export function fmtClock(ms: number): string {
+  const d = new Date(ms);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 /** Day key for grouping (local date). */
-export function dayKey(t: number): string {
-  const d = new Date(t);
+export function dayKey(ms: number): string {
+  const d = new Date(ms);
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
