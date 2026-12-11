@@ -35,6 +35,15 @@ export interface Env {
   MONEY_DAILY_WITHDRAW_MAX?: string;
   /** Public address of the withdrawal wallet (shown in the operator report). The key itself lives only in the cron worker. */
   HOT_WALLET_ADDRESS?: string;
+  // ---- on-chain anchoring (server/anchor/config.ts) ----
+  /** on: seed commitments and settled rounds get anchored on chain; anything else: off. */
+  ANCHOR?: string;
+  /** StarBoxAnchor contract address. */
+  ANCHOR_CONTRACT?: string;
+  /** 97 (BNB Smart Chain testnet, default) or 56. CHAIN_RPC_URL is reused when it equals CHAIN_ID. */
+  ANCHOR_CHAIN_ID?: string;
+  /** Minutes between anchor batches (default 10). The key (ANCHOR_KEY) lives only in the cron worker. */
+  ANCHOR_INTERVAL_MINUTES?: string;
 }
 
 /** Clock and pacing for time-based games (crash). */

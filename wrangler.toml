@@ -30,6 +30,13 @@ MONEY_AUTO_WITHDRAW_MAX = "500"
 MONEY_DAILY_WITHDRAW_MAX = "5000"
 MONEY_ALLOWLIST = ""
 HOT_WALLET_ADDRESS = "0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B"
+# On-chain anchoring (server/anchor/, docs/anchor/README.md): seed commitments and settled
+# rounds go into a Merkle root written to StarBoxAnchor every ANCHOR_INTERVAL_MINUTES. Keep the
+# same values in both toml files; the anchor wallet key (ANCHOR_KEY) is a secret of the cron worker only.
+ANCHOR = "on"
+ANCHOR_CONTRACT = "0x1E01BCC84Fc8FA3E7D573dB86A661557e3f547D8"
+ANCHOR_CHAIN_ID = "97"
+ANCHOR_INTERVAL_MINUTES = "10"
 
 # Preview deployments (any branch other than main) use their own database so
 # smoke tests never touch production data.

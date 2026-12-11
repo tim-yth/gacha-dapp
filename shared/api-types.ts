@@ -210,7 +210,45 @@ export interface CardSummaryResponse {
 }
 
 export interface PlaysResponse { ok: true; plays: PlayDTO[]; nextCursor: string | null }
-export interface PlayDetailResponse<V = unknown> { ok: true; play: PlayDTO; actions: unknown[]; view: V | null; card: CardDTO | null }
+export interface PlayDetailResponse<V = unknown> {
+  ok: true;
+  play: PlayDTO;
+  actions: unknown[];
+  view: V | null;
+  card: CardDTO | null;
+  /** Where this settled round sits in an on-chain anchor batch; null until it is in one (docs/anchor/README.md). */
+  anchor: AnchorProofDTO | null;
+  /** The same for the seed commitment (server seed fingerprint) this round used. */
+  seedAnchor: SeedAnchorProofDTO | null;
+  /** Minutes between anchor batches while anchoring is on; null when it is off. */
+  anchorIntervalMinutes: number | null;
+}
+
+/** A record's place in an anchored batch: hash `leaf` up with `proof` (sorted pairs) to get `root`. */
+export interface AnchorProofDTO {
+  /** pending: in a batch whose transaction isn't confirmed yet; done: confirmed on chain. */
+  status: 'pending' | 'done';
+  root: string;
+  txHash: string;
+  /** Block explorer page of the transaction (done only). */
+  explorerUrl: string | null;
+  /** StarBoxAnchor contract that emitted Anchored(root, count, firstSeq). */
+  contract: string;
+  chainId: number;
+  /** Position in the batch. */
+  index: number;
+  /** Sibling hashes from the leaf up to the root. */
+  proof: string[];
+  leaf: string;
+  /** When the confirmation was seen (epoch ms); null while pending. */
+  anchoredAt: number | null;
+}
+
+export interface SeedAnchorProofDTO extends AnchorProofDTO {
+  /** Inputs of the seed leaf besides the fingerprint (play.fairness.serverSeedHash). */
+  seedId: string;
+  seedCreatedAt: number;
+}
 
 export interface FairnessDTO {
   active: { serverSeedHash: string; clientSeed: string; nonce: number };

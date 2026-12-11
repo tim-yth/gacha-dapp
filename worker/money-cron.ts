@@ -1,23 +1,37 @@
 // Cloudflare Worker `gacha-dapp-money` (wrangler.money.toml): every minute it re-checks
 // reported deposits, scans for unreported ones and pays queued withdrawals
-// (server/money/jobs.ts). It is the only place that holds the withdrawal wallet's key
-// (secret HOT_WALLET_KEY); the website never does.
+// (server/money/jobs.ts), then anchors seed commitments and settled rounds on chain
+// (server/anchor/jobs.ts, own lease; it can never hold up or break the money jobs).
+// It is the only place that holds the withdrawal wallet's key (secret HOT_WALLET_KEY) and
+// the anchor wallet's key (secret ANCHOR_KEY); the website never does.
 import type { Env } from '../server/env';
+import { viemAnchorChain } from '../server/anchor/chain';
+import { runAnchorJobs } from '../server/anchor/jobs';
 import { viemChain } from '../server/money/chain';
 import { runMoneyJobs } from '../server/money/jobs';
 
 interface CronEnv extends Env {
   HOT_WALLET_KEY?: string;
+  ANCHOR_KEY?: string;
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 async function run(env: CronEnv): Promise<void> {
-  const r = await runMoneyJobs(env, {
-    now: () => Date.now(),
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    chain: viemChain,
-  });
-  if (r.error) console.error('[money-cron]', JSON.stringify(r));
-  else if (r.deposits || r.withdrawals) console.log('[money-cron]', JSON.stringify(r));
+  try {
+    const r = await runMoneyJobs(env, { now: () => Date.now(), sleep, chain: viemChain });
+    if (r.error) console.error('[money-cron]', JSON.stringify(r));
+    else if (r.deposits || r.withdrawals) console.log('[money-cron]', JSON.stringify(r));
+  } catch (e) {
+    console.error('[money-cron]', e);
+  }
+  try {
+    const a = await runAnchorJobs(env, { now: () => Date.now(), sleep, chain: viemAnchorChain });
+    if (a.error) console.error('[anchor-cron]', JSON.stringify(a));
+    else if (a.batched || a.confirmed) console.log('[anchor-cron]', JSON.stringify(a));
+  } catch (e) {
+    console.error('[anchor-cron]', e);
+  }
 }
 
 export default {

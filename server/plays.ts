@@ -8,6 +8,7 @@ import type { C } from './env';
 import { fail, MSG } from './errors';
 import { loadPlay, settleDue } from './rounds';
 import { parseJson } from './util';
+import { playAnchors } from './anchor/proof';
 
 export async function listPlays(c: C, accountId: string): Promise<PlaysResponse> {
   const game = c.req.query('game') || undefined;
@@ -43,5 +44,6 @@ export async function playDetail(c: C, accountId: string, playId: string): Promi
     actions: parseJson<unknown[]>(play.actions_json, []),
     view: parseJson(play.view_json, null),
     card: card ? cardDto(card, c.var.deps.now()) : null,
+    ...(await playAnchors(c.env, play)),
   };
 }

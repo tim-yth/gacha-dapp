@@ -2,8 +2,9 @@
 # server/money/jobs.ts). Every minute: re-check reported deposits, scan for unreported
 # ones, pay queued withdrawals. Deploy: npx wrangler deploy -c wrangler.money.toml
 #
-# It is the only place with the withdrawal wallet's key:
+# It is the only place with the withdrawal wallet's key and the anchor wallet's key:
 #   npx wrangler secret put HOT_WALLET_KEY -c wrangler.money.toml
+#   npx wrangler secret put ANCHOR_KEY -c wrangler.money.toml
 # Keep the MONEY_* settings below the same as in wrangler.toml (the website reads them too).
 name = "gacha-dapp-money"
 main = "worker/money-cron.ts"
@@ -32,3 +33,10 @@ MONEY_MIN_WITHDRAW = "1"
 MONEY_AUTO_WITHDRAW_MAX = "500"
 MONEY_DAILY_WITHDRAW_MAX = "5000"
 MONEY_ALLOWLIST = ""
+# On-chain anchoring (server/anchor/, docs/anchor/README.md): seed commitments and settled
+# rounds go into a Merkle root written to StarBoxAnchor every ANCHOR_INTERVAL_MINUTES. Keep the
+# same values in both toml files; the anchor wallet key (ANCHOR_KEY) is a secret of the cron worker only.
+ANCHOR = "on"
+ANCHOR_CONTRACT = "0x1E01BCC84Fc8FA3E7D573dB86A661557e3f547D8"
+ANCHOR_CHAIN_ID = "97"
+ANCHOR_INTERVAL_MINUTES = "10"
