@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { GameScreen, fmtMoney, fmtMult, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
 import type { RoundResponse } from '../../../shared/api-types';
+import { ApiFailure } from '../../api/client';
 import { Switch } from '../../ui/controls';
 import { TargetSlider } from '../limbo/TargetSlider';
 import { CRASH_MAX, CRASH_TARGET_MAX, CRASH_TARGET_MIN, crashMsFor } from '../../../shared/games/crash';
@@ -274,27 +275,27 @@ export default function Game() {
   async function cashout() {
     if (phase !== 'flying' || settled.current || cashing.current) return;
     cashing.current = true;
-    // 立即給回饋：按鈕進 loading（Button 在 loading 時不接受點擊）、
-    // 數字凍結在點下去當下的倍率、文案說明已送出。
-    // 舊版這裡是 ref 守衛，沒有任何 state 變化，React 不會 re-render，
-    // 按鈕看起來還能按、但點了沒反應，使用者就會連點好幾下；
-    // 同時火箭還在照伺服器時鐘往上飛，等 round.act 來回一趟才結算，
-    // 慢一點就真的在送出後爆掉。錢的結算仍以伺服器為準
-    //（server/rounds.ts crashAction 會用伺服器當下倍率封頂，過了 ends_at
-    // 就直接判爆），這裡凍結的只是畫面上的數字。
+    // 點下去當下就停住：火箭、曲線、數字都停在這個倍率（不再跟伺服器時鐘往上飛），
+    // 按鈕進 loading 不能再按，文案說明已送出。全部在 await round.act 之前同步做完。
+    // 錢的結算仍以伺服器為準（server/rounds.ts crashAction 會用伺服器當下倍率封頂，
+    // 過了 ends_at 就直接判爆），回來後 settle 從停住的位置飛到爆點。
+    const f = flight.current!;
+    f.hold();
+    const at = f.shown();
+    f.freezeHero(at.toFixed(2) + 'x');
     setCashingOut(true);
     haptic('heavy');
-    const at = flight.current!.shown();
-    flight.current!.freezeHero(at.toFixed(2) + 'x');
     setCaption(`領取 ${at.toFixed(2)}x 已送出，等伺服器確認…`);
     try {
       const r = await round.act({ type: 'cashout', at });
       if (r.done) settle(r);
-    } catch {
-      // Already over or a hiccup: wait() settles it.
-      // 還沒結算的話把數字還給曲線，免得火箭繼續飛、數字卻停在舊倍率。
-      if (!settled.current) {
-        flight.current!.resumeHero();
+    } catch (e) {
+      // Already over (the error carries the settled round) or a hiccup: wait() settles it.
+      const over = e instanceof ApiFailure ? (e.body as { round?: Round } | null)?.round : undefined;
+      if (over?.done) settle(over);
+      // 還沒結算就回到伺服器時鐘：火箭直接追上真正的倍率，按鈕恢復可按。
+      if (!settled.current && alive.current) {
+        f.resume();
         setCaption('隨時按下領取');
       }
     } finally {

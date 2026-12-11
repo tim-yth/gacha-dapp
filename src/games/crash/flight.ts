@@ -99,9 +99,24 @@ export class Flight {
     this.els.hero.textContent = text;
   }
 
-  /** Cash-out request failed before the server settled: let the hero follow the curve again. */
-  resumeHero() {
+  /** Cash-out tapped: stop following the server clock and hold the rocket where it is. */
+  hold() {
+    if (this.mode !== 'live') return;
+    this.stop();
+    this.mode = 'hold';
+    const now = performance.now();
+    this.draw(now);
+    // Only to let exhaust puffs fade out; displayMs doesn't move in 'hold'.
+    if (this.puffsAlive(now)) this.loop();
+  }
+
+  /** Cash-out request failed before the server settled: rejoin the server clock (catches up at once). */
+  resume() {
     this.heroFollows = true;
+    if (this.mode !== 'hold') return;
+    this.stop();
+    this.mode = 'live';
+    this.loop();
   }
 
   /** Multiplier currently shown (what a cash-out right now asks for). */
