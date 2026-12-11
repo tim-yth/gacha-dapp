@@ -7,7 +7,7 @@
 // Phases per reel: rest → windup (small upward kick) → accel → cruise →
 // decel (constant deceleration onto the stop) → settle (spring detent) → rest.
 import { SLOT_WEIGHTS } from '../../../shared/games/slot';
-import { uiRandom } from '../roulette/g3/util';
+import { uiRandom } from '../_shared/util';
 import { symHref } from './symbols';
 
 export type CellMark = 'win' | 'dim' | null;

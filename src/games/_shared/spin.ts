@@ -1,4 +1,4 @@
-// Wheel motion shared by the g3 wheels (lucky wheel, bar wheel, roulette head).
+// Wheel motion shared by the wheels (lucky wheel, bar wheel, roulette head).
 // One requestAnimationFrame loop per spinner; the owner renders through
 // onFrame (set a transform on a ref — never React state per frame).
 //

@@ -1,4 +1,4 @@
-// Small helpers shared by the g3 game screens.
+// Small helpers shared by the wheel and machine game screens.
 import { useEffect, useRef } from 'react';
 
 export function sleep(ms: number): Promise<void> {

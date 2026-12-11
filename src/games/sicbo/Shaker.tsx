@@ -5,8 +5,8 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { haptic } from '../../lib/haptics';
-import { clack, thunk, whoosh } from '../roulette/g3/audio';
-import { uiRandom } from '../roulette/g3/util';
+import { clack, thunk, whoosh } from '../_shared/audio';
+import { uiRandom } from '../_shared/util';
 import { DiceWorld, SIM_DT, TIDY, finalRoll, kick, labelingFor, mat, restingDie, sample } from './physics';
 import type { Quat, Track, V3 } from './physics';
 import { BOX, COS, DOME_BOX, PATHS, PERSP, SIN, TILT_DEG } from './scene';

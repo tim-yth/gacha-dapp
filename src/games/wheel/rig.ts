@@ -3,7 +3,7 @@
 // frame. Peg crossings are reported through onTick (sound + haptic live in the
 // screen). Also used by src/games/bars.
 import { useEffect, useRef } from 'react';
-import { Flapper, Spinner, angleFor, crossings, degreesToNextPeg } from '../roulette/g3/spin';
+import { Flapper, Spinner, angleFor, crossings, degreesToNextPeg } from '../_shared/spin';
 
 export interface RigOptions {
   /** Peg positions as fractions of a turn, clockwise from the wheel's own 0. */

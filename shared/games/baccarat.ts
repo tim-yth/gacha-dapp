@@ -1,7 +1,7 @@
 // 百家樂 (baccarat). 8-deck shoe (416 cards) drawn without replacement, standard
 // third-card tableau. Legacy had a banker-draw bug (when the player stood the
 // banker's rule looked at the player's points); this follows the standard
-// tableau, as the fixed legacy game and legacy/simulate-rtp.ts do.
+// tableau, as the fixed legacy game did.
 // payoutMult: player 2.00 · banker 1.95 · tie 9.00; on a tie player/banker bets push (1.00).
 import type { Rng } from '../fair';
 import type { GameEngine, RtpCase, Step } from '../engine';

@@ -8,8 +8,8 @@
 //   cancel()  — the round failed to start: stop and hide the ball
 import { forwardRef, memo, useEffect, useImperativeHandle, useRef } from 'react';
 import { colorOf, WHEEL_ORDER } from '../../../shared/games/roulette';
-import { clack, Roller, thunk, whoosh } from './g3/audio';
-import { uiRandom } from './g3/util';
+import { clack, Roller, thunk, whoosh } from '../_shared/audio';
+import { uiRandom } from '../_shared/util';
 
 export interface RouletteWheelHandle {
   spinUp(): void;

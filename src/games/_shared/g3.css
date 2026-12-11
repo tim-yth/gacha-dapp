@@ -1,4 +1,4 @@
-/* Shared stage styles for the g3 games (roulette, wheel, bars, slot, keno, sicbo, diamonds, rps).
+/* Shared stage styles for the wheel and machine games (roulette, wheel, bars, slot, keno, sicbo, diamonds, rps).
    Every class is prefixed g3- so it cannot collide with other games. */
 
 .g3-stage {

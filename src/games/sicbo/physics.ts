@@ -6,7 +6,7 @@
 // The server decides the faces. The final roll is simulated to rest first;
 // each die's labels are then rotated (a proper die rotation, so opposite faces
 // still add up to 7) so the face that lands up shows the server's number.
-import { uiRandom, uiRandomInt } from '../roulette/g3/util';
+import { uiRandom, uiRandomInt } from '../_shared/util';
 
 export type V3 = [number, number, number];
 export type Quat = [number, number, number, number]; // w, x, y, z

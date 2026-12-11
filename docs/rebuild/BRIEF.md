@@ -103,7 +103,7 @@ src/api/                前端 API 用戶端與帳戶狀態（後端負責人）
 src/styles/ src/ui/ src/app/ src/pages/ src/game-kit/ src/lib/ src/main.tsx index.html public/manifest*   前端平台負責人
 src/games/<id>/         各遊戲畫面（遊戲負責人）；src/games/registry.ts 是登錄表（勿改）
 src/games/_cards/       撲克牌視覺元件（紙牌組負責人；其他人可唯讀引用）
-legacy/                 舊版程式（唯讀參考，不進打包）：legacy/src/pages/*.tsx、NewGames.tsx、data.ts、sound.ts、format.ts
+legacy/                 舊版程式（唯讀參考，不進打包；2026-12-11 已刪除，要看用 `git show 9ae09c2:legacy/<路徑>`）：legacy/src/pages/*.tsx、NewGames.tsx、data.ts、sound.ts、format.ts
 contracts/              不要動
 backend/                舊 Worker（後端負責人移植後刪除）
 ```

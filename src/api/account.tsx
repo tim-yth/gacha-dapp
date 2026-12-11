@@ -10,8 +10,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type { AccountDTO, ConfigDTO, MeResponse } from '../../shared/api-types';
-import { ApiFailure, bumpSessionEpoch, setApiHooks } from './client';
-import { createSession, getMe, logoutSession, verifySignIn } from './endpoints';
+import { bumpSessionEpoch, setApiHooks } from './client';
+import { createSession, logoutSession, verifySignIn } from './endpoints';
 
 export type AccountStatus = 'loading' | 'ready' | 'error';
 
@@ -93,14 +93,9 @@ export function refresh(): Promise<void> {
   inflight = (async () => {
     if (snapshot.status === 'error') emit({ status: 'loading', error: null });
     try {
-      let me: MeResponse;
-      try {
-        me = await getMe();
-      } catch (e) {
-        if (!(e instanceof ApiFailure) || e.code !== 'NO_SESSION') throw e;
-        me = await createSession();
-      }
-      setFromMe(me);
+      // POST /api/session returns the current account, or starts a guest one when there is no
+      // session (asking GET /api/me first would leave a 401 in the console on every first visit).
+      setFromMe(await createSession());
     } catch (e) {
       // Keep showing the last good account on a failed background refresh.
       if (snapshot.status !== 'ready') {

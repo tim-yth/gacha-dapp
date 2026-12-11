@@ -8,16 +8,16 @@ import { KENO_DRAWN, KENO_NUMBERS, KENO_PAY, KENO_PICKS } from '../../../shared/
 import type { KenoView } from '../../../shared/games/keno';
 import { Button } from '../../ui';
 import { fmtMoney, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
-import { chime, pegTick, pop, whoosh } from '../roulette/g3/audio';
-import { ResultBadge } from '../roulette/g3/ResultBadge';
-import { sleep, uiRandomInt, useAlive } from '../roulette/g3/util';
+import { chime, pegTick, pop, whoosh } from '../_shared/audio';
+import { ResultBadge } from '../_shared/ResultBadge';
+import { sleep, uiRandomInt, useAlive } from '../_shared/util';
 import { Board } from './Board';
 import type { TileState } from './Board';
 import { Ladder } from './Ladder';
 import { Rail } from './Rail';
 import type { RailBalls } from './Rail';
 import { Rules } from './Rules';
-import '../roulette/g3/g3.css';
+import '../_shared/g3.css';
 import './keno.css';
 
 const STORE = 'g3:keno:picks';

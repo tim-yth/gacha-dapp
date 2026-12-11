@@ -8,12 +8,12 @@ import type { RoundResponse } from '../../../shared/api-types';
 import { DIAMOND_ODDS, DIAMOND_PAY, GEM_COUNT, GEM_NAMES, GEM_KINDS } from '../../../shared/games/diamonds';
 import type { DiamondsView } from '../../../shared/games/diamonds';
 import { fmtMoney, fmtMult, GameScreen, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
-import { chime, pop, whoosh } from '../roulette/g3/audio';
-import { ResultBadge } from '../roulette/g3/ResultBadge';
-import type { ResultInfo } from '../roulette/g3/ResultBadge';
-import { sleep, useAlive } from '../roulette/g3/util';
+import { chime, pop, whoosh } from '../_shared/audio';
+import { ResultBadge } from '../_shared/ResultBadge';
+import type { ResultInfo } from '../_shared/ResultBadge';
+import { sleep, useAlive } from '../_shared/util';
 import { Gem, GEM_TONES } from './Gem';
-import '../roulette/g3/g3.css';
+import '../_shared/g3.css';
 import './diamonds.css';
 
 const ROWS = [3, 4, 5, 6, 7] as const;

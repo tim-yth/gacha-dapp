@@ -9,10 +9,10 @@ import type { Hand, RpsResult, RpsView } from '../../../shared/games/rps';
 import { HAND_NAMES, HANDS, RPS_LADDER, RPS_MAX_WINS } from '../../../shared/games/rps';
 import { fmtMoney, fmtMult, GameScreen, haptic, sfx, useBet, useFullMotion, useRound } from '../../game-kit';
 import { HandArt, HandDefs } from './Hand';
-import { ResultBadge } from '../roulette/g3/ResultBadge';
-import { chime } from '../roulette/g3/audio';
-import { sleep, useAlive } from '../roulette/g3/util';
-import '../roulette/g3/g3.css';
+import { ResultBadge } from '../_shared/ResultBadge';
+import { chime } from '../_shared/audio';
+import { sleep, useAlive } from '../_shared/util';
+import '../_shared/g3.css';
 import './rps.css';
 
 interface Reveal {

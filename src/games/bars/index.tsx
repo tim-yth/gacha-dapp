@@ -19,11 +19,11 @@ import {
   useFullMotion,
   useRound,
 } from "../../game-kit";
-import { pegTick, whoosh } from "../roulette/g3/audio";
-import { ResultBadge } from "../roulette/g3/ResultBadge";
-import type { ResultInfo } from "../roulette/g3/ResultBadge";
-import { sleep, useAlive } from "../roulette/g3/util";
-import "../roulette/g3/g3.css";
+import { pegTick, whoosh } from "../_shared/audio";
+import { ResultBadge } from "../_shared/ResultBadge";
+import type { ResultInfo } from "../_shared/ResultBadge";
+import { sleep, useAlive } from "../_shared/util";
+import "../_shared/g3.css";
 import "../wheel/wheel.css";
 import { useWheelRig } from "../wheel/rig";
 import { BAR_LABEL, BARS_BOUNDARIES, BarsWheel } from "./BarsWheel";

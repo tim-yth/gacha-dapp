@@ -8,9 +8,9 @@ import { fmtMoney, GameScreen, haptic, useBet, useFullMotion, useRound } from '.
 import { NumberSheet } from './NumberSheet';
 import { RouletteWheel } from './RouletteWheel';
 import type { RouletteWheelHandle } from './RouletteWheel';
-import { ResultBadge } from './g3/ResultBadge';
-import { sleep, useAlive } from './g3/util';
-import './g3/g3.css';
+import { ResultBadge } from '../_shared/ResultBadge';
+import { sleep, useAlive } from '../_shared/util';
+import '../_shared/g3.css';
 import './roulette.css';
 
 const CHIPS: { bet: RouletteBet; label: string; dot?: string }[] = [

@@ -1,8 +1,8 @@
-// Game sounds for the g3 games (Web Audio, no files): wheel pegs, ball roll and
+// Game sounds for the wheel and machine games (Web Audio, no files): wheel pegs, ball roll and
 // rattle, reel stops, ball drops, chimes. Short and quiet; silent when the app's
 // sound setting is off. Shared by roulette, wheel, bars, slot, keno, sicbo,
 // diamonds and rps.
-import { isMuted, sharedAudioContext } from '../../../lib/sound';
+import { isMuted, sharedAudioContext } from '../../lib/sound';
 
 let ctx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
