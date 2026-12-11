@@ -1,13 +1,18 @@
 // Home page login card for guests: tap a wallet's logo to sign in with it (all six logos stay visible).
-// If the wallet is in this browser it connects right away; on a phone without it,
-// StarBox opens inside that wallet's app, which then asks to sign in by itself.
+// If the wallet is in this browser it connects right away. Otherwise WalletConnect: on a phone the
+// wallet app opens to approve and sign, then the player comes back here signed in; on a computer a
+// QR Code is scanned with the phone's wallet. Wallets without a WalletConnect link (Coinbase on
+// phones) open StarBox inside their app, which then asks to sign in by itself.
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../ui/icons';
 import { showBanner } from '../ui/feedback';
 import { useAccount } from '../api/account';
 import { bumpData } from '../lib/data';
 import { haptic } from '../lib/haptics';
-import { isPhone, KNOWN, openInWallet, signInErrorText, signInWithWallet, STEP_TEXT, takeLoginRequest, useDetectedWallets } from './wallets';
+import {
+  canUseWalletConnect, isPhone, KNOWN, openInWallet, signInErrorText, signInWithWallet, signInWithWalletConnect, STEP_TEXT, takeLoginRequest, useDetectedWallets,
+} from './wallets';
+import type { AccountDTO } from '../../shared/api-types';
 import type { Detected, Known, SignInStep } from './wallets';
 import { t } from '../lib/i18n';
 
@@ -33,11 +38,11 @@ export function LoginCard() {
     ...detected.filter((d) => !d.known).map((d) => ({ key: d.id, name: d.name, icon: d.icon, detected: d })),
   ];
 
-  const login = async (w: Detected) => {
+  const login = async (signInWith: () => Promise<AccountDTO>) => {
     if (busy.current) return;
     busy.current = true;
     try {
-      const signedIn = await signInWithWallet(w, setStep);
+      const signedIn = await signInWith();
       haptic('success');
       bumpData();
       showBanner({ title: t('錢包已連接'), subtitle: signedIn.displayName, tone: 'win', icon: 'wallet', iconColor: 'var(--tint)' });
@@ -50,17 +55,20 @@ export function LoginCard() {
     }
   };
 
-  const tap = (t: Tile) => {
+  const tap = (tile: Tile) => {
     haptic('light');
-    if (t.detected) void login(t.detected);
-    else if (t.known) void openInWallet(t.known, '/');
+    const { detected: d, known: k } = tile;
+    if (d) void login(() => signInWithWallet(d, setStep));
+    else if (k && canUseWalletConnect(k)) void login(() => signInWithWalletConnect(k, setStep));
+    else if (k) void openInWallet(k, '/');
   };
 
   // Opened from our link inside a wallet app (?login=<id>): ask to sign in right away.
   useEffect(() => {
     if (!request || requestDone.current || !guest || detected.length === 0) return;
     requestDone.current = true;
-    void login(detected.find((d) => d.known === request) ?? detected[0]);
+    const w = detected.find((d) => d.known === request) ?? detected[0];
+    void login(() => signInWithWallet(w, setStep));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request, guest, detected]);
 
@@ -87,7 +95,11 @@ export function LoginCard() {
             </button>
           ))}
         </div>
-        {isPhone() && !detected.length ? <div className="login-foot t-caption1 t-2">{t('點了會跳到錢包 App，在裡面確認登入。')}</div> : null}
+        {!detected.length ? (
+          <div className="login-foot t-caption1 t-2">
+            {isPhone() ? t('點了會打開錢包 App，確認後回到這裡就登入了。') : t('沒有裝錢包擴充功能也沒關係，點了會顯示 QR Code，用手機上的錢包掃描登入。')}
+          </div>
+        ) : null}
       </section>
     </div>
   );

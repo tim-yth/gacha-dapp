@@ -117,8 +117,25 @@ export async function signIn(message: string, signature: string): Promise<Accoun
   return me.account;
 }
 
+const logoutHooks = new Set<() => unknown>();
+
+/** Run `fn` when the player signs out (e.g. to end a WalletConnect session). Returns an unsubscribe. */
+export function onLogout(fn: () => unknown): () => void {
+  logoutHooks.add(fn);
+  return () => {
+    logoutHooks.delete(fn);
+  };
+}
+
 export async function logout(): Promise<void> {
   await logoutSession();
+  for (const fn of [...logoutHooks]) {
+    try {
+      void Promise.resolve(fn()).catch(() => {});
+    } catch {
+      /* a hook must not block signing out */
+    }
+  }
   bumpSessionEpoch();
   emit({ status: 'loading', account: null, error: null });
   await refresh();

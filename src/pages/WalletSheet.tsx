@@ -1,6 +1,7 @@
 // 連接錢包 sheet: wallets announced by the browser (EIP-6963) plus common ones.
-// On a phone without an injected wallet, a row opens this site inside that
-// wallet's app, which then asks to sign in. Signing in = connect → sign a short
+// A wallet that isn't in this browser connects through WalletConnect (phones: its app opens to
+// approve and sign, then back here; computers: a QR Code for the phone's wallet); one without a
+// WalletConnect link opens this site inside its app instead. Signing in = connect → sign a short
 // message → server checks it (src/pages/wallets.ts).
 import { useState } from 'react';
 import { Sheet } from '../ui/Sheet';
@@ -10,8 +11,11 @@ import { List, Row, Section } from '../ui/List';
 import { showBanner } from '../ui/feedback';
 import { bumpData } from '../lib/data';
 import { haptic } from '../lib/haptics';
-import { isPhone, KNOWN, openInWallet, signInErrorText, signInWithWallet, STEP_TEXT, useDetectedWallets } from './wallets';
-import type { Detected, Known, SignInStep } from './wallets';
+import {
+  canUseWalletConnect, isPhone, KNOWN, openInWallet, signInErrorText, signInWithWallet, signInWithWalletConnect, STEP_TEXT, useDetectedWallets,
+} from './wallets';
+import type { Known, SignInStep } from './wallets';
+import type { AccountDTO } from '../../shared/api-types';
 import { t } from '../lib/i18n';
 
 export function WalletSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -20,10 +24,10 @@ export function WalletSheet({ open, onClose }: { open: boolean; onClose: () => v
   const busy = step !== null;
   const others = KNOWN.filter((k) => !detected.some((d) => d.known === k.id));
 
-  const connect = async (w: Detected) => {
+  const connect = async (signInWith: () => Promise<AccountDTO>) => {
     haptic('light');
     try {
-      const account = await signInWithWallet(w, setStep);
+      const account = await signInWith();
       haptic('success');
       bumpData();
       showBanner({ title: t('錢包已連接'), subtitle: account.displayName, tone: 'win', icon: 'wallet', iconColor: 'var(--tint)' });
@@ -37,6 +41,10 @@ export function WalletSheet({ open, onClose }: { open: boolean; onClose: () => v
   };
 
   const openKnown = (k: Known) => {
+    if (canUseWalletConnect(k)) {
+      void connect(() => signInWithWalletConnect(k, setStep));
+      return;
+    }
     haptic('light');
     void openInWallet(k);
   };
@@ -62,7 +70,7 @@ export function WalletSheet({ open, onClose }: { open: boolean; onClose: () => v
                 title={w.name}
                 chevron={!busy}
                 disabled={busy}
-                onClick={() => void connect(w)}
+                onClick={() => void connect(() => signInWithWallet(w, setStep))}
               />
             ))}
           </Section>
@@ -71,7 +79,7 @@ export function WalletSheet({ open, onClose }: { open: boolean; onClose: () => v
         {others.length > 0 ? (
           <Section
             header={detected.length > 0 ? t('其他錢包') : t('選擇錢包')}
-            footer={isPhone() ? t('點選後會用錢包 App 打開星匣，接著在錢包裡確認登入。') : undefined}
+            footer={isPhone() ? t('點選後會打開錢包 App，確認後回到這裡就登入了。') : t('點選後會顯示 QR Code，用手機上的錢包掃描登入。')}
           >
             {others.map((k) => (
               <Row

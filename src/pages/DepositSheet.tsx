@@ -4,6 +4,9 @@
 //   sends it to the deposit address, and the sheet follows it until it is credited (see money.tsx);
 //   recent deposits; on the test network, test coins straight to the wallet.
 // - Guests (or wallets not allowed yet) get a short explanation and a sign-in button instead.
+// - No wallet here holds the signed-in address (e.g. signed in with WalletConnect, then disconnected
+//   in the wallet): connect it again through WalletConnect, or open StarBox inside the wallet app.
+// - Phones with WalletConnect: while the wallet app is asked, 「打開 MetaMask」 brings it to the front.
 import { useEffect, useState } from 'react';
 import type { MoneyConfigDTO, MoneyResponse, MoneyTokenDTO } from '../../shared/api-types';
 import { Sheet } from '../ui/Sheet';
@@ -21,7 +24,10 @@ import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
 import { bumpData, useNow } from '../lib/data';
 import { WalletSheet } from './WalletSheet';
-import { ensureChain, findProviderFor, isPhone, KNOWN, mintTestTokens, openInWallet, waitForReceipt } from './wallets';
+import {
+  canUseWalletConnect, connectWalletConnect, ensureChain, findProviderFor, isPhone, KNOWN, mintTestTokens, openInWallet, useWalletAppPrompt, waitForReceipt,
+} from './wallets';
+import type { Known, WalletAppPrompt } from './wallets';
 import {
   abandonDeposit, copyText, depositAsking, explorerTxUrl, MoneyHero, MoneyNotice, openExternal, resetDepositFlow, shortAddress,
   showWalletError, startDeposit, TEST_BNB_URL, tokenNames, useDepositFlow, useMoney, usePoll, useTokenChoice,
@@ -39,6 +45,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [walletOpen, setWalletOpen] = useState(false);
   const [noWallet, setNoWallet] = useState(false);
   const [minting, setMinting] = useState(false);
+  const prompt = useWalletAppPrompt();
 
   // ---- free test credits (test network) ----
   const [busy, setBusy] = useState(false);
@@ -125,6 +132,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
       flow={flow}
       label={t('儲值 {value} {symbol}', { value: fmtMoney(value), symbol: token!.symbol })}
       explorer={money!.explorer}
+      prompt={prompt}
       onDeposit={() => void deposit()}
       onClose={onClose}
       onAgain={resetDepositFlow}
@@ -153,7 +161,11 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
         {!money ? (
           <FreeCredits faucet={faucet} busy={busy} waiting={waiting} countdown={readyAt ? fmtCountdown(readyAt - now) : ''} onClaim={() => void claim(true)} onClose={onClose} />
         ) : noWallet && address ? (
-          <NoWalletHere address={address} />
+          <NoWalletHere
+            address={address}
+            onConnected={() => setNoWallet(false)}
+            onError={(e) => walletError(e, token?.symbol ?? 'USDT', t('沒有連上錢包，請再試一次。'))}
+          />
         ) : (
           <>
             {showForm ? (
@@ -180,6 +192,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
                 waiting={waiting}
                 countdown={readyAt ? fmtCountdown(readyAt - now) : ''}
                 minting={minting}
+                prompt={minting ? prompt : null}
                 onClaim={() => void claim(false)}
                 onMint={() => void mint()}
               />
@@ -310,7 +323,7 @@ function DepositHistory({ data, flow, explorer }: { data: MoneyResponse; flow: D
 }
 
 /** Test network: free test credits (to the balance) and test coins (to the wallet, for trying a deposit). */
-function TestNetwork({ money, token, faucet, claimBusy, waiting, countdown, minting, onClaim, onMint }: {
+function TestNetwork({ money, token, faucet, claimBusy, waiting, countdown, minting, prompt, onClaim, onMint }: {
   money: MoneyConfigDTO;
   /** Set when the wallet may deposit. */
   token: MoneyTokenDTO | null;
@@ -319,6 +332,8 @@ function TestNetwork({ money, token, faucet, claimBusy, waiting, countdown, mint
   waiting: boolean;
   countdown: string;
   minting: boolean;
+  /** The wallet app is being asked for the test coins (phones, WalletConnect): a row opens it. */
+  prompt: WalletAppPrompt | null;
   onClaim: () => void;
   onMint: () => void;
 }) {
@@ -361,6 +376,16 @@ function TestNetwork({ money, token, faucet, claimBusy, waiting, countdown, mint
               </Button>
             }
           />
+          {prompt ? (
+            <Row
+              icon="arrow.up.right"
+              iconColor="var(--tint)"
+              title={t('打開 {name}', { name: prompt.name })}
+              subtitle={t('請在 {name} 裡確認，完成後回到這裡', { name: prompt.name })}
+              wrap
+              onClick={prompt.open}
+            />
+          ) : null}
           <Row
             icon="globe"
             iconColor="var(--sys-orange)"
@@ -375,35 +400,57 @@ function TestNetwork({ money, token, faucet, claimBusy, waiting, countdown, mint
   );
 }
 
-/** No wallet in this browser holds the signed-in address. */
-function NoWalletHere({ address }: { address: string }) {
+/**
+ * No wallet in this browser holds the signed-in address: connect it here through WalletConnect
+ * (phones: the wallet app; computers: a QR Code), or, for a wallet without it, open StarBox in its app.
+ */
+function NoWalletHere({ address, onConnected, onError }: { address: string; onConnected: () => void; onError: (e: unknown) => Promise<void> }) {
   const phone = isPhone();
+  const [busy, setBusy] = useState(false);
+  const wallets = KNOWN.filter((k) => canUseWalletConnect(k) || (phone && k.deepLink));
+  const pick = async (k: Known) => {
+    haptic('light');
+    if (!canUseWalletConnect(k)) {
+      void openInWallet(k, '/');
+      return;
+    }
+    setBusy(true);
+    try {
+      await connectWalletConnect(k, address);
+      haptic('success');
+      showBanner({ title: t('已連接 {name}', { name: k.name }), subtitle: t('現在可以儲值了'), tone: 'win', icon: 'wallet', iconColor: 'var(--tint)' });
+      onConnected();
+    } catch (e) {
+      await onError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
       <MoneyHero
         icon="wallet"
         color="var(--sys-gray)"
-        title={t('在錢包裡打開星匣')}
-        text={t('你是用 {address} 登入的，但這個瀏覽器裡找不到這個錢包。{v}', { address: shortAddress(address), v: phone ? t('請用那個錢包的 App 打開星匣，登入同一個錢包後再儲值。') : t('請在裝了這個錢包的瀏覽器打開星匣，或改用手機上的錢包 App。') })}
+        title={t('連接你登入的錢包')}
+        text={t('你是用 {address} 登入的，但這個瀏覽器還沒連上這個錢包。{v}', {
+          address: shortAddress(address),
+          v: phone ? t('選擇錢包 App，確認後回到這裡就能儲值。') : t('可以用手機上的錢包掃描 QR Code 連接，或在裝了這個錢包的瀏覽器打開星匣。'),
+        })}
       />
-      {phone ? (
-        <List>
-          <Section header={t('用錢包 App 打開')} footer={t('點選後會用錢包 App 打開星匣，接著在錢包裡確認登入。')}>
-            {KNOWN.filter((k) => k.deepLink).map((k) => (
-              <Row
-                key={k.id}
-                leading={<img src={k.icon} alt="" width={30} height={30} className="money-logo" />}
-                title={k.name}
-                chevron
-                onClick={() => {
-                  haptic('light');
-                  void openInWallet(k, '/');
-                }}
-              />
-            ))}
-          </Section>
-        </List>
-      ) : null}
+      <List>
+        <Section header={t('選擇錢包')} footer={t('請選擇你登入時用的那個錢包。')}>
+          {wallets.map((k) => (
+            <Row
+              key={k.id}
+              leading={<img src={k.icon} alt="" width={30} height={30} className="money-logo" />}
+              title={k.name}
+              chevron={!busy}
+              disabled={busy}
+              onClick={() => void pick(k)}
+            />
+          ))}
+        </Section>
+      </List>
     </>
   );
 }
@@ -412,10 +459,12 @@ function NoWalletHere({ address }: { address: string }) {
 const WALLET_SILENT_MS = 20_000;
 
 /** The deposit button, which turns into the step text while the wallet and the network work. */
-function DepositFooter({ flow, label, explorer, onDeposit, onClose, onAgain, onAbandon }: {
+function DepositFooter({ flow, label, explorer, prompt, onDeposit, onClose, onAgain, onAbandon }: {
   flow: DepositFlow;
   label: string;
   explorer: string;
+  /** Phones with WalletConnect: the wallet app is being asked. */
+  prompt: WalletAppPrompt | null;
   onDeposit: () => void;
   onClose: () => void;
   onAgain: () => void;
@@ -445,6 +494,11 @@ function DepositFooter({ flow, label, explorer, onDeposit, onClose, onAgain, onA
             {flow.step === 'sent' ? t('已送出，等待網路確認…') : t('請在錢包裡確認')}
           </div>
           {flow.step === 'sent' ? link : null}
+          {asking && prompt ? (
+            <Button size="large" full tone="secondary" icon="arrow.up.right" onClick={prompt.open}>
+              {t('打開 {name}', { name: prompt.name })}
+            </Button>
+          ) : null}
           {asking && silent ? (
             <button type="button" className="money-link" data-press="dim" onClick={onAbandon}>
               {t('錢包沒有反應？重新開始')}

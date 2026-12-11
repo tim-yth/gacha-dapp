@@ -1,10 +1,11 @@
 // Wallet sign-in shared by the 連接錢包 sheet and the home page login card:
-// the wallets we know, the ones this browser offers (EIP-6963), opening StarBox
-// inside a wallet app on phones, and the connect → sign → server check flow.
-import { useEffect, useState } from 'react';
+// the wallets we know, the ones this browser offers (EIP-6963), WalletConnect for
+// wallets that aren't in this browser (./walletconnect, loaded only when used),
+// opening StarBox inside a wallet app on phones, and the connect → sign → server check flow.
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { AccountDTO } from '../../shared/api-types';
 import { showAlert, showBanner } from '../ui/feedback';
-import { signIn } from '../api/account';
+import { accountStore, onLogout, signIn } from '../api/account';
 import { requestSignInMessage } from '../api/endpoints';
 import { ApiFailure } from '../api/client';
 import { t } from '../lib/i18n';
@@ -39,6 +40,12 @@ export interface Known {
   rdns: string[];
   /** Opens a page inside the wallet app (phones). */
   deepLink?: (url: string) => string;
+  /**
+   * The wallet app's WalletConnect link (`mobile_link` in the WalletConnect registry, the same one
+   * WalletConnect's own AppKit opens): `<wc>wc?uri=…` asks to connect, `<wc>wc?requestId=…` shows a request.
+   * An app link never takes the player away from StarBox when the app isn't installed.
+   */
+  wc?: string;
   /** Where to get the wallet (computers). */
   download: string;
 }
@@ -51,6 +58,7 @@ export const KNOWN: Known[] = [
     icon: '/assets/logos/metamask.svg',
     rdns: ['io.metamask', 'io.metamask.mobile'],
     deepLink: (url) => `https://metamask.app.link/dapp/${url.replace(/^https?:\/\//, '')}`,
+    wc: 'metamask://',
     download: 'https://metamask.io/download/',
   },
   {
@@ -60,6 +68,7 @@ export const KNOWN: Known[] = [
     icon: '/assets/logos/trustwallet.svg',
     rdns: ['com.trustwallet.app'],
     deepLink: (url) => `https://link.trustwallet.com/open_url?coin_id=20000714&url=${encodeURIComponent(url)}`,
+    wc: 'trust://',
     download: 'https://trustwallet.com/download',
   },
   {
@@ -69,6 +78,7 @@ export const KNOWN: Known[] = [
     icon: '/assets/logos/okx.svg',
     rdns: ['com.okex.wallet'],
     deepLink: (url) => `https://www.okx.com/download?deeplink=${encodeURIComponent(`okx://wallet/dapp/url?dappUrl=${encodeURIComponent(url)}`)}`,
+    wc: 'okex://main/',
     download: 'https://www.okx.com/web3',
   },
   {
@@ -78,6 +88,7 @@ export const KNOWN: Known[] = [
     icon: '/assets/logos/coinbase.svg',
     rdns: ['com.coinbase.wallet'],
     deepLink: (url) => `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(url)}`,
+    // No WalletConnect app link in the registry: phones open StarBox inside the app instead.
     download: 'https://www.coinbase.com/wallet/downloads',
   },
   {
@@ -87,6 +98,7 @@ export const KNOWN: Known[] = [
     icon: '/assets/logos/bitget.svg',
     rdns: ['com.bitget.web3'],
     deepLink: (url) => `https://bkcode.vip?action=dapp&url=${encodeURIComponent(url)}`,
+    wc: 'bitkeep://',
     download: 'https://web3.bitget.com/en/wallet-download',
   },
   {
@@ -95,6 +107,7 @@ export const KNOWN: Known[] = [
     short: 'Binance',
     icon: '/assets/logos/binance.svg',
     rdns: ['com.binance.wallet'],
+    wc: 'bnc://app.binance.com/cedefi/',
     download: 'https://www.binance.com/web3wallet',
   },
 ];
@@ -109,7 +122,10 @@ declare global {
   }
 }
 
-export const isPhone = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+/** Phones and tablets (iPadOS Safari says "Macintosh", but has a touch screen). */
+export const isPhone = () =>
+  typeof navigator !== 'undefined' &&
+  (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 
 /** Which KNOWN wallet an announced wallet is (by rdns, then by name). */
 function knownIdOf(rdns: string, name: string): string | undefined {
@@ -198,13 +214,18 @@ export function detectWallets(waitMs = 300): Promise<Detected[]> {
   });
 }
 
-function utf8Hex(s: string): string {
+export function utf8Hex(s: string): string {
   return '0x' + Array.from(new TextEncoder().encode(s), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function rejected(e: unknown): boolean {
   const code = (e as { code?: number } | null)?.code;
   return code === 4001 || (code === -32603 && /reject|denied|cancel/i.test(String((e as Error).message)));
+}
+
+/** The network StarBox runs on (from the server), for wallets that don't say theirs. */
+export function appChainId(): number {
+  return accountStore.getSnapshot().config?.network.chainId ?? 97;
 }
 
 export type SignInStep = 'connecting' | 'signing' | 'checking';
@@ -221,14 +242,7 @@ export async function signInWithWallet(w: Detected, onStep: (s: SignInStep) => v
   const accounts = (await w.provider.request({ method: 'eth_requestAccounts' })) as string[];
   const address = accounts?.[0];
   if (!address) throw new Error('no account');
-  let chainId = 97;
-  try {
-    const hex = (await w.provider.request({ method: 'eth_chainId' })) as string;
-    const n = Number.parseInt(hex, 16);
-    if (Number.isSafeInteger(n) && n > 0) chainId = n;
-  } catch {
-    /* keep the default */
-  }
+  const chainId = (await chainOf(w.provider)) ?? appChainId();
   const { message } = await requestSignInMessage({ address, chainId });
   onStep('signing');
   const signature = (await w.provider.request({ method: 'personal_sign', params: [utf8Hex(message), address] })) as string;
@@ -239,7 +253,7 @@ export async function signInWithWallet(w: Detected, onStep: (s: SignInStep) => v
 }
 
 export function signInErrorText(e: unknown): string {
-  return rejected(e) ? t('你取消了這次連接。') : e instanceof ApiFailure ? e.message : t('沒有連上錢包，請再試一次。');
+  return isUserRejection(e) ? t('你取消了這次連接。') : e instanceof ApiFailure ? e.message : t('沒有連上錢包，請再試一次。');
 }
 
 // ---------- opening StarBox inside a wallet app ----------
@@ -302,6 +316,120 @@ export async function openInWallet(k: Known, path = window.location.pathname): P
   if (go) window.open(k.download, '_blank', 'noopener');
 }
 
+// ---------- WalletConnect: wallets that aren't in this browser ----------
+// Phones (Safari, Chrome…): the wallet app opens to approve and sign, then the player comes back and
+// stays signed in here. Computers without the extension: a code to scan with the phone's wallet.
+// The library and its screens are in ./walletconnect, loaded only when used. The session is kept by
+// the library; WC_KEY only says that this browser signed in with one, so it is worth restoring.
+
+const WC_KEY = 'starbox.wc';
+
+export interface WalletConnectMemo {
+  /** KNOWN id of the wallet app. */
+  wallet: string;
+  address: string;
+}
+
+/** Phones: wallets with a WalletConnect app link. Computers: any of them (scanned with the phone). */
+export function canUseWalletConnect(k: Known): boolean {
+  return isPhone() ? !!k.wc : true;
+}
+
+export function rememberedWalletConnect(): WalletConnectMemo | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(WC_KEY) ?? 'null') as Partial<WalletConnectMemo> | null;
+    return v && typeof v.wallet === 'string' && typeof v.address === 'string' ? { wallet: v.wallet, address: v.address } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberWalletConnect(m: WalletConnectMemo | null): void {
+  try {
+    if (m) localStorage.setItem(WC_KEY, JSON.stringify(m));
+    else localStorage.removeItem(WC_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
+export const loadWalletConnect = () => import('./walletconnect');
+
+/** Sign in through WalletConnect (shows its own sheet). Throws like signInWithWallet. */
+export async function signInWithWalletConnect(k: Known, onStep: (s: SignInStep) => void): Promise<AccountDTO> {
+  onStep('connecting');
+  const wc = await loadWalletConnect();
+  return wc.signInWithWalletConnect(k, onStep);
+}
+
+/** Connect the signed-in wallet again through WalletConnect (e.g. to deposit). Throws WalletIssue('other-account') for another account. */
+export async function connectWalletConnect(k: Known, address: string): Promise<void> {
+  const wc = await loadWalletConnect();
+  await wc.connectWalletConnect(k, address);
+}
+
+/** The remembered WalletConnect session, if it holds `want` (other = it holds another account). */
+async function walletConnectFor(want: string): Promise<{ wallet: Detected | null; other: boolean }> {
+  if (!rememberedWalletConnect()) return { wallet: null, other: false };
+  try {
+    const w = await (await loadWalletConnect()).restoreWalletConnect();
+    if (!w) return { wallet: null, other: false };
+    const accounts = await w.provider.request({ method: 'eth_accounts' });
+    if (hasAccount(accounts, want)) return { wallet: w, other: false };
+    return { wallet: null, other: Array.isArray(accounts) && accounts.length > 0 };
+  } catch {
+    return { wallet: null, other: false };
+  }
+}
+
+/** Logout: end the WalletConnect session too. */
+async function endWalletConnect(): Promise<void> {
+  if (!rememberedWalletConnect()) return;
+  rememberWalletConnect(null);
+  try {
+    await (await loadWalletConnect()).disconnectWalletConnect();
+  } catch {
+    /* the wallet drops it on its own later */
+  }
+}
+
+if (typeof window !== 'undefined') {
+  onLogout(endWalletConnect);
+  // Signed in with WalletConnect before: reconnect once the page is idle, so a deposit finds the wallet right away.
+  if (rememberedWalletConnect()) {
+    const restore = () => void loadWalletConnect().then((wc) => wc.restoreWalletConnect()).catch(() => {});
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(restore, { timeout: 5000 });
+    else window.setTimeout(restore, 2000);
+  }
+}
+
+/** 「打開 MetaMask」 while a WalletConnect request waits in the wallet app (phones). */
+export interface WalletAppPrompt {
+  name: string;
+  open: () => void;
+}
+
+let appPrompt: WalletAppPrompt | null = null;
+const appPromptListeners = new Set<() => void>();
+
+export function setWalletAppPrompt(p: WalletAppPrompt | null): void {
+  appPrompt = p;
+  for (const l of [...appPromptListeners]) l();
+}
+
+export function useWalletAppPrompt(): WalletAppPrompt | null {
+  return useSyncExternalStore(
+    (l) => {
+      appPromptListeners.add(l);
+      return () => {
+        appPromptListeners.delete(l);
+      };
+    },
+    () => appPrompt,
+    () => appPrompt,
+  );
+}
+
 // ---------- money: the signed-in wallet in this browser, its network, token transfers ----------
 // Used by 儲值 (deposit = a token transfer from the signed-in wallet to the deposit address).
 
@@ -354,9 +482,9 @@ function errorCode(e: unknown): number | undefined {
   return typeof c === 'number' ? c : undefined;
 }
 
-/** The player declined in the wallet (closed the request). */
+/** The player declined in the wallet (closed the request). 5000 = declined, as WalletConnect reports it. */
 export function isUserRejection(e: unknown): boolean {
-  if (rejected(e) || (e as { data?: { originalError?: { code?: unknown } } } | null)?.data?.originalError?.code === 4001) return true;
+  if (rejected(e) || errorCode(e) === 5000 || (e as { data?: { originalError?: { code?: unknown } } } | null)?.data?.originalError?.code === 4001) return true;
   return /user (rejected|denied|cancel)|rejected by user|request rejected|cancell?ed by user/i.test(String((e as Error | null)?.message ?? ''));
 }
 
@@ -370,14 +498,14 @@ function hasAccount(accounts: unknown, want: string): boolean {
 }
 
 /**
- * The wallet in this browser that holds `address`. Wallets already connected to StarBox answer
- * quietly; otherwise each wallet is asked to connect (the one used to sign in first).
+ * The wallet that holds `address`: one in this browser, or the WalletConnect session this browser
+ * signed in with. Wallets already connected to StarBox answer quietly; otherwise each wallet in the
+ * browser is asked to connect (the one used to sign in first).
  * Throws WalletIssue ('no-wallet' | 'other-account' | 'busy') or the wallet's own error (declined).
  */
 export async function findProviderFor(address: string): Promise<Detected> {
   const want = address.toLowerCase();
-  const wallets = await detectWallets();
-  if (wallets.length === 0) throw new WalletIssue('no-wallet');
+  const [wallets, wc] = await Promise.all([detectWallets(), walletConnectFor(want)]);
   for (const w of wallets) {
     try {
       if (hasAccount(await w.provider.request({ method: 'eth_accounts' }), want)) return w;
@@ -385,10 +513,12 @@ export async function findProviderFor(address: string): Promise<Detected> {
       /* locked, or won't answer without asking */
     }
   }
+  if (wc.wallet) return wc.wallet;
+  if (wallets.length === 0) throw new WalletIssue(wc.other ? 'other-account' : 'no-wallet');
   const last = lastWallet();
   const first = (w: Detected) => (last && (w.known === last || w.id === last) ? 1 : 0);
   const ordered = [...wallets].sort((a, b) => first(b) - first(a));
-  let other = false;
+  let other = wc.other;
   let failure: unknown = null;
   for (const w of ordered) {
     try {
@@ -430,7 +560,7 @@ const ADD_CHAIN: Record<number, AddChainParams> = {
   },
 };
 
-async function chainOf(p: Eip1193): Promise<number | null> {
+export async function chainOf(p: Eip1193): Promise<number | null> {
   try {
     const v = await p.request({ method: 'eth_chainId' });
     const n = typeof v === 'string' ? Number.parseInt(v, 16) : typeof v === 'number' ? v : NaN;
