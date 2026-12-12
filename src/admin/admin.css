@@ -239,8 +239,40 @@
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   padding: 4px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The lens under the current page; follows the finger while dragging (src/admin/App.tsx TabBar). */
+.adm-tab-lens {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 6);
+  border-radius: var(--r-capsule);
+  background: var(--fill-3);
+  transform: translateX(calc(var(--lens-x, 0) * 100%)) scale(var(--lens-s, 1));
+  transition:
+    transform var(--spring-snappy-ms) var(--spring-snappy),
+    background-color 200ms ease,
+    box-shadow 200ms ease;
+  pointer-events: none;
+}
+.adm-tabs[data-dragging] .adm-tab-lens {
+  --lens-s: 1.12;
+  transition:
+    transform 70ms linear,
+    background-color 200ms ease;
+  background: var(--glass-fill-strong);
+  box-shadow:
+    inset 0 0 0 0.5px var(--glass-rim),
+    inset 0 1px 1px var(--glass-specular),
+    0 4px 14px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
 }
 .adm-tab {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -255,7 +287,6 @@
 }
 .adm-tab[aria-current="page"] {
   color: var(--tint);
-  background: var(--fill-3);
 }
 .adm-tab .adm-badge-dot {
   position: absolute;

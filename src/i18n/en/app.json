@@ -562,5 +562,8 @@
   "登出": "Sign out",
   "Google 帳號": "Google account",
   "想從錢包儲值或提領，請改用錢包登入。": "To deposit or withdraw from a wallet, sign in with the wallet instead.",
-  "訪客的進度只存在這台裝置。登入後，換手機也能接著玩。": "As a guest, your progress lives on this device only. Sign in to continue on any phone."
+  "訪客的進度只存在這台裝置。登入後，換手機也能接著玩。": "As a guest, your progress lives on this device only. Sign in to continue on any phone.",
+  "畫面沒有載入成功": "This screen didn't load",
+  "可能是網站剛更新，重新整理一下就好。": "The site may have just been updated. Refreshing should fix it.",
+  "重新整理": "Refresh"
 }
