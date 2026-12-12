@@ -26,14 +26,15 @@ import { enforce } from './ratelimit';
 import { viemChain } from './money/chain';
 import { moneyAllowed, moneySettings } from './money/config';
 import type { MoneyCtx } from './money/deposits';
+import { addWithdrawAddress, ensureDepositAddress, listWithdrawAddresses, personalAddressesOn, removeWithdrawAddress } from './money/addresses';
 import { checkPendingReports, isTxHash, listDeposits, reportDeposit } from './money/deposits';
 import { moneyReport } from './money/report';
-import { approveWithdrawal, cancelWithdrawal, listWithdrawals, rejectWithdrawal, requestWithdrawal } from './money/withdrawals';
+import { approveWithdrawal, cancelWithdrawal, listWithdrawals, rejectWithdrawal, requestWithdrawal, wagerDueCents } from './money/withdrawals';
 import { telegramClient } from './notify/telegram';
 import { telegramWebhook } from './notify/webhook';
 import { usdt } from './util';
 import { activeRounds, advanceRound, settleDue, startRound, waitRound } from './rounds';
-import { createGuestSession, findSession, renewSession, requireAccount } from './session';
+import { clientIp, createGuestSession, findSession, renewSession, requireAccount } from './session';
 import { claimFaucet, listLedger } from './wallet';
 
 /** crashMultAt / crashMsFor from the crash engine module, once it exports them. */
@@ -102,6 +103,14 @@ function moneyCtx(c: C): MoneyCtx {
 async function balanceCents(db: D1Database, accountId: string): Promise<number> {
   const r = await db.prepare(`SELECT balance_cents FROM accounts WHERE id = ?`).bind(accountId).first<{ balance_cents: number }>();
   return r?.balance_cents ?? 0;
+}
+
+/** A player's own money setting change, for the operator's audit log (/admin › 系統). */
+async function playerAudit(c: C, accountId: string, action: string, detail: Record<string, unknown>): Promise<void> {
+  await c.env.DB.prepare(`INSERT INTO audit_logs (actor, action, detail_json, ip, created_at) VALUES ('player', ?, ?, ?, ?)`)
+    .bind(action, JSON.stringify({ account: accountId, ...detail }), clientIp(c), c.var.deps.now())
+    .run()
+    .catch((e) => console.error('[money] audit', e instanceof Error ? e.message : e));
 }
 
 async function limitRounds(c: C, accountId: string): Promise<void> {
@@ -292,27 +301,52 @@ export function createApp(overrides: Partial<Deps> = {}) {
     const account = await requireAccount(c);
     const m = moneyCtx(c);
     await enforce(c.env.DB, 'money-read', account.id, LIMITS.moneyReads, m.now(), MSG.rateLimited);
-    const allowed = account.kind === 'wallet' && moneyAllowed(m.settings, account.address);
+    const allowed = moneyAllowed(m.settings, account);
     // A chain hiccup must not break the list; the cron checks again.
     if (allowed) await checkPendingReports(m, account.id).catch((e) => console.error('[money] pending', e));
-    const [{ deposits, pending }, withdrawals, cents] = await Promise.all([
+    const depositAddress = allowed && personalAddressesOn(m) ? await ensureDepositAddress(m, account.id) : null;
+    const [{ deposits, pending }, withdrawals, cents, withdrawAddresses, due] = await Promise.all([
       listDeposits(m, account.id),
       listWithdrawals(m, account.id),
       balanceCents(c.env.DB, account.id),
+      listWithdrawAddresses(m, account),
+      wagerDueCents(m, account.id),
     ]);
-    return c.json({ ok: true, allowed, balance: usdt(cents), deposits, pending, withdrawals });
+    return c.json({ ok: true, allowed, balance: usdt(cents), deposits, pending, withdrawals, depositAddress, withdrawAddresses, wagerDue: usdt(due) });
   });
 
   app.post('/wallet/deposits', async (c) => {
     enforceGeo(c);
     const account = await requireAccount(c);
     const m = moneyCtx(c);
-    if (account.kind !== 'wallet' || !moneyAllowed(m.settings, account.address)) fail(403, 'FORBIDDEN', MSG.moneyWallet);
+    if (!moneyAllowed(m.settings, account)) fail(403, 'FORBIDDEN', MSG.moneyAccount);
     const body = await readBody(c);
     if (!isTxHash(body.txHash)) fail(400, 'BAD_INPUT', '這筆轉帳的編號不正確。');
     await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
     const r = await reportDeposit(m, account.id, body.txHash);
     return c.json({ ok: true, status: r.status, credited: r.credited, balance: usdt(await balanceCents(c.env.DB, account.id)) });
+  });
+
+  app.post('/wallet/withdraw-addresses', async (c) => {
+    const account = await requireAccount(c);
+    const m = moneyCtx(c);
+    if (!moneyAllowed(m.settings, account)) fail(403, 'FORBIDDEN', MSG.moneyAccount);
+    const body = await readBody(c);
+    await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
+    const added = await addWithdrawAddress(m, account, body.address, body.label, c.env.HOT_WALLET_ADDRESS);
+    // The owner is told in Telegram by the cron (notify/jobs.ts).
+    if (added) await playerAudit(c, account.id, 'withdraw_address_add', { address: added });
+    return c.json({ ok: true, addresses: await listWithdrawAddresses(m, account) });
+  });
+
+  app.post('/wallet/withdraw-addresses/remove', async (c) => {
+    const account = await requireAccount(c);
+    const m = moneyCtx(c);
+    const body = await readBody(c);
+    await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
+    const removed = await removeWithdrawAddress(m, account, body.address);
+    await playerAudit(c, account.id, 'withdraw_address_remove', { address: removed });
+    return c.json({ ok: true, addresses: await listWithdrawAddresses(m, account) });
   });
 
   app.post('/wallet/withdrawals', async (c) => {
@@ -321,7 +355,7 @@ export function createApp(overrides: Partial<Deps> = {}) {
     const m = moneyCtx(c);
     const body = await readBody(c);
     await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
-    const r = await requestWithdrawal(m, account, body.token, body.amount);
+    const r = await requestWithdrawal(m, account, body.token, body.amount, body.toAddress, c.env.HOT_WALLET_ADDRESS);
     return c.json({ ok: true, withdrawal: r.withdrawal, balance: usdt(r.balanceCents) });
   });
 

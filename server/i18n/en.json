@@ -121,5 +121,16 @@
   "請選擇暫停多久。": "Please choose how long to take a break.",
   "這個牌桌已經換新，請重新整理頁面。": "This table has been updated. Please refresh the page.",
   "Google 登入沒有通過確認，請再試一次。": "Google sign-in couldn't be confirmed. Please try again.",
-  "這個 Google 帳號沒有管理權限。": "This Google account can't manage the site."
+  "這個 Google 帳號沒有管理權限。": "This Google account can't manage the site.",
+  "請先用錢包或 Google 登入，才能儲值或提領。": "Sign in with a wallet or Google first to deposit or withdraw.",
+  "地址格式不正確，請確認是 0x 開頭的 BNB Smart Chain 地址。": "That address isn't valid. Please check it's a BNB Smart Chain address starting with 0x.",
+  "這是你登入的錢包，不用另外新增，可以直接提領。": "That's the wallet you signed in with. You can already withdraw to it.",
+  "這是星匣自己的地址，不能用來提領。": "That's a StarBox address and can't be used for withdrawals.",
+  "最多只能存 {max} 個提領地址，請先移除不用的。": "You can save up to {max} withdrawal addresses. Remove one you no longer use first.",
+  "你登入的錢包不能移除。": "The wallet you signed in with can't be removed.",
+  "找不到這個提領地址。": "We couldn't find that withdrawal address.",
+  "請選擇要提領到哪個地址。": "Please choose where to withdraw to.",
+  "這個地址不在你的提領地址裡，請先新增。": "That address isn't in your withdrawal addresses. Add it first.",
+  "這個新地址還要等 {minutes} 分鐘才能使用。": "This new address can be used in {minutes} min.",
+  "儲值的錢要先下注滿 {due} USDT 才能提領。": "Play through {due} USDT more of your deposits before withdrawing."
 }

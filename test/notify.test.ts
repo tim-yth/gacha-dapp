@@ -58,6 +58,9 @@ class FakeChain implements ChainClient {
   async transfersTo() {
     return [];
   }
+  async transfersToAny() {
+    return [];
+  }
   async tokenBalance(token: `0x${string}`, owner: `0x${string}`) {
     return this.balances.get(this.key(token, owner)) ?? 0n;
   }
@@ -139,6 +142,7 @@ const ENV = {
   MONEY_AUTO_WITHDRAW_MAX: '50',
   MONEY_DAILY_WITHDRAW_MAX: '80',
   HOT_WALLET_ADDRESS: HOT,
+  DEPOSIT_ROLLOVER: '0',
   NOTIFY: 'on',
   TELEGRAM_OWNER_ID: OWNER,
   TELEGRAM_BOT_TOKEN: TOKEN,
@@ -496,5 +500,26 @@ describe('daily summary and switches', () => {
     expect((await off.post('/api/telegram/webhook', command('/status'), { 'x-telegram-bot-api-secret-token': SECRET })).status).toBe(404);
     const noSecret = new TestClient(h.app, { ...h.env, TELEGRAM_WEBHOOK_SECRET: undefined }, '10.77.0.2');
     expect((await noSecret.post('/api/telegram/webhook', command('/status'), { 'x-telegram-bot-api-secret-token': '' })).status).toBe(404);
+  });
+});
+
+describe('withdrawal addresses', () => {
+  it('tells the owner once when a player adds one, with when it becomes usable', async () => {
+    h.clock.now += 61_000;
+    const { p } = await walletClient(carol);
+    const dest = '0x8888888888888888888888888888888888888888';
+    const r = await p.post('/api/wallet/withdraw-addresses', { address: dest, label: '<交易所>' });
+    expect(r.status).toBe(200);
+    let mark = tg.sent.length;
+    await notify();
+    const sent = tg.since(mark, '玩家新增了提領地址');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toContain(`地址 <a href="https://testnet.bscscan.com/address/${dest}">${short(dest)}</a>（&lt;交易所&gt;）`);
+    expect(sent[0].text).toContain(`錢包 <a href="https://testnet.bscscan.com/address/${carol.address}">`);
+    expect(sent[0].text).toContain('起可以提領到這個地址');
+    mark = tg.sent.length;
+    h.clock.now += MIN;
+    await notify();
+    expect(tg.since(mark, '玩家新增了提領地址')).toEqual([]);
   });
 });

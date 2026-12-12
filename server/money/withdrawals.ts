@@ -1,6 +1,7 @@
-// Withdrawals: always to the account's own wallet. The balance is taken when the request
-// is made; the money cron worker pays queued withdrawals from the hot wallet, one at a
-// time, and refunds the ones that fail.
+// Withdrawals: to a wallet account's own wallet, or to a saved withdrawal address that is
+// usable by now (addresses.ts). Deposits must be staked DEPOSIT_ROLLOVER times first
+// (accounts.wager_due_cents). The balance is taken when the request is made; the money cron
+// worker pays queued withdrawals from the hot wallet, one at a time, and refunds the ones that fail.
 //
 // Paying never happens twice: a withdrawal is signed (nonce fixed) and the signed
 // transaction stored before it is broadcast, so a retry only re-sends the same
@@ -8,9 +9,11 @@
 import type { Hex } from 'viem';
 import type { WithdrawalDTO, WithdrawalStatus } from '../../shared/api-types';
 import { abortIf, batchFailure, ledgerInsert } from '../db';
-import { fail } from '../errors';
+import { fail, MSG } from '../errors';
 import { newId, usdt } from '../util';
 import { centsToRaw, moneyAllowed, tokenByAddress, tokenBySymbol } from './config';
+import type { AccountRef } from './addresses';
+import { withdrawTarget } from './addresses';
 import type { MoneyCtx } from './deposits';
 
 export interface WithdrawalRow {
@@ -87,15 +90,34 @@ export function parseAmountCents(raw: unknown): number {
   return cents;
 }
 
+/** 123456 → 「1,234.56」 (same as rounds.ts). */
+function money(cents: number): string {
+  return (cents / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+/** Still to stake before withdrawing (0 when DEPOSIT_ROLLOVER is off). */
+export async function wagerDueCents(m: MoneyCtx, accountId: string): Promise<number> {
+  if (!(m.settings.rollover > 0)) return 0;
+  const r = await m.db.prepare(`SELECT wager_due_cents FROM accounts WHERE id = ?`).bind(accountId).first<{ wager_due_cents: number }>();
+  return Math.max(0, r?.wager_due_cents ?? 0);
+}
+
+function failWagerDue(due: number): never {
+  fail(400, 'LIMIT', '儲值的錢要先下注滿 {due} USDT 才能提領。', { wagerDue: usdt(due) }, { due: money(due) });
+}
+
 export async function requestWithdrawal(
-  m: MoneyCtx, account: { id: string; address: string | null; kind: string }, rawToken: unknown, rawAmount: unknown,
+  m: MoneyCtx, account: AccountRef, rawToken: unknown, rawAmount: unknown, rawTo?: unknown, hotAddress?: string | null,
 ): Promise<{ withdrawal: WithdrawalDTO; balanceCents: number }> {
   const s = m.settings;
-  if (account.kind !== 'wallet' || !moneyAllowed(s, account.address)) fail(403, 'FORBIDDEN', '請先用錢包登入，才能提領到你的錢包。');
+  if (!moneyAllowed(s, account)) fail(403, 'FORBIDDEN', MSG.moneyAccount);
   const token = tokenBySymbol(s, rawToken);
   if (!token) fail(400, 'BAD_INPUT', '請選擇要提領的幣。');
   const cents = parseAmountCents(rawAmount);
   if (cents < s.minWithdrawCents) fail(400, 'LIMIT', '每次最少提領 {amount} USDT。', undefined, { amount: usdt(s.minWithdrawCents).toFixed(2) });
+  const toAddress = await withdrawTarget(m, account, rawTo, hotAddress);
+  const due = await wagerDueCents(m, account.id);
+  if (due > 0) failWagerDue(due);
   const now = m.now();
   const daily = await dailyTotal(m.db, account.id, now);
   let status: WithdrawalStatus = 'queued';
@@ -105,20 +127,25 @@ export async function requestWithdrawal(
   const id = newId(now);
   const raw = centsToRaw(cents, token.decimals);
   try {
+    // A deposit credited since the check above can't slip past the rollover (guard in the same batch).
+    const guard = s.rollover > 0 ? [abortIf(m.db, `EXISTS (SELECT 1 FROM accounts WHERE id = ? AND wager_due_cents > 0)`, account.id)] : [];
     const results = await m.db.batch([
+      ...guard,
       m.db.prepare(`UPDATE accounts SET balance_cents = balance_cents - ? WHERE id = ? RETURNING balance_cents`).bind(cents, account.id),
       m.db
         .prepare(
           `INSERT INTO withdrawals (id, account_id, chain_id, token, token_address, to_address, amount_cents, amount_raw, status, reason,
              created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .bind(id, account.id, s.chainId, token.symbol, token.address, account.address, cents, raw.toString(), status, reason, now, now),
+        .bind(id, account.id, s.chainId, token.symbol, token.address, toAddress, cents, raw.toString(), status, reason, now, now),
       ledgerInsert(m.db, account.id, 'withdraw', -cents, id, now),
     ]);
-    const balanceCents = (results[0].results[0] as { balance_cents: number }).balance_cents;
+    const balanceCents = (results[guard.length].results[0] as { balance_cents: number }).balance_cents;
     return { withdrawal: withdrawalDto((await loadWithdrawal(m.db, id))!), balanceCents };
   } catch (e) {
-    if (batchFailure(e) === 'funds') fail(402, 'INSUFFICIENT_FUNDS', '餘額不夠提領這個金額。');
+    const why = batchFailure(e);
+    if (why === 'funds') fail(402, 'INSUFFICIENT_FUNDS', '餘額不夠提領這個金額。');
+    if (why === 'guard') failWagerDue(Math.max(1, await wagerDueCents(m, account.id)));
     throw e;
   }
 }

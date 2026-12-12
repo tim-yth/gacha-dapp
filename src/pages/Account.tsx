@@ -130,7 +130,7 @@ export default function Account() {
 
       <List>
         {kind === 'google' ? (
-          <Section header={t('登入')} footer={t('想從錢包儲值或提領，請改用錢包登入。')}>
+          <Section header={t('登入')} footer={money ? t('Google 帳號也能儲值和提領：儲值有你自己的專屬地址，提領可以轉到你新增的地址。') : undefined}>
             <Row leading={<GoogleLogo size={22} />} leadingSize={30} title={t('Google 帳號')} detail={account?.email ?? undefined} />
             <Row icon="logout" iconColor="var(--sys-red)" title={t('登出')} tone="destructive" onClick={() => void signOut()} />
           </Section>

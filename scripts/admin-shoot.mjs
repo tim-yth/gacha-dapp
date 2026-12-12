@@ -1,5 +1,6 @@
-// Screenshots of every dashboard page (dark), computer and phone sizes.
-// node scripts/admin-shoot.mjs [baseUrl] [outDir] [adminKey]
+// Screenshots of every dashboard page, computer and phone sizes, against the local dev server
+// (npm run dev; the dev build signs in with the admin key instead of Google, see src/admin/firebase.ts).
+// node scripts/admin-shoot.mjs [baseUrl] [outDir] [adminKey]     THEME=light|dark (default dark)
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 
@@ -8,6 +9,7 @@ const OUT = process.argv[3] ?? '/tmp/admin-shots';
 const KEY = process.argv[4] ?? 'admin-local-key-1234567890';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
+const THEME = process.env.THEME === 'light' ? 'light' : 'dark';
 
 const PAGES = [
   ['overview', '/admin'],
@@ -31,7 +33,7 @@ for (const [label, size] of [
     deviceScaleFactor: size.deviceScaleFactor,
     isMobile: size.isMobile,
     hasTouch: size.hasTouch,
-    colorScheme: 'dark',
+    colorScheme: THEME,
     locale: 'zh-TW',
     timezoneId: 'Asia/Taipei',
   });
@@ -40,15 +42,16 @@ for (const [label, size] of [
   page.on('console', (m) => m.type() === 'error' && errors.push(`${label} console: ${m.text()}`));
   if (!only || only.includes('login')) {
     await page.goto(`${BASE}/admin`);
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: `${OUT}/${label}-login.png` });
-    await page.fill('input[type=password]', 'wrong-key-for-screenshot');
-    await page.click('button[type=submit]');
+    await page.evaluate((t) => localStorage.setItem('starbox:admin-theme', t), THEME);
+    await page.goto(`${BASE}/admin`);
     await page.waitForTimeout(900);
-    await page.screenshot({ path: `${OUT}/${label}-login-wrong.png` });
+    await page.screenshot({ path: `${OUT}/${THEME}-${label}-login.png` });
   }
   await page.goto(`${BASE}/admin`);
-  await page.evaluate((k) => sessionStorage.setItem('starbox:admin-key', k), KEY);
+  await page.evaluate(([k, t]) => {
+    localStorage.setItem('starbox:admin-dev-key', k);
+    localStorage.setItem('starbox:admin-theme', t);
+  }, [KEY, THEME]);
   for (const [name, path] of PAGES) {
     if (only && !only.includes(name)) continue;
     if (path) await page.goto(`${BASE}${path}`);
@@ -60,7 +63,7 @@ for (const [label, size] of [
     }
     await page.waitForSelector('.adm-stack, .adm-card', { timeout: 20_000 }).catch(() => undefined);
     await page.waitForTimeout(900);
-    await page.screenshot({ path: `${OUT}/${label}-${name}.png`, fullPage: true });
+    await page.screenshot({ path: `${OUT}/${THEME}-${label}-${name}.png`, fullPage: true });
   }
   await ctx.close();
 }

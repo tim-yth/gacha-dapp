@@ -1,6 +1,6 @@
-// 儲值／提領 shared pieces: the money data of the signed-in wallet (GET /api/wallet/money),
+// 儲值／提領 shared pieces: the money data of the signed-in account (wallet or Google; GET /api/wallet/money),
 // the deposit flow (wallet → sent → confirmed) that keeps tracking after the sheet closes,
-// status wording, explorer links and the "sign in with a wallet first" panel.
+// status wording, explorer links and the "sign in first" panel.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type { MoneyConfigDTO, MoneyResponse, MoneyTokenDTO, WithdrawalDTO, WithdrawalStatus } from '../../shared/api-types';
@@ -16,6 +16,7 @@ import { bumpData, useResource } from '../lib/data';
 import { fmtMoney, intlLocale } from '../lib/format';
 import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
+import { GoogleButton } from './GoogleButton';
 import { ensureChain, findProviderFor, isUserRejection, sendTokenTransfer, WalletIssue } from './wallets';
 import './money.css';
 import { t } from '../lib/i18n';
@@ -84,7 +85,10 @@ async function loadMoney(signal: AbortSignal): Promise<MoneyResponse> {
   } catch (e) {
     // Not allowed (guest, or not on the allow list) reads like a normal answer.
     if (e instanceof ApiFailure && e.code === 'FORBIDDEN') {
-      return { ok: true, allowed: false, balance: accountStore.getSnapshot().account?.balance ?? 0, deposits: [], pending: [], withdrawals: [] };
+      return {
+        ok: true, allowed: false, balance: accountStore.getSnapshot().account?.balance ?? 0, deposits: [], pending: [], withdrawals: [],
+        depositAddress: null, withdrawAddresses: [], wagerDue: 0,
+      };
     }
     throw e;
   }
@@ -97,7 +101,7 @@ function publishMoney(m: MoneyResponse): void {
   for (const l of [...moneyListeners]) l(m);
 }
 
-/** off: money is turned off · guest: sign in with a wallet first · blocked: this wallet may not use money. */
+/** off: money is turned off · guest: sign in (wallet or Google) first · blocked: this account may not use money. */
 export type MoneyGate = 'off' | 'loading' | 'guest' | 'blocked' | 'error' | 'ready';
 
 export interface MoneyState {
@@ -113,8 +117,8 @@ export interface MoneyState {
 export function useMoney(enabled: boolean): MoneyState {
   const { status, account, config } = useAccount();
   const money = config?.money ?? null;
-  const wallet = account?.kind === 'wallet' && !!account.address;
-  const res = useResource(enabled && money && wallet ? 'wallet/money' : null, loadMoney);
+  const signedIn = (account?.kind === 'wallet' && !!account.address) || account?.kind === 'google';
+  const res = useResource(enabled && money && signedIn ? 'wallet/money' : null, loadMoney);
   const { mutate } = res;
   useEffect(() => {
     if (!enabled) return;
@@ -130,7 +134,7 @@ export function useMoney(enabled: boolean): MoneyState {
       ? status === 'error'
         ? 'error'
         : 'loading'
-      : !wallet
+      : !signedIn
         ? 'guest'
         : res.data
           ? res.data.allowed
@@ -220,6 +224,8 @@ export interface DepositRequest {
   money: MoneyConfigDTO;
   token: MoneyTokenDTO;
   amount: number;
+  /** Where the coins go: the account's own deposit address when there is one, else the shared one. */
+  to: string;
 }
 
 /** Ask the wallet to send the deposit, then follow it until it is credited. Throws when nothing was sent. */
@@ -233,7 +239,7 @@ export async function startDeposit(req: DepositRequest): Promise<void> {
   try {
     const w = await findProviderFor(req.address);
     await ensureChain(w.provider, req.money.chainId);
-    const hash = await sendTokenTransfer(w.provider, req.address, req.token, req.money.depositAddress, req.amount, () => {
+    const hash = await sendTokenTransfer(w.provider, req.address, req.token, req.to, req.amount, () => {
       if (mine()) setFlow({ ...base, step: 'confirm' });
     });
     const sent: DepositFlow = { ...base, hash, step: 'sent' };
@@ -436,21 +442,24 @@ export function MoneyNotice({ state, purpose, onSignIn }: { state: MoneyState; p
         <MoneyHero
           icon="wallet"
           color="var(--tint)"
-          title={t('用錢包登入後就能{verb}', { verb })}
+          title={t('登入後就能{verb}', { verb })}
           text={
             purpose === 'deposit'
-              ? t('登入後可以把錢包裡的 {names} 存進星匣，之後也能提領回同一個錢包。登入只要簽名確認，不會花任何費用。', { names })
-              : t('提領會直接轉到你登入的錢包。登入只要簽名確認，不會花任何費用。')
+              ? t('用 Google 或錢包登入後，你會有一個自己的儲值地址，從交易所或任何錢包轉 {names} 進來就會加到餘額。', { names })
+              : t('用 Google 或錢包登入後，就能把餘額提領到你自己的錢包。登入不會花任何費用。')
           }
         >
-          <Button size="large" full icon="wallet" onClick={onSignIn}>
-            {t('用錢包登入')}
-          </Button>
+          <div className="money-signin">
+            <GoogleButton />
+            <Button size="large" full tone="gray" icon="wallet" onClick={onSignIn}>
+              {t('用錢包登入')}
+            </Button>
+          </div>
         </MoneyHero>
       );
     case 'blocked':
       return (
-        <MoneyHero icon="lock" color="var(--sys-gray)" title={t('這個錢包還不能{verb}', { verb })} text={t('儲值和提領目前只開放給部分錢包，開放後就能使用。')}>
+        <MoneyHero icon="lock" color="var(--sys-gray)" title={t('這個帳號還不能{verb}', { verb })} text={t('儲值和提領目前只開放給部分帳號，開放後就能使用。')}>
           <Button tone="gray" icon="wallet" onClick={onSignIn}>
             {t('換一個錢包登入')}
           </Button>

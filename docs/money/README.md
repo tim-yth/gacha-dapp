@@ -1,11 +1,11 @@
 # 星匣 · 鏈上儲值與提領
 
-程式在 `server/money/`、`worker/money-cron.ts`、`migrations/0004_money.sql`；測試在 `test/money.test.ts`（假鏈，15 項）。Telegram 通知與一鍵核准見下面「Telegram 通知與一鍵核准」。
+程式在 `server/money/`、`worker/money-cron.ts`、`migrations/0004_money.sql`；測試在 `test/money.test.ts`（假鏈，24 項）。Telegram 通知與一鍵核准見下面「Telegram 通知與一鍵核准」。
 
 ## 怎麼運作
 
 **儲值**
-1. 玩家用錢包登入後，在「儲值」選幣和金額，錢包送出一筆轉帳：從他的錢包轉到 `DEPOSIT_ADDRESS`。
+1. 玩家用錢包登入後，在「儲值」選幣和金額，錢包送出一筆轉帳：從他的錢包轉到 `DEPOSIT_ADDRESS`。（另一種：轉到每人專屬儲值地址，錢包和 Google 帳號都能用，見下面。）
 2. App 立刻把交易編號交給伺服器（`POST /api/wallet/deposits`），伺服器查鏈上紀錄，等到 `MONEY_CONFIRMATIONS` 個區塊確認後入帳。
 3. 入帳只看鏈上的「轉出地址」：錢一律記到用那個地址登入的錢包帳號，誰回報都一樣，不會記錯人。
 4. 同一筆轉帳只會入帳一次（資料庫唯一鍵＋同一個交易裡檢查）。
@@ -13,7 +13,7 @@
 6. 從不是錢包帳號的地址轉進來的（例如直接從交易所提幣）記為「unmatched」，不入帳，等人工處理（管理報表看得到）。
 
 **提領**
-1. 只能提到自己登入的那個錢包地址；申請時就先從餘額扣掉。
+1. 提到自己登入的錢包，或提領地址簿裡已生效的地址（見下面「提領地址簿」）；儲值要先下注滿（rollover）；申請時就先從餘額扣掉。
 2. 金額 ≤ `MONEY_AUTO_WITHDRAW_MAX`，而且 24 小時內自動出款累計 ≤ `MONEY_DAILY_WITHDRAW_MAX`：排進自動出款；超過的進「review」，等你核准。
 3. 排程（`gacha-dapp-money` Worker，每分鐘）一次只出一筆：先簽好交易、把簽好的交易和順序號（nonce）存進資料庫，才送出；送出失敗只會重送同一筆，**不會付兩次**。
 4. 上鏈失敗（reverted）、被拒絕、被取消、或交易確定永遠上不了鏈（出款錢包的順序號已被別的交易用掉，且超過 3 分鐘仍沒有收據）：退回餘額（帳本 `withdraw_refund`）。
@@ -22,7 +22,76 @@
 **安全**
 - 出款錢包的私鑰只存在排程 Worker 的加密設定（`HOT_WALLET_KEY`），網站本身沒有。
 - 別的網站送來的寫入請求一律 403；所有金額相關的請求都有每分鐘次數限制。
-- `MONEY_ALLOWLIST` 有填時，只有名單上的錢包能儲值、提領（其他人轉進來的錢記為 unmatched）。
+- `MONEY_ALLOWLIST` 有填時，只有名單上的錢包地址或 Google email 能儲值、提領（其他人轉進來的錢記為 unmatched）。
+
+## Google 帳號出入金、提領地址簿、rollover
+
+程式在 `server/money/addresses.ts`（專屬地址、地址簿）、`deposits.ts`、`withdrawals.ts`；`migrations/0011_personal_deposits.sql`；測試在 `test/money.test.ts`。
+
+**誰可以出入金**：錢包帳號和 Google 帳號（`accounts.kind` = wallet／google）；訪客永遠不行。`MONEY_ALLOWLIST` 有填時，錢包比對地址、Google 比對 email（都轉小寫）。
+
+**每人專屬儲值地址**（`DEPOSIT_FACTORY`、`DEPOSIT_FORWARDER` 都有填才開）
+1. 玩家第一次打開儲值（`GET /api/wallet/money`）時，用 `shared/deposit-address.ts` 算出他的地址（CREATE2，合約還沒部署也能先收錢），存進 `deposit_addresses`，之後永遠是同一個；回傳 `depositAddress`。設定沒填時是 null、`/api/config` 的 `personalAddresses: false`。
+2. 從任何地方轉到這個地址（別的錢包、交易所）都記給**地址的主人**，`deposits.to_address` ＝該地址；共用地址的舊流程不變（`to_address` NULL，只認轉出的錢包帳號）。
+3. 入帳規則和共用地址一樣：`MONEY_CONFIRMATIONS` 個確認、同一筆只入一次、捨去到分；低於 `MONEY_MIN_DEPOSIT` 的記為 unmatched（帳號有記，等人工處理），擋掉灰塵和地址污染。
+4. 兩條路：玩家回報交易編號（`POST /api/wallet/deposits`，誰回報都只記給地址主人），以及排程每分鐘掃描——每種幣一個游標（`chain_cursors` 的 `personal-deposits:<鏈>:<幣>`，第一次發地址時就建立），每次 `eth_getLogs` 最多 200 個地址、每段 500 個區塊。地址很多時（上千）每分鐘的 RPC 次數會跟著變多，到時要改成只掃最近有動靜的地址。
+5. 從專屬地址轉到共用儲值地址的錢（歸集；測試網出款錢包＝共用儲值地址）不算新的儲值，也不會變成不明來源。
+
+**提領地址簿**
+- `POST /api/wallet/withdraw-addresses` `{ address, label? }`：新增（標籤最多 40 字）；`POST /api/wallet/withdraw-addresses/remove` `{ address }`：移除。都回 `{ ok, addresses }`。
+- 新地址要等 `WITHDRAW_ADDRESS_DELAY_MINUTES`（`activeAt`）才能用：被偷登入的人沒辦法馬上加自己的地址把錢領走。移除後再加回來要重新等。新增時寫 `audit_logs`（actor `player`），排程用 Telegram 通知站長。
+- 不能加：格式不對、自己登入的錢包（本來就能用）、星匣自己的地址（共用儲值地址、任何人的專屬儲值地址、出款錢包、幣和儲值合約）；每人最多 10 個。
+- 錢包帳號自己的錢包永遠可用，排在清單第一個（`own: true`，不存表、不能移除）。
+- `POST /api/wallet/withdrawals` 的 `toAddress`：必須是自己的錢包或已生效的地址簿地址；錢包帳號沒給＝自己的錢包，Google 帳號一定要給。其他（自動上限、每日上限、人工核准、一次出一筆）照舊。
+
+**rollover（防洗錢）**
+- 儲值入帳時 `accounts.wager_due_cents += 入帳金額 × DEPOSIT_ROLLOVER`；每次下注（開局、加倍、分牌）扣掉下注額，最低到 0。
+- 還沒下注滿（`wager_due_cents > 0`）就提領：400 `LIMIT`「儲值的錢要先下注滿 {金額} USDT 才能提領。」；`GET /api/wallet/money` 的 `wagerDue` 是還差多少。
+- `DEPOSIT_ROLLOVER = 0`：完全不限制（`wagerDue` 回 0，之前累積的也不算）。測試網的免費額度、faucet 不算儲值，不用下注。
+
+## 每人專屬儲值地址與歸集
+
+程式在 `server/money/sweeps.ts`（歸集）、`sweep-chain.ts`（鏈上呼叫）；合約 `contracts/deposits/StarBoxDeposits.sol`、部署腳本 `scripts/deploy-deposits.mjs`、部署結果 `contracts/deposits/address.json`；`migrations/0012_sweeps.sql`；測試在 `test/sweeps.test.ts`。
+
+**合約**（BSC 測試網 97，2026-12-12 部署）
+- `StarBoxDepositFactory` `0x4D5Be75e8aF1b38064cc205cBaF7da5ecB734be3`（`DEPOSIT_FACTORY`）：用 CREATE2 為每個帳號部署一個極小的轉發合約（EIP-1167 clone），地址＝`addressOf(depositSalt(帳號))`，和 `shared/deposit-address.ts` 的 `depositAddressFor` 一致。地址在部署前就能收錢；第一次歸集時才部署。
+- `StarBoxDepositForwarder` `0x9B378bF23e1463B350f3C828126b8f71A768dF90`（`DEPOSIT_FORWARDER`）：每個 clone 的實作，只聽 factory 的話，只能把**整筆餘額**轉到 `sweepTo`。
+- `sweep(salts, tokens)`：對每個地址、每種幣，有餘額就轉到 `sweepTo`（出款錢包 `0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B`），發 `Swept` 事件；餘額 0 跳過。`sweepNative(salts)` 處理誤轉進來的 BNB（目前只能手動呼叫）。只有 owner（歸集錢包）能呼叫；`setSweepTo`、`transferOwnership` 也只有 owner。
+
+**錢包分工**（三把金鑰都只在排程 Worker，網站永遠沒有）
+| 錢包 | 地址（測試網） | 金鑰 | 用途 |
+|---|---|---|---|
+| 出款錢包 | `0x5200eEe9…F61B` | `HOT_WALLET_KEY` | 付提領；也是共用儲值地址與 `sweepTo` |
+| 歸集錢包 | `0x9162e4F7…c79e` | `SWEEP_KEY`（本機 `~/.config/gacha-dapp/testnet-sweeper.key`） | factory owner，只送 `sweep`，身上只放手續費 BNB |
+| 上鏈錢包 | （見 docs/anchor） | `ANCHOR_KEY` | 種子承諾與牌局上鏈 |
+
+歸集錢包只能把錢送到 `sweepTo`，金鑰外洩最多被拿去付手續費，拿不走玩家的錢。歸集錢包和出款錢包分開，nonce 不會互相卡住。
+
+**流程**（排程 Worker 每分鐘，自己的 lease `sweep-cron`，最多 25 秒；出錯只記 log，不影響入帳、出款、上鏈、通知、卡片賣回）
+1. 找已入帳（`deposits.status = credited`）、`to_address` 是專屬地址、還沒歸集（`swept_at`、`sweep_id` 都是 NULL）的儲值；共用地址的儲值直接標 `swept_at`（錢本來就在出款錢包）。
+2. 按（地址, 幣）用鏈上 `balanceOf` 確認：有餘額才放進這批；已經是 0（之前的歸集已經一起搬走）的直接標 `swept_at`，不掛 `sweep_id`。只入帳、還沒確認的錢不會單獨觸發歸集，但同地址下一次歸集會一起搬。
+3. 一批最多 20 個地址。先估手續費（gas × gas price，含 30% 餘裕）；歸集錢包 BNB 不夠就停，寫 `sweep_state.low_gas`，Telegram 會發「歸集錢包手續費不足」（最多 6 小時一次），補 BNB 後下一分鐘自動繼續。
+4. **先簽好、存 `sweeps`（raw_tx、nonce、tx_hash）並把這批儲值的 `sweep_id` 佔住，才送出**；送出失敗或 60 秒沒上鏈就重送同一筆，絕不重簽。同時只有一筆在途。
+5. 等 `MONEY_CONFIRMATIONS` 個確認後標 `done`：`moved` 記 `Swept` 事件實際搬了多少，這批儲值（以及同地址同幣、在這個區塊以前入帳的）標 `swept_at`。交易失敗（revert）或 nonce 已被用掉超過 3 分鐘 → `failed`，`sweep_id` 清回 NULL，下一分鐘重新歸集（同一次執行不重試）。
+6. 入帳程式（deposits.ts）看到「專屬地址 → 共用地址」的轉帳會略過，不會重複入帳。
+
+**手續費**（2026-12-12 測試網實測，gas price 約 0.1 gwei）：一個地址第一次歸集要先部署 clone，約 9.4 萬 gas（0.0000112 BNB）；之後同一個地址約 5.1 萬 gas（0.0000051 BNB）；同一批每多一個地址或一種幣，加約 3–8 萬 gas。程式估 gas 會多留 30%＋3 萬，歸集錢包放 0.01–0.02 BNB 可以用很久。
+
+**端到端測試**（測試網，`scripts/sweep-once.ts`）：測試玩家錢包轉 USDT 到某個帳號的專屬地址，再用 `processSweeps`（記憶體裡的 D1）真的歸集到出款錢包，印出前後餘額和交易連結。實測：轉入 [0xabb5bbb7…](https://testnet.bscscan.com/tx/0xabb5bbb70ef698dd1af6b1cbd2bb9742f48c35abacf850fc48cdb6ccfb31cc30)、歸集 [0x9defc510…](https://testnet.bscscan.com/tx/0x9defc51075de3108f35fa16b4bfb125f9cc8a3e131d0392e2a583d7b9de1aaba)（5 USDT，含部署 clone），再轉 1 USDT 歸集 [0x58ce8e4e…](https://testnet.bscscan.com/tx/0x58ce8e4e42a4ce236d18ddfaa60f76df73ad12bb38c0c6bcd76f446ac2372a3b)。
+
+**指令**
+```sh
+# 部署 factory＋forwarder（已做過；會寫 contracts/deposits/address.json）
+node scripts/deploy-deposits.mjs
+# 歸集錢包金鑰設到排程 Worker（只做一次；不要印出金鑰）
+npx wrangler secret put SWEEP_KEY -c wrangler.money.toml < ~/.config/gacha-dapp/testnet-sweeper.key
+# 新增資料表
+npx wrangler d1 migrations apply gacha-dapp-db --remote
+# 測試網端到端（玩家錢包轉 5 USDT → 專屬地址 → 歸集到出款錢包）
+npx vite-node scripts/sweep-once.ts -- --account <帳號 id> --fund 5
+# 查歸集狀況
+npx wrangler d1 execute gacha-dapp-db --remote --command "SELECT id, status, reason, tx_hash, attempts FROM sweeps ORDER BY created_at DESC LIMIT 10"
+```
 
 ## 設定（`wrangler.toml` 與 `wrangler.money.toml` 要一致）
 
@@ -36,7 +105,10 @@
 | `MONEY_CONFIRMATIONS` | 幾個區塊確認才入帳／算出款完成（預設 12） |
 | `MONEY_MIN_DEPOSIT`、`MONEY_MIN_WITHDRAW` | 最低金額（USDT） |
 | `MONEY_AUTO_WITHDRAW_MAX`、`MONEY_DAILY_WITHDRAW_MAX` | 自動出款的單筆與 24 小時上限 |
-| `MONEY_ALLOWLIST` | 逗號分隔的錢包地址；空白＝所有錢包帳號 |
+| `MONEY_ALLOWLIST` | 逗號分隔的錢包地址或 Google email（可混寫，不分大小寫）；空白＝所有錢包與 Google 帳號（訪客永遠不行） |
+| `DEPOSIT_FACTORY`、`DEPOSIT_FORWARDER` | 每人專屬儲值地址的合約（見下面「Google 帳號出入金、提領地址簿、rollover」）；沒填＝只有共用儲值地址 |
+| `WITHDRAW_ADDRESS_DELAY_MINUTES` | 新增的提領地址幾分鐘後才能用（測試網預設 10、正式網 1440） |
+| `DEPOSIT_ROLLOVER` | 儲值要下注滿幾倍才能提領（預設 1；0＝不限制） |
 | `HOT_WALLET_ADDRESS` | 出款錢包地址（只給管理報表顯示餘額用） |
 | `HOT_WALLET_KEY` | **只放在排程 Worker 的 secret**：`npx wrangler secret put HOT_WALLET_KEY -c wrangler.money.toml` |
 
@@ -73,12 +145,13 @@ curl -s -X POST -H "x-admin-key: $K" -H 'content-type: application/json' -d '{"r
 - **出款錢包不夠付**：幣不夠付「等核准＋排隊中」的提領，或手續費 BNB 低於 0.002（低於 0.0005 會停止出款）。同一種狀況最多每 6 小時通知一次。
 - **提領失敗，已退回玩家餘額**（附交易連結）、**提領卡住了**（出款超過 15 分鐘還沒完成）。
 - **收到不明來源的儲值**：1.00 以上、不是玩家錢包（或不在名單）轉進來的，需要人工退回或補登。更小的多半是灰塵或地址污染，只在管理報表看得到。
+- **玩家新增了提領地址**：地址、標籤、哪位玩家、幾點起可以用。不是玩家本人加的話，在生效前處理（每個地址只通知一次）。
 - **每日摘要**：每天 09:00（台灣時間），過去 24 小時的儲值、出款、失敗，加上現在待出款、玩家餘額合計、出款錢包餘額。不要的話設 `NOTIFY_DAILY = "off"`。
 - **指令**：`/status` 現況（和 `GET /api/admin/money` 同樣的數字）；`/pending` 列出等你核准的提領，每筆附按鈕。
 
 **不漏、不重複**：排程 Worker 每分鐘出款之後跑一次通知（自己的 lease，不會兩個同時送）。Telegram 收下才記成「已通知」（提領與儲值的 `notified_at`，其他記在 `notify_state`），沒送成功的下一分鐘再送；一次最多 10 則。等核准的提領一律會通知（核准後又退回等核准的會再通知一次）；失敗和不明儲值只通知「第一次開啟通知之後、3 天內」的，更早的看管理報表。
 
-**安全**：webhook 只收帶正確 `X-Telegram-Bot-Api-Secret-Token`（＝`TELEGRAM_WEBHOOK_SECRET`）的請求，其他回 403；`NOTIFY` 不是 on 或沒有密語時回 404。只聽 `TELEGRAM_OWNER_ID` 本人在私人對話裡的按鈕和指令，別人或群組一律忽略。核准只對「等你核准」的提領有效，錢一律只付到玩家本人的錢包；每次核准／拒絕都寫進 `audit_logs`（actor `telegram`）。Telegram 不送 Origin／Sec-Fetch-Site，所以不會被跨站寫入保護擋下（有測試）。
+**安全**：webhook 只收帶正確 `X-Telegram-Bot-Api-Secret-Token`（＝`TELEGRAM_WEBHOOK_SECRET`）的請求，其他回 403；`NOTIFY` 不是 on 或沒有密語時回 404。只聽 `TELEGRAM_OWNER_ID` 本人在私人對話裡的按鈕和指令，別人或群組一律忽略。核准只對「等你核准」的提領有效，錢只付到申請時指定的地址（玩家本人的錢包，或玩家地址簿裡已生效的地址；訊息會寫「玩家錢包」或「玩家自己新增的地址」）；每次核准／拒絕都寫進 `audit_logs`（actor `telegram`）。Telegram 不送 Origin／Sec-Fetch-Site，所以不會被跨站寫入保護擋下（有測試）。
 
 | 變數 | 說明 |
 |---|---|

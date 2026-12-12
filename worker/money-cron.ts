@@ -5,20 +5,26 @@
 // (server/anchor/jobs.ts, own lease; it can never hold up or break the money jobs).
 // In between it sends the owner's Telegram messages (server/notify/jobs.ts, own lease,
 // NOTIFY=on and secret TELEGRAM_BOT_TOKEN): withdrawals to review, problems, a daily summary.
-// It is the only place that holds the withdrawal wallet's key (secret HOT_WALLET_KEY) and
-// the anchor wallet's key (secret ANCHOR_KEY); the website never does.
+// Last, it sweeps players' own deposit addresses into the withdrawal wallet
+// (server/money/sweeps.ts, own lease; DEPOSIT_FACTORY, DEPOSIT_FORWARDER and secret SWEEP_KEY).
+// It is the only place that holds the withdrawal wallet's key (secret HOT_WALLET_KEY), the
+// anchor wallet's key (secret ANCHOR_KEY) and the sweeper's key (secret SWEEP_KEY); the
+// website never does.
 import type { Env } from '../server/env';
 import { sweepExpiredCards } from '../server/cards';
 import { viemAnchorChain } from '../server/anchor/chain';
 import { runAnchorJobs } from '../server/anchor/jobs';
 import { viemChain } from '../server/money/chain';
 import { runMoneyJobs } from '../server/money/jobs';
+import { viemSweepChain } from '../server/money/sweep-chain';
+import { runSweepJobs } from '../server/money/sweeps';
 import { runNotifyJobs } from '../server/notify/jobs';
 import { telegramClient } from '../server/notify/telegram';
 
 interface CronEnv extends Env {
   HOT_WALLET_KEY?: string;
   ANCHOR_KEY?: string;
+  SWEEP_KEY?: string;
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -51,6 +57,14 @@ async function run(env: CronEnv): Promise<void> {
     else if (a.batched || a.confirmed) console.log('[anchor-cron]', JSON.stringify(a));
   } catch (e) {
     console.error('[anchor-cron]', e);
+  }
+  // Errors are only logged: sweeping can never hold up or break the jobs above.
+  try {
+    const w = await runSweepJobs(env, { now: () => Date.now(), sleep, sweepChain: viemSweepChain });
+    if (w.error) console.error('[sweep-cron]', JSON.stringify(w));
+    else if (w.swept || w.lowGas) console.log('[sweep-cron]', JSON.stringify(w));
+  } catch (e) {
+    console.error('[sweep-cron]', e instanceof Error ? e.message : e);
   }
 }
 

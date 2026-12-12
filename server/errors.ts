@@ -40,7 +40,7 @@ export const MSG = {
   badJson: '資料格式不正確。',
   crossSite: '請直接在星匣網站上操作。',
   moneyOff: '儲值和提領還沒開放。',
-  moneyWallet: '請先用錢包登入，才能從錢包儲值或提領。',
+  moneyAccount: '請先用錢包或 Google 登入，才能儲值或提領。',
   notFound: '找不到這個項目。',
   gameNotFound: '找不到這款遊戲。',
   playNotFound: '找不到這一局。',

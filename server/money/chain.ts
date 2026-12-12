@@ -29,6 +29,8 @@ export interface ChainClient {
   receipt(txHash: Hex): Promise<TxReceipt | null>;
   /** Transfer logs of `token` to `to` in blocks [fromBlock, toBlock]. */
   transfersTo(token: `0x${string}`, to: `0x${string}`, fromBlock: number, toBlock: number): Promise<TransferLog[]>;
+  /** Transfer logs of `token` to any of `to` (per-account deposit addresses; callers keep `to` to a few hundred). */
+  transfersToAny(token: `0x${string}`, to: `0x${string}`[], fromBlock: number, toBlock: number): Promise<TransferLog[]>;
   tokenBalance(token: `0x${string}`, owner: `0x${string}`): Promise<bigint>;
   nativeBalance(owner: `0x${string}`): Promise<bigint>;
   /** The withdrawal (hot) wallet, or null when no key is configured (the website itself never has one). */
@@ -79,6 +81,19 @@ export function viemChain(s: MoneySettings, hotKey?: string): ChainClient {
       }
     },
     async transfersTo(token, to, fromBlock, toBlock) {
+      const logs = await client.getContractEvents({
+        address: token,
+        abi: erc20Abi,
+        eventName: 'Transfer',
+        args: { to },
+        fromBlock: BigInt(fromBlock),
+        toBlock: BigInt(toBlock),
+        strict: true,
+      });
+      return logs.map(toTransfer);
+    },
+    async transfersToAny(token, to, fromBlock, toBlock) {
+      if (to.length === 0) return [];
       const logs = await client.getContractEvents({
         address: token,
         abi: erc20Abi,

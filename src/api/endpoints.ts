@@ -6,7 +6,7 @@ import type {
   DepositReportRequest, DepositReportResponse, FairnessResponse, FaucetResponse, GoogleSignInRequest, KeepRequest, LedgerResponse, MeResponse,
   MoneyResponse, NonceRequest, NonceResponse, OkResponse, PauseSelfRequest, PlayDetailResponse, PlayLimitsResponse, PlaysResponse,
   RoundResponse, SellRequest, SellResponse, SetPlayLimitsRequest, StartRoundRequest, VerifyRequest, WinFeedResponse, WithdrawRequest,
-  WithdrawResponse,
+  WithdrawResponse, AddWithdrawAddressRequest, RemoveWithdrawAddressRequest, WithdrawAddressesResponse,
 } from '../../shared/api-types';
 import { api } from './client';
 
@@ -117,11 +117,22 @@ export const getMoney = (signal?: AbortSignal) => api.get<MoneyResponse>('/api/w
 export const reportDeposit = (txHash: string) =>
   api.post<DepositReportResponse>('/api/wallet/deposits', { txHash } satisfies DepositReportRequest);
 
-/** Pays `amount` (USDT, 2 decimals) of `token` to the signed-in wallet's own address. 402 INSUFFICIENT_FUNDS, 400 LIMIT. */
+/**
+ * Pays `amount` (USDT, 2 decimals) of `token` to `toAddress` (the account's own wallet or a usable saved address;
+ * wallet accounts may omit it = own wallet). 402 INSUFFICIENT_FUNDS, 400 LIMIT (also: deposits not played through yet).
+ */
 export const requestWithdrawal = (req: WithdrawRequest) => api.post<WithdrawResponse>('/api/wallet/withdrawals', req);
 
 /** Only while the withdrawal is review or queued; the amount goes back to the balance. */
 export const cancelWithdrawal = (id: string) => api.post<WithdrawResponse>(`/api/wallet/withdrawals/${seg(id)}/cancel`);
+
+/** Saves a withdrawal address; it becomes usable after config.money.withdrawAddressDelayMinutes. */
+export const addWithdrawAddress = (req: AddWithdrawAddressRequest) =>
+  api.post<WithdrawAddressesResponse>('/api/wallet/withdraw-addresses', req);
+
+/** Removes a saved withdrawal address (not the signed-in wallet itself). */
+export const removeWithdrawAddress = (address: string) =>
+  api.post<WithdrawAddressesResponse>('/api/wallet/withdraw-addresses/remove', { address } satisfies RemoveWithdrawAddressRequest);
 
 // ---------- operator ----------
 

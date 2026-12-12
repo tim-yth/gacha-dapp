@@ -2,9 +2,10 @@
 # server/money/jobs.ts). Every minute: re-check reported deposits, scan for unreported
 # ones, pay queued withdrawals. Deploy: npx wrangler deploy -c wrangler.money.toml
 #
-# It is the only place with the withdrawal wallet's key and the anchor wallet's key:
+# It is the only place with the withdrawal wallet's, the anchor wallet's and the sweeper's keys:
 #   npx wrangler secret put HOT_WALLET_KEY -c wrangler.money.toml
 #   npx wrangler secret put ANCHOR_KEY -c wrangler.money.toml
+#   npx wrangler secret put SWEEP_KEY -c wrangler.money.toml   (sweeper: per-player deposit addresses)
 # It also sends the owner's Telegram messages (NOTIFY below; secret TELEGRAM_BOT_TOKEN).
 # Keep the MONEY_* settings below the same as in wrangler.toml (the website reads them too).
 name = "gacha-dapp-money"
@@ -34,6 +35,12 @@ MONEY_MIN_WITHDRAW = "1"
 MONEY_AUTO_WITHDRAW_MAX = "500"
 MONEY_DAILY_WITHDRAW_MAX = "5000"
 MONEY_ALLOWLIST = ""
+# Each player's own deposit address (shared/deposit-address.ts, docs/money/README.md →
+# 每人專屬儲值地址與歸集): StarBoxDepositFactory and its forwarder implementation
+# (contracts/deposits/address.json). Keep the same values in both toml files; the sweeper key
+# (SWEEP_KEY, the factory owner) is a secret of the cron worker only.
+DEPOSIT_FACTORY = "0x4D5Be75e8aF1b38064cc205cBaF7da5ecB734be3"
+DEPOSIT_FORWARDER = "0x9B378bF23e1463B350f3C828126b8f71A768dF90"
 # On-chain anchoring (server/anchor/, docs/anchor/README.md): seed commitments and settled
 # rounds go into a Merkle root written to StarBoxAnchor every ANCHOR_INTERVAL_MINUTES. Keep the
 # same values in both toml files; the anchor wallet key (ANCHOR_KEY) is a secret of the cron worker only.

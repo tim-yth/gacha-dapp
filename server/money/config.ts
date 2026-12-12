@@ -24,16 +24,30 @@ export interface MoneySettings {
   minWithdrawCents: number;
   autoWithdrawMaxCents: number;
   dailyWithdrawMaxCents: number;
-  /** Lowercase wallet addresses allowed to deposit and withdraw; null = every wallet account. */
+  /** Lowercase wallet addresses or Google emails allowed to deposit and withdraw; null = every signed-in account. */
   allowlist: Set<string> | null;
   /** Test network tokens with a public faucet(). */
   testTokens: boolean;
+  /** Per-account deposit addresses (shared/deposit-address.ts): StarBoxDepositFactory and its forwarder
+   *  implementation (env DEPOSIT_FACTORY, DEPOSIT_FORWARDER). null = only the shared depositAddress. */
+  depositFactory: `0x${string}` | null;
+  depositForwarder: `0x${string}` | null;
+  /** A newly added withdrawal address can be used after this long (env WITHDRAW_ADDRESS_DELAY_MINUTES). */
+  withdrawAddressDelayMs: number;
+  /** Deposited money must be staked this many times over before it can be withdrawn (env DEPOSIT_ROLLOVER; 0 = off). */
+  rollover: number;
 }
 
 const CHAINS: Record<number, { name: string; explorer: string; rpc: string; testnet: boolean }> = {
   97: { name: 'BNB Smart Chain 測試網', explorer: 'https://testnet.bscscan.com', rpc: 'https://bsc-testnet-rpc.publicnode.com', testnet: true },
   56: { name: 'BNB Smart Chain', explorer: 'https://bscscan.com', rpc: 'https://bsc-rpc.publicnode.com', testnet: false },
 };
+
+function optionalAddress(raw: string | undefined, name: string): `0x${string}` | null {
+  if (!raw?.trim()) return null;
+  if (!isAddress(raw.trim())) throw new Error(`${name} is not an address`);
+  return getAddress(raw.trim());
+}
 
 function cents(raw: string | undefined, fallback: number): number {
   const n = Number(raw);
@@ -79,6 +93,10 @@ export function moneySettings(env: Env): MoneySettings | null {
       dailyWithdrawMaxCents: cents(env.MONEY_DAILY_WITHDRAW_MAX, 500_000),
       allowlist: allow.length ? new Set(allow) : null,
       testTokens: chain.testnet,
+      depositFactory: optionalAddress(env.DEPOSIT_FACTORY, 'DEPOSIT_FACTORY'),
+      depositForwarder: optionalAddress(env.DEPOSIT_FORWARDER, 'DEPOSIT_FORWARDER'),
+      withdrawAddressDelayMs: Math.max(0, Math.floor(Number(env.WITHDRAW_ADDRESS_DELAY_MINUTES ?? (chain.testnet ? 10 : 1440)) || 0)) * 60_000,
+      rollover: Math.max(0, Number(env.DEPOSIT_ROLLOVER ?? 1) || 0),
     };
   } catch (e) {
     console.error('[money] settings', e instanceof Error ? e.message : e);
@@ -100,13 +118,26 @@ export function moneyConfigDto(s: MoneySettings | null): MoneyConfigDTO | null {
     autoWithdrawMax: s.autoWithdrawMaxCents / 100,
     dailyWithdrawMax: s.dailyWithdrawMaxCents / 100,
     testTokens: s.testTokens,
+    personalAddresses: !!(s.depositFactory && s.depositForwarder),
+    withdrawAddressDelayMinutes: Math.round(s.withdrawAddressDelayMs / 60_000),
+    rollover: s.rollover,
   };
 }
 
-/** May this wallet address deposit and withdraw? */
-export function moneyAllowed(s: MoneySettings, address: string | null): boolean {
-  if (!address) return false;
-  return !s.allowlist || s.allowlist.has(address.toLowerCase());
+/** The parts of an account that decide whether it may use money. */
+export interface MoneyAccount {
+  kind: string;
+  address: string | null;
+  email?: string | null;
+}
+
+/** May this account deposit and withdraw? Wallet accounts (by address) and Google accounts (by
+ *  email), compared lowercase with MONEY_ALLOWLIST when it is set; guests never. */
+export function moneyAllowed(s: MoneySettings, account: MoneyAccount | null): boolean {
+  if (!account) return false;
+  const key = account.kind === 'wallet' ? account.address : account.kind === 'google' ? account.email : null;
+  if (!key) return false;
+  return !s.allowlist || s.allowlist.has(key.trim().toLowerCase());
 }
 
 export function tokenBySymbol(s: MoneySettings, symbol: unknown): MoneyToken | null {

@@ -94,13 +94,15 @@ export interface PlayerTotals {
   /** Starting grant, test credits and manual adjustments. */
   gifts: number;
   balance: number;
+  /** 1 when the withdrawal goes to the player's own (signed-in) wallet, 0 for a saved withdrawal address. */
+  ownWallet?: number;
 }
 
 export function reviewText(net: Net, w: WithdrawalRow, p: PlayerTotals): string {
   return [
     title(net, '提領等你核准'),
     `<b>${amount(w.amount_cents, w.token)}</b>`,
-    `玩家錢包 ${addressLink(net, w.to_address)}`,
+    p.ownWallet === 0 ? `提領到 ${addressLink(net, w.to_address)}（玩家自己新增的地址）` : `玩家錢包 ${addressLink(net, w.to_address)}`,
     `原因：${esc(w.reason ?? '需要人工確認')}`,
     `申請時間 ${taipeiTime(w.created_at)}`,
     '',
@@ -179,9 +181,30 @@ export function unmatchedText(net: Net, d: UnmatchedDeposit): string {
   return [
     title(net, '收到不明來源的儲值'),
     `${amount(d.amount_cents, d.token)}，從 ${addressLink(net, d.from_address)}`,
-    d.account_id ? '這個錢包是玩家帳號，但不在可以儲值的名單，所以沒有入帳。' : '這個地址不是任何玩家的錢包，所以沒有入帳。',
+    d.account_id ? '這是玩家帳號的儲值，但帳號不在可以儲值的名單（或金額低於最低儲值），所以沒有入帳。' : '這個地址不是任何玩家的錢包，所以沒有入帳。',
     '需要人工處理（退回或補登）。',
     txLink(net, d.tx_hash),
+  ].join('\n');
+}
+
+// ---------- withdrawal addresses ----------
+
+export interface NewWithdrawAddress {
+  address: string;
+  label: string | null;
+  active_at: number;
+  display_name: string;
+  kind: string;
+  /** The player's wallet (wallet accounts). */
+  account_address: string | null;
+}
+
+export function withdrawAddressText(net: Net, a: NewWithdrawAddress): string {
+  return [
+    title(net, '玩家新增了提領地址'),
+    `地址 ${addressLink(net, a.address)}${a.label ? `（${esc(a.label)}）` : ''}`,
+    `玩家 ${esc(a.display_name)}・${a.kind === 'wallet' && a.account_address ? `錢包 ${addressLink(net, a.account_address)}` : 'Google 帳號'}`,
+    `${taipeiTime(a.active_at)} 起可以提領到這個地址。不是玩家本人加的話，請在這之前處理。`,
   ].join('\n');
 }
 
@@ -198,6 +221,28 @@ export function shortText(net: Net, hot: string, items: Shortfall[]): string {
       : `・手續費 BNB 只剩 ${units(s.have, 18, 4)}（低於 ${units(s.stopAt, 18, 4)} 會停止出款）`,
   );
   return [title(net, '出款錢包不夠付'), ...lines, `出款錢包 ${addressLink(net, hot)}`, '補足後會自動繼續出款。'].join('\n');
+}
+
+/** The sweeper (server/money/sweeps.ts) stopped: not enough BNB for the fee. Wei as decimal strings; need '0' = unknown. */
+export interface SweeperGas {
+  address: string;
+  have: string;
+  need: string;
+  /** Deposit addresses waiting to be swept. */
+  waiting: number;
+}
+
+export function sweeperGasText(net: Net, g: SweeperGas): string {
+  const need = BigInt(g.need);
+  return [
+    title(net, '歸集錢包手續費不足'),
+    need > 0n
+      ? `・手續費 BNB 只剩 ${units(BigInt(g.have), 18, 4)}，下一筆歸集要 ${units(need, 18, 4)}`
+      : `・手續費 BNB 只剩 ${units(BigInt(g.have), 18, 4)}，不夠付下一筆歸集`,
+    `・${count(g.waiting)} 個玩家儲值地址的錢還沒移到出款錢包（玩家餘額不受影響）`,
+    `歸集錢包 ${addressLink(net, g.address)}`,
+    '補 BNB 後會自動繼續歸集。',
+  ].join('\n');
 }
 
 /** Balances as returned by moneyReport (formatUnits strings, BNB first): 「USDT 1,000.00、BNB 0.1234」. */
@@ -220,7 +265,7 @@ export interface DailyNumbers {
   /** Not paid yet (review + queued + being paid), and how many wait for review. */
   owedCents: number;
   review: number;
-  /** What wallet accounts hold now. */
+  /** What wallet and Google accounts hold now. */
   playerCents: number;
   hot: { address: string; balances: Record<string, string> } | null;
 }

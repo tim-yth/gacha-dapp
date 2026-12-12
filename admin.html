@@ -16,13 +16,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <script>
-      // Dark by default; the dashboard remembers a light choice separately from the game site.
+      // Dark by default; light or following the device when chosen (src/admin/theme.ts), kept
+      // apart from the game site's setting. Applied here so the first paint is already right.
       try {
-        if (localStorage.getItem('starbox:admin-theme') === 'light') {
-          document.documentElement.dataset.theme = 'light';
-          document.querySelector('meta[name="color-scheme"]').content = 'light';
-          document.querySelector('meta[name="theme-color"]').content = '#f2f2f7';
-        }
+        var t = localStorage.getItem('starbox:admin-theme');
+        var light = t === 'light' || (t === 'auto' && !matchMedia('(prefers-color-scheme: dark)').matches);
+        if (t === 'auto') delete document.documentElement.dataset.theme;
+        else if (t === 'light') document.documentElement.dataset.theme = 'light';
+        document.querySelector('meta[name="color-scheme"]').content = t === 'auto' ? 'light dark' : light ? 'light' : 'dark';
+        if (light) document.querySelector('meta[name="theme-color"]').content = '#f2f2f7';
       } catch (e) {}
     </script>
   </head>

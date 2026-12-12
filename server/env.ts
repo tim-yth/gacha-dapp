@@ -41,6 +41,13 @@ export interface Env {
   MONEY_DAILY_WITHDRAW_MAX?: string;
   /** Public address of the withdrawal wallet (shown in the operator report). The key itself lives only in the cron worker. */
   HOT_WALLET_ADDRESS?: string;
+  /** Per-account deposit addresses (contracts/deposits/, shared/deposit-address.ts). */
+  DEPOSIT_FACTORY?: string;
+  DEPOSIT_FORWARDER?: string;
+  /** Minutes before a newly added withdrawal address can be used (default 10 on testnet, 1440 on mainnet). */
+  WITHDRAW_ADDRESS_DELAY_MINUTES?: string;
+  /** Deposits must be staked this many times before they can be withdrawn (default 1; 0 = off). */
+  DEPOSIT_ROLLOVER?: string;
   // ---- on-chain anchoring (server/anchor/config.ts) ----
   /** on: seed commitments and settled rounds get anchored on chain; anything else: off. */
   ANCHOR?: string;

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import { adminGet, errorText, isAccessError, NOT_AN_ADMIN, onAccessDenied, TOO_MANY } from './api';
-import { auth, googleProvider } from './firebase';
+import { auth, devKey, googleProvider } from './firebase';
 
 export type Session =
   /** Finding out whether this browser is still signed in. */
@@ -68,6 +68,10 @@ export function retryCheck(): void {
 }
 
 onAuthStateChanged(auth, (user) => {
+  if (devKey()) {
+    set({ phase: 'in', email: 'dev@localhost' });
+    return;
+  }
   if (user) {
     void confirm(user);
     return;

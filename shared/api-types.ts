@@ -89,6 +89,12 @@ export interface MoneyConfigDTO {
   dailyWithdrawMax: number;
   /** Test network: each token has a public faucet() that mints test coins to the caller (needs a little test BNB for gas). */
   testTokens: boolean;
+  /** Every account has its own deposit address (MoneyResponse.depositAddress): send from anywhere, e.g. an exchange. */
+  personalAddresses: boolean;
+  /** A newly added withdrawal address can be used after this many minutes. */
+  withdrawAddressDelayMinutes: number;
+  /** Deposits must be staked this many times before they can be withdrawn (0 = no requirement). */
+  rollover: number;
 }
 
 export interface StatsDTO {
@@ -327,7 +333,7 @@ export interface DepositDTO {
   token: string;
   amount: number;
   txHash: string;
-  /** credited: added to the balance. unmatched: held for the operator (sent from an address that isn't this account's wallet). */
+  /** credited: added to the balance. unmatched: held for the operator (to the shared address from an address that isn't this account's wallet). */
   status: 'credited' | 'unmatched';
   createdAt: number;
 }
@@ -346,7 +352,7 @@ export interface WithdrawalDTO {
   id: string;
   token: string;
   amount: number;
-  /** Always the account's own wallet. */
+  /** Where it is paid: the account's own wallet or a saved withdrawal address. */
   toAddress: string;
   status: WithdrawalStatus;
   txHash: string | null;
@@ -357,13 +363,35 @@ export interface WithdrawalDTO {
 /** GET /api/wallet/money */
 export interface MoneyResponse {
   ok: true;
-  /** This account may deposit and withdraw (wallet account, and on the allow list when there is one). */
+  /** This account may deposit and withdraw (signed in with a wallet or Google, and on the allow list when there is one). */
   allowed: boolean;
   balance: number;
   deposits: DepositDTO[];
   pending: PendingDepositDTO[];
   withdrawals: WithdrawalDTO[];
+  /** This account's own deposit address (config.money.personalAddresses), else null. */
+  depositAddress: string | null;
+  /** Saved withdrawal addresses (a wallet account's own wallet is always first and usable at once). */
+  withdrawAddresses: WithdrawAddressDTO[];
+  /** Still to stake before the balance can be withdrawn (deposits are played through config.money.rollover times). */
+  wagerDue: number;
 }
+
+export interface WithdrawAddressDTO {
+  address: string;
+  label: string | null;
+  createdAt: number;
+  /** Usable from this time (new addresses wait config.money.withdrawAddressDelayMinutes). */
+  activeAt: number;
+  /** The signed-in wallet itself (can't be removed). */
+  own: boolean;
+}
+
+/** POST /api/wallet/withdraw-addresses → { ok, addresses } */
+export interface AddWithdrawAddressRequest { address: string; label?: string }
+/** POST /api/wallet/withdraw-addresses/remove → { ok, addresses } */
+export interface RemoveWithdrawAddressRequest { address: string }
+export interface WithdrawAddressesResponse { ok: true; addresses: WithdrawAddressDTO[] }
 
 /** POST /api/wallet/deposits — right after the wallet broadcast the transfer. */
 export interface DepositReportRequest { txHash: string }
@@ -377,7 +405,12 @@ export interface DepositReportResponse {
 }
 
 /** POST /api/wallet/withdrawals */
-export interface WithdrawRequest { token: string; amount: number }
+export interface WithdrawRequest {
+  token: string;
+  amount: number;
+  /** A usable saved withdrawal address; default the account's own wallet (wallet accounts). */
+  toAddress?: string;
+}
 /** Also POST /api/wallet/withdrawals/:id/cancel (only while review or queued). */
 export interface WithdrawResponse { ok: true; withdrawal: WithdrawalDTO; balance: number }
 

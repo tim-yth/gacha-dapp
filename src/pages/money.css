@@ -129,3 +129,114 @@
     background: #fff;
   }
 }
+
+/* Personal deposit address card, withdrawal address picker, play-through notice. */
+@layer components {
+  .money-signin {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .money-signin .google-btn {
+    margin: 0;
+  }
+  .money-mode {
+    padding: 0 16px 14px;
+  }
+  .money-addr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 20px 16px 16px;
+    background: var(--bg-grouped-2);
+  }
+  .money-qr {
+    width: 188px;
+    height: 188px;
+    padding: 12px;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  }
+  .money-addr-text {
+    max-width: 270px;
+    text-align: center;
+    font-size: var(--text-callout);
+    line-height: 1.45;
+    word-break: normal;
+    word-spacing: 0.12em;
+    color: var(--label);
+  }
+  .money-warn {
+    align-self: stretch;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--warning) 14%, transparent);
+    color: var(--label);
+    font-size: var(--text-footnote);
+    line-height: var(--leading-footnote, 1.35);
+    text-align: left;
+    text-wrap: pretty;
+  }
+  .money-warn > svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: var(--warning);
+  }
+  .money-due {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 16px 22px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--warning) 14%, transparent);
+    font-size: var(--text-subhead);
+    line-height: var(--leading-subhead);
+    text-wrap: pretty;
+  }
+  .money-due > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--warning);
+  }
+  .money-due strong {
+    display: block;
+    font-weight: 600;
+  }
+  .money-due span {
+    color: var(--label-2);
+  }
+  .money-pick {
+    color: var(--tint);
+  }
+  .money-pick[data-off="true"] {
+    color: var(--label-3);
+  }
+}
+
+@layer components {
+  .money-info .row-detail {
+    white-space: normal;
+    max-width: 62%;
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  .money-warn-inset {
+    margin: 4px 16px 8px;
+  }
+  .money-alert-addr {
+    margin-bottom: 8px;
+    font-weight: 600;
+    word-break: normal;
+    word-spacing: 0.1em;
+    color: var(--label);
+  }
+}

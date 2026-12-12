@@ -2,7 +2,7 @@
 // (Authorization: Bearer <ID token>), plus a polling hook that refreshes every 30 seconds
 // while the page is visible. Signing in and out lives in session.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { idToken } from './firebase';
+import { devKey, idToken } from './firebase';
 
 export const REFRESH_MS = 30_000;
 
@@ -44,9 +44,10 @@ export function onAccessDenied(fn: (e: AdminError) => void): void {
 }
 
 async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  const dev = devKey();
   let token: string | null;
   try {
-    token = await idToken();
+    token = dev ? 'dev' : await idToken();
   } catch {
     throw new AdminError(0, 'NETWORK', OFFLINE);
   }
@@ -60,7 +61,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
     res = await fetch(`/api${path}`, {
       method,
       headers: {
-        authorization: `Bearer ${token}`,
+        ...(dev ? { 'x-admin-key': dev } : { authorization: `Bearer ${token}` }),
         'x-lang': 'zh-Hant',
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
       },

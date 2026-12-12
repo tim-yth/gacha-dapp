@@ -1,8 +1,10 @@
-// 提領 sheet: send part of the balance to the signed-in wallet's own address. Small amounts are
-// paid automatically within minutes; larger ones (or over the 24-hour total) wait for a person to
-// check them first. Recent withdrawals refresh while one is on its way; 取消 until it is being paid.
+// 提領 sheet: send part of the balance to the signed-in wallet or a usable address from the address
+// book (WithdrawAddresses.tsx; wallet and Google accounts). Deposits must be played through first
+// (wagerDue). Small amounts are paid automatically within minutes; larger ones (or over the 24-hour
+// total) wait for a person to check them first. Recent withdrawals refresh while one is on its way;
+// 取消 until it is being paid.
 import { useEffect, useRef, useState } from 'react';
-import type { WithdrawalDTO, WithdrawalStatus } from '../../shared/api-types';
+import type { WithdrawAddressDTO, WithdrawalDTO, WithdrawalStatus } from '../../shared/api-types';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/icons';
@@ -11,20 +13,22 @@ import { List, Row, Section } from '../ui/List';
 import { AmountField, Segmented } from '../ui/controls';
 import { showAlert, showBanner } from '../ui/feedback';
 import { useAccount } from '../api/account';
-import { cancelWithdrawal, requestWithdrawal } from '../api/endpoints';
+import { addWithdrawAddress, cancelWithdrawal, removeWithdrawAddress, requestWithdrawal } from '../api/endpoints';
 import { ApiFailure } from '../api/client';
 import { fmtMoney, fmtTime } from '../lib/format';
 import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
-import { bumpData } from '../lib/data';
+import { bumpData, useNow } from '../lib/data';
 import { WalletSheet } from './WalletSheet';
 import {
-  canCancelWithdrawal, copyText, explorerTxUrl, MoneyHero, MoneyNotice, openExternal, shortAddress, useMoney, usePoll, useTokenChoice,
+  canCancelWithdrawal, explorerTxUrl, MoneyHero, MoneyNotice, openExternal, shortAddress, useMoney, usePoll, useTokenChoice,
   WITHDRAW_STATUS, withdrawalInProgress,
 } from './money';
+import { AddAddressSheet, AddressPicker, addressName, fmtDelay, sameAddress } from './WithdrawAddresses';
 import { t } from '../lib/i18n';
 
 const NONE: WithdrawalDTO[] = [];
+const NO_ADDRESSES: WithdrawAddressDTO[] = [];
 
 /** LIMIT / BAD_INPUT explain themselves (shown in full); anything else is a short banner. */
 function showMoneyError(e: unknown, title: string, fallback: string): void {
@@ -77,6 +81,10 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [walletOpen, setWalletOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const now = useNow(1000);
 
   const balance = account?.balance ?? 0;
   const min = money?.minWithdraw ?? 0;
@@ -84,19 +92,27 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
   const max = Math.max(min, all);
   const enough = all > 0 && all >= min;
   const value = Math.min(max, Math.max(min, amount ?? Math.min(max, Math.max(min, 10))));
-  const address = account?.kind === 'wallet' ? account.address : null;
-  const ready = state.gate === 'ready' && !!money && !!token && !!address;
+  const ready = state.gate === 'ready' && !!money && !!token;
   const withdrawals = data?.withdrawals ?? NONE;
+  const book = data?.withdrawAddresses ?? NO_ADDRESSES;
+  const usable = book.filter((a) => a.activeAt <= now);
+  // The chosen address while it is still usable, else the first usable one (the own wallet first).
+  const dest = (picked ? usable.find((a) => sameAddress(a.address, picked)) : undefined) ?? usable[0] ?? null;
+  const due = data?.wagerDue ?? 0;
+  const canSubmit = enough && !!dest && due <= 0;
   usePoll(open && ready && withdrawals.some(withdrawalInProgress), 5000, reload);
   useStatusNotices(open && ready, withdrawals);
 
   const submit = async () => {
-    if (!ready || busy || !enough) return;
+    if (!ready || busy || !canSubmit || !dest) return;
     const symbol = token!.symbol;
     const reviewed = value > money!.autoWithdrawMax;
+    const v = reviewed ? t('這筆金額較大，會先人工確認再出款。') : t('通常幾分鐘內到帳。');
     const ok = await showAlert({
       title: t('提領 {value} {symbol}？', { value: fmtMoney(value), symbol }),
-      message: t('會轉到你登入的錢包 {address}（{chainName}）。{v}', { address: shortAddress(address!), chainName: money!.chainName, v: reviewed ? t('這筆金額較大，會先人工確認再出款。') : t('通常幾分鐘內到帳。') }),
+      message: dest.own
+        ? t('會轉到你登入的錢包 {address}（{chainName}）。{v}', { address: shortAddress(dest.address), chainName: money!.chainName, v })
+        : t('會轉到「{name}」{address}（{chainName}）。{v}', { name: addressName(dest), address: shortAddress(dest.address), chainName: money!.chainName, v }),
       actions: [
         { label: t('取消'), value: false, tone: 'cancel' },
         { label: t('提領'), value: true, tone: 'primary' },
@@ -105,7 +121,7 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
     if (!ok) return;
     setBusy(true);
     try {
-      const res = await requestWithdrawal({ token: symbol, amount: value });
+      const res = await requestWithdrawal({ token: symbol, amount: value, toAddress: dest.address });
       const w = res.withdrawal;
       haptic('success');
       mutate((d) => (d ? { ...d, balance: res.balance, withdrawals: [w, ...d.withdrawals.filter((x) => x.id !== w.id)] } : d));
@@ -155,16 +171,76 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
     }
   };
 
+  const saveAddress = async (address: string, label: string): Promise<boolean> => {
+    try {
+      const res = await addWithdrawAddress(label ? { address, label } : { address });
+      mutate((d) => (d ? { ...d, withdrawAddresses: res.addresses } : d));
+      haptic('success');
+      showBanner({
+        title: t('已新增提領地址'),
+        subtitle: t('{delay}後可以使用', { delay: fmtDelay(money?.withdrawAddressDelayMinutes ?? 0) }),
+        icon: 'clock',
+        iconColor: 'var(--tint)',
+      });
+      return true;
+    } catch (e) {
+      haptic('error');
+      showMoneyError(e, t('沒辦法新增這個地址'), t('沒有新增成功，請再試一次'));
+      return false;
+    }
+  };
+
+  const removeAddress = async (a: WithdrawAddressDTO) => {
+    const ok = await showAlert({
+      title: t('移除這個提領地址？'),
+      message: t('{name}（{address}）。之後想再用，要重新新增，並再等 {delay}。', { name: addressName(a), address: shortAddress(a.address), delay: fmtDelay(money?.withdrawAddressDelayMinutes ?? 0) }),
+      actions: [
+        { label: t('取消'), value: false, tone: 'cancel' },
+        { label: t('移除'), value: true, tone: 'destructive' },
+      ],
+    });
+    if (!ok) return;
+    setSaving(true);
+    try {
+      const res = await removeWithdrawAddress(a.address);
+      mutate((d) => (d ? { ...d, withdrawAddresses: res.addresses } : d));
+      haptic('success');
+      showBanner({ title: t('已移除提領地址'), subtitle: shortAddress(a.address), icon: 'checkmark', iconColor: 'var(--tint)' });
+    } catch (e) {
+      haptic('error');
+      showMoneyError(e, t('沒辦法移除'), t('沒有移除成功，請再試一次'));
+      reload();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Why the button is off, most important first.
+  const blocker = due > 0
+    ? t('還要下注 {due} USDT 才能提領', { due: fmtMoney(due) })
+    : !enough
+      ? t('餘額至少要有 {min} USDT 才能提領', { min: fmtMoney(min) })
+      : !dest
+        ? book.length === 0
+          ? t('先新增一個提領地址，就能提領')
+          : t('新地址可以使用後就能提領')
+        : null;
   const footer = ready ? (
     <div className="money-foot">
-      {!enough ? (
-        <div className="money-status" role="status">
-          {t('餘額至少要有 {min} USDT 才能提領', { min: fmtMoney(min) })}
+      {blocker ? (
+        <div className="money-status" role="status" data-tone={due > 0 ? 'warn' : undefined}>
+          {blocker}
         </div>
       ) : null}
-      <Button size="large" full icon="arrow.up" loading={busy} disabled={!enough} onClick={() => void submit()} feedback={false}>
-        {enough ? t('提領 {value} {symbol}', { value: fmtMoney(value), symbol: token!.symbol }) : t('提領')}
-      </Button>
+      {book.length === 0 && due <= 0 ? (
+        <Button size="large" full icon="plus" disabled={saving} onClick={() => setAddOpen(true)}>
+          {t('新增提領地址')}
+        </Button>
+      ) : (
+        <Button size="large" full icon="arrow.up" loading={busy} disabled={!canSubmit || saving} onClick={() => void submit()} feedback={false}>
+          {canSubmit ? t('提領 {value} {symbol}', { value: fmtMoney(value), symbol: token!.symbol }) : t('提領')}
+        </Button>
+      )}
     </div>
   ) : undefined;
 
@@ -190,12 +266,21 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
           <>
             <div className="money-hero">
               {money.testTokens ? <Badge color="var(--tint)">{t('測試網')}</Badge> : null}
-              <div className="t-subhead t-2">{t('可提領')}</div>
+              <div className="t-subhead t-2">{due > 0 ? t('餘額') : t('可提領')}</div>
               <div className="money-balance">
                 <NumberTicker value={balance} format={fmtMoney} />
                 <small>USDT</small>
               </div>
             </div>
+            {due > 0 ? (
+              <div className="money-due" role="note">
+                <Icon name="exclamationmark.triangle" size={18} weight={2.2} />
+                <div>
+                  <strong>{t('還要下注 {due} USDT 才能提領', { due: fmtMoney(due) })}</strong>
+                  <span>{money.rollover > 1 ? t('儲值的錢要先在遊戲裡下注滿 {n} 倍才能提領，每次下注都會算進去。', { n: money.rollover }) : t('儲值的錢要先在遊戲裡下注一輪才能提領，每次下注都會算進去。')}</span>
+                </div>
+              </div>
+            ) : null}
             <List>
               {money.tokens.length > 1 ? (
                 <Section header={t('幣別')} footer={t('不管領哪一種，都從 USDT 餘額 1:1 扣除。')}>
@@ -204,7 +289,10 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
                   </div>
                 </Section>
               ) : null}
-              <Section header={t('金額')} footer={t('最少 {min} USDT', { min: fmtMoney(min) })}>
+              <Section
+                header={t('金額')}
+                footer={t('最少 {min} USDT。小額通常幾分鐘內到帳；超過 {autoWithdrawMax} USDT，或 24 小時內累計超過 {dailyWithdrawMax} USDT，會先人工確認再出款。', { min: fmtMoney(min), autoWithdrawMax: fmtMoney(money.autoWithdrawMax), dailyWithdrawMax: fmtMoney(money.dailyWithdrawMax) })}
+              >
                 <div className="money-pad">
                   <div className="money-amount">
                     <AmountField value={value} onChange={setAmount} min={min} max={max} unit={token!.symbol} disabled={!enough || busy} label={t('提領金額')} compact />
@@ -223,20 +311,16 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
                   </div>
                 </div>
               </Section>
-              <Section
-                header={t('轉到你登入的錢包')}
-                footer={t('小額通常幾分鐘內到帳；超過 {autoWithdrawMax} USDT，或 24 小時內累計超過 {dailyWithdrawMax} USDT，會先人工確認再出款。', { autoWithdrawMax: fmtMoney(money.autoWithdrawMax), dailyWithdrawMax: fmtMoney(money.dailyWithdrawMax) })}
-              >
-                <Row
-                  icon="wallet"
-                  iconColor="var(--tint)"
-                  title={<span className="t-num">{shortAddress(address!)}</span>}
-                  subtitle={money.chainName}
-                  trailing={<Icon name="copy" size={18} className="money-ext" />}
-                  onClick={() => void copyText(address!)}
-                  ariaLabel={t('收款錢包 {address}，點一下複製', { address })}
-                />
-              </Section>
+              <AddressPicker
+                money={money}
+                list={book}
+                selected={dest?.address ?? null}
+                now={now}
+                busy={busy || saving}
+                onSelect={setPicked}
+                onAdd={() => setAddOpen(true)}
+                onRemove={(a) => void removeAddress(a)}
+              />
               {withdrawals.length > 0 ? (
                 <Section header={t('最近提領')}>
                   {withdrawals.slice(0, 10).map((w) => {
@@ -275,6 +359,7 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
         )}
       </Sheet>
       <WalletSheet open={walletOpen} onClose={() => setWalletOpen(false)} />
+      {money ? <AddAddressSheet open={addOpen} money={money} onClose={() => setAddOpen(false)} onSubmit={saveAddress} /> : null}
     </>
   );
 }

@@ -1,0 +1,10 @@
+{
+  "chainId": 97,
+  "factory": "0x4D5Be75e8aF1b38064cc205cBaF7da5ecB734be3",
+  "forwarder": "0x9B378bF23e1463B350f3C828126b8f71A768dF90",
+  "owner": "0x9162e4F79C0f80a3415bD397c0e8BeFA7c48c79e",
+  "sweepTo": "0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B",
+  "deployTx": "0x5bc92f22ed34cd5e322ae9ccb66867a493c02604a104b517c4275c80bda579e0",
+  "deployBlock": 147981094,
+  "deployedAt": "2026-12-12T04:33:16.825Z"
+}

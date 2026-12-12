@@ -24,9 +24,11 @@ export async function playerTotals(db: D1Database, accountId: string, exceptId: 
          (SELECT COALESCE(SUM(amount_cents), 0) FROM ledger WHERE account_id = ? AND kind IN ('bet', 'buyback')) AS playNet,
          (SELECT COUNT(*) FROM plays WHERE account_id = ?) AS rounds,
          (SELECT COALESCE(SUM(amount_cents), 0) FROM ledger WHERE account_id = ? AND kind IN ('grant', 'faucet', 'adjust')) AS gifts,
-         (SELECT COALESCE(SUM(balance_cents), 0) FROM accounts WHERE id = ?) AS balance`,
+         (SELECT COALESCE(SUM(balance_cents), 0) FROM accounts WHERE id = ?) AS balance,
+         (SELECT COUNT(*) FROM accounts a JOIN withdrawals w ON w.id = ?
+            WHERE a.id = ? AND a.kind = 'wallet' AND lower(a.address) = lower(w.to_address)) AS ownWallet`,
     )
-    .bind(accountId, accountId, accountId, exceptId, accountId, exceptId, accountId, accountId, accountId, accountId)
+    .bind(accountId, accountId, accountId, exceptId, accountId, exceptId, accountId, accountId, accountId, accountId, exceptId, accountId)
     .first<PlayerTotals>();
   return r ?? { deposited: 0, withdrawn: 0, pending: 0, pendingCount: 0, playNet: 0, rounds: 0, gifts: 0, balance: 0 };
 }

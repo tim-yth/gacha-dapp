@@ -1,9 +1,11 @@
 // 儲值 sheet.
 // - Test network: free test credits (claim + countdown).
-// - On-chain money (config.money): 「從錢包儲值」 — pick the coin and amount, the signed-in wallet
-//   sends it to the deposit address, and the sheet follows it until it is credited (see money.tsx);
-//   recent deposits; on the test network, test coins straight to the wallet.
-// - Guests (or wallets not allowed yet) get a short explanation and a sign-in button instead.
+// - On-chain money (config.money): the account's own deposit address (QR Code; wallet and Google
+//   accounts) when config.money.personalAddresses; wallet accounts can also 「從錢包儲值」 — pick the
+//   coin and amount, the signed-in wallet sends it (to the own address, else the shared one), and the
+//   sheet follows it until it is credited (see money.tsx); recent deposits; on the test network, test
+//   coins straight to the wallet.
+// - Guests (or accounts not allowed yet) get a short explanation and sign-in buttons instead.
 // - No wallet here holds the signed-in address (e.g. signed in with WalletConnect, then disconnected
 //   in the wallet): connect it again through WalletConnect, or open StarBox inside the wallet app.
 // - Phones with WalletConnect: while the wallet app is asked, 「打開 MetaMask」 brings it to the front.
@@ -33,6 +35,7 @@ import {
   showWalletError, startDeposit, TEST_BNB_URL, tokenNames, useDepositFlow, useMoney, usePoll, useTokenChoice,
 } from './money';
 import type { DepositFlow } from './money';
+import { PersonalAddress } from './DepositAddress';
 import { t, tc } from '../lib/i18n';
 
 export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -45,6 +48,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [walletOpen, setWalletOpen] = useState(false);
   const [noWallet, setNoWallet] = useState(false);
   const [minting, setMinting] = useState(false);
+  const [mode, setMode] = useState<'address' | 'wallet'>('address');
   const prompt = useWalletAppPrompt();
 
   // ---- free test credits (test network) ----
@@ -83,7 +87,12 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
   const min = money?.minDeposit ?? 0;
   const value = Math.max(min, amount ?? Math.max(min, 10));
   const address = account?.kind === 'wallet' ? account.address : null;
-  const ready = state.gate === 'ready' && !!money && !!token && !!address;
+  const signedIn = state.gate === 'ready' && !!money && !!token;
+  /** This account's own deposit address (anything sent there is credited to it). */
+  const personal = signedIn && money.personalAddresses ? (state.data?.depositAddress ?? null) : null;
+  const ready = signedIn && !!address;
+  // Wallet accounts with an own address choose: transfer to the address, or send from the wallet here.
+  const walletMode = ready && (!personal || mode === 'wallet' || flow.step !== 'idle');
   // The list asks the server again while a deposit from earlier is still being checked.
   const checking = !!state.data?.pending.some((p) => p.status === 'pending');
   usePoll(open && ready && checking && flow.step !== 'sent', 5000, state.reload);
@@ -94,7 +103,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
   const deposit = async () => {
     if (!ready) return;
     try {
-      await startDeposit({ address: address!, money: money!, token: token!, amount: value });
+      await startDeposit({ address: address!, money: money!, token: token!, amount: value, to: personal ?? money!.depositAddress });
     } catch (e) {
       await walletError(e, token!.symbol);
     }
@@ -126,7 +135,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
     }
   };
 
-  const showForm = ready && !noWallet;
+  const showForm = walletMode && !noWallet;
   const footer = showForm ? (
     <DepositFooter
       flow={flow}
@@ -151,6 +160,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
         onClose={onClose}
         onClosed={() => {
           setNoWallet(false);
+          setMode('address');
           resetDepositFlow();
         }}
         detents={money ? ['fit', 'large'] : ['fit']}
@@ -166,9 +176,23 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
             onConnected={() => setNoWallet(false)}
             onError={(e) => walletError(e, token?.symbol ?? 'USDT', t('沒有連上錢包，請再試一次。'))}
           />
-        ) : (
+        ) : signedIn && (personal || address) ? (
           <>
-            {showForm ? (
+            {personal && address ? (
+              <div className="money-mode">
+                <Segmented
+                  value={walletMode ? 'wallet' : 'address'}
+                  onChange={(v) => setMode(v)}
+                  options={[
+                    { value: 'address', label: t('轉帳到我的地址') },
+                    { value: 'wallet', label: t('從錢包儲值') },
+                  ]}
+                  label={t('儲值方式')}
+                  disabled={flow.step !== 'idle'}
+                />
+              </div>
+            ) : null}
+            {walletMode ? (
               <MoneyHero
                 icon="arrow.down"
                 color="var(--tint)"
@@ -177,22 +201,58 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
                 text={t('把錢包裡的 {tokenNames} 存進星匣，網路確認後就會加到餘額。{v}', { tokenNames: tokenNames(money), v: money.tokens.length > 1 ? t('每一種都以 1:1 算成 USDT。') : '' })}
               />
             ) : (
-              <MoneyNotice state={state} purpose="deposit" onSignIn={() => setWalletOpen(true)} />
+              <MoneyHero
+                icon="arrow.down"
+                color="var(--tint)"
+                badge={money.testTokens ? t('測試網') : undefined}
+                title={t('你的專屬儲值地址')}
+                text={t('從交易所或任何錢包，把 {tokenNames} 轉到這個地址，確認後就會自動加到你的餘額。', { tokenNames: tokenNames(money) })}
+              />
             )}
             <List>
               {showForm ? (
-                <DepositFields money={money} token={token!} value={value} min={min} locked={flow.step !== 'idle'} onToken={setToken} onAmount={setAmount} />
+                <DepositFields money={money} token={token!} value={value} min={min} locked={flow.step !== 'idle'} to={personal ?? money.depositAddress} personal={!!personal} onToken={setToken} onAmount={setAmount} />
+              ) : personal ? (
+                <PersonalAddress money={money} address={personal} />
               ) : null}
-              {showForm && state.data ? <DepositHistory data={state.data} flow={flow} explorer={money.explorer} /> : null}
+              {state.data ? <DepositHistory data={state.data} flow={flow} explorer={money.explorer} /> : null}
               <TestNetwork
                 money={money}
-                token={showForm ? token : null}
+                token={ready ? token : null}
+                guide={!address && money.testTokens}
                 faucet={faucet}
                 claimBusy={busy}
                 waiting={waiting}
                 countdown={readyAt ? fmtCountdown(readyAt - now) : ''}
                 minting={minting}
                 prompt={minting ? prompt : null}
+                onClaim={() => void claim(false)}
+                onMint={() => void mint()}
+              />
+            </List>
+          </>
+        ) : (
+          <>
+            {signedIn ? (
+              <MoneyHero icon="wallet" color="var(--sys-gray)" title={t('目前只能從錢包儲值')} text={t('請改用錢包登入後再儲值。')}>
+                <Button tone="gray" icon="wallet" onClick={() => setWalletOpen(true)}>
+                  {t('用錢包登入')}
+                </Button>
+              </MoneyHero>
+            ) : (
+              <MoneyNotice state={state} purpose="deposit" onSignIn={() => setWalletOpen(true)} />
+            )}
+            <List>
+              <TestNetwork
+                money={money}
+                token={null}
+                guide={false}
+                faucet={faucet}
+                claimBusy={busy}
+                waiting={waiting}
+                countdown={readyAt ? fmtCountdown(readyAt - now) : ''}
+                minting={false}
+                prompt={null}
                 onClaim={() => void claim(false)}
                 onMint={() => void mint()}
               />
@@ -250,12 +310,16 @@ function FreeCredits({ faucet, busy, waiting, countdown, onClaim, onClose }: {
 }
 
 /** Coin, amount and where the money goes. */
-function DepositFields({ money, token, value, min, locked, onToken, onAmount }: {
+function DepositFields({ money, token, value, min, locked, to, personal, onToken, onAmount }: {
   money: MoneyConfigDTO;
   token: MoneyTokenDTO;
   value: number;
   min: number;
   locked: boolean;
+  /** Where the wallet sends the coins. */
+  to: string;
+  /** `to` is this account's own deposit address. */
+  personal: boolean;
   onToken: (symbol: string) => void;
   onAmount: (v: number) => void;
 }) {
@@ -273,13 +337,16 @@ function DepositFields({ money, token, value, min, locked, onToken, onAmount }: 
           <AmountField value={value} onChange={onAmount} min={min} max={1_000_000} unit={token.symbol} disabled={locked} label={t('儲值金額')} compact />
         </div>
       </Section>
-      <Section header={t('存入地址')} footer={t('請從你登入的錢包轉入。從交易所或其他錢包轉進來的，不會自動加到餘額。')}>
+      <Section
+        header={personal ? t('轉到你的專屬儲值地址') : t('存入地址')}
+        footer={personal ? t('錢包會把 {symbol} 轉到你的專屬儲值地址，確認後加到餘額。', { symbol: token.symbol }) : t('請從你登入的錢包轉入。從交易所或其他錢包轉進來的，不會自動加到餘額。')}
+      >
         <Row
-          title={<span className="t-num">{shortAddress(money.depositAddress)}</span>}
+          title={<span className="t-num">{shortAddress(to)}</span>}
           subtitle={money.chainName}
           trailing={<Icon name="copy" size={18} className="money-ext" />}
-          onClick={() => void copyText(money.depositAddress)}
-          ariaLabel={t('存入地址 {depositAddress}（{chainName}），點一下複製', { depositAddress: money.depositAddress, chainName: money.chainName })}
+          onClick={() => void copyText(to)}
+          ariaLabel={t('存入地址 {depositAddress}（{chainName}），點一下複製', { depositAddress: to, chainName: money.chainName })}
         />
       </Section>
     </>
@@ -322,11 +389,26 @@ function DepositHistory({ data, flow, explorer }: { data: MoneyResponse; flow: D
   );
 }
 
+function TestBnbRow() {
+  return (
+    <Row
+      icon="globe"
+      iconColor="var(--sys-orange)"
+      title={t('免費領測試用 BNB')}
+      subtitle={t('付手續費用')}
+      trailing={<Icon name="arrow.up.right" size={16} weight={2} className="money-ext" />}
+      onClick={() => openExternal(TEST_BNB_URL)}
+    />
+  );
+}
+
 /** Test network: free test credits (to the balance) and test coins (to the wallet, for trying a deposit). */
-function TestNetwork({ money, token, faucet, claimBusy, waiting, countdown, minting, prompt, onClaim, onMint }: {
+function TestNetwork({ money, token, guide, faucet, claimBusy, waiting, countdown, minting, prompt, onClaim, onMint }: {
   money: MoneyConfigDTO;
   /** Set when the wallet may deposit. */
   token: MoneyTokenDTO | null;
+  /** Signed in without a wallet (Google): explain how to get test coins into their own wallet first. */
+  guide: boolean;
   faucet: { amount: number; cooldownMinutes: number } | null;
   claimBusy: boolean;
   waiting: boolean;
@@ -338,14 +420,16 @@ function TestNetwork({ money, token, faucet, claimBusy, waiting, countdown, mint
   onMint: () => void;
 }) {
   const coins = money.testTokens ? token : null;
-  if (!faucet && !coins) return null;
+  if (!faucet && !coins && !guide) return null;
   return (
     <Section
       header={t('測試網')}
       footer={
         coins
           ? t('測試網的錢沒有實際價值，只能用來試玩。把測試 {symbol} 領到錢包要付一點手續費（測試用 BNB），可以到 BNB Chain 官方網站免費領取。', { symbol: coins.symbol })
-          : t('測試網的錢沒有實際價值，只能用來試玩。')
+          : guide
+            ? t('測試網的錢沒有實際價值，只能用來試玩。想試試轉帳儲值：先在你自己的錢包（例如 MetaMask）領測試 {names}，再轉到上面的地址。用錢包登入星匣，就能在這裡直接領取。', { names: tokenNames(money) })
+            : t('測試網的錢沒有實際價值，只能用來試玩。')
       }
     >
       {faucet ? (
@@ -386,15 +470,10 @@ function TestNetwork({ money, token, faucet, claimBusy, waiting, countdown, mint
               onClick={prompt.open}
             />
           ) : null}
-          <Row
-            icon="globe"
-            iconColor="var(--sys-orange)"
-            title={t('免費領測試用 BNB')}
-            subtitle={t('付手續費用')}
-            trailing={<Icon name="arrow.up.right" size={16} weight={2} className="money-ext" />}
-            onClick={() => openExternal(TEST_BNB_URL)}
-          />
+          <TestBnbRow />
         </>
+      ) : guide ? (
+        <TestBnbRow />
       ) : null}
     </Section>
   );

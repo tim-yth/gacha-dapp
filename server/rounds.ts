@@ -251,8 +251,11 @@ export async function startRound(c: C, accountId: string, game: GameId, body: Re
       ...guards,
       db.prepare(`UPDATE seeds SET nonce = nonce + 1 WHERE id = ?`).bind(seed.id),
       db
-        .prepare(`UPDATE accounts SET balance_cents = balance_cents - ?, wagered_cents = wagered_cents + ? WHERE id = ? RETURNING balance_cents`)
-        .bind(stakeCents, stakeCents, accountId),
+        .prepare(
+          `UPDATE accounts SET balance_cents = balance_cents - ?, wagered_cents = wagered_cents + ?,
+             wager_due_cents = MAX(0, wager_due_cents - ?) WHERE id = ? RETURNING balance_cents`,
+        )
+        .bind(stakeCents, stakeCents, stakeCents, accountId),
       ledgerInsert(db, accountId, 'bet', -stakeCents, playId, now),
       db
         .prepare(
@@ -351,7 +354,9 @@ export async function advanceRound(c: C, accountId: string, playId: string, raw:
         ),
       ...(extra > 0
         ? [
-            db.prepare(`UPDATE accounts SET balance_cents = balance_cents - ?, wagered_cents = wagered_cents + ? WHERE id = ?`).bind(extra, extra, accountId),
+            db
+              .prepare(`UPDATE accounts SET balance_cents = balance_cents - ?, wagered_cents = wagered_cents + ?, wager_due_cents = MAX(0, wager_due_cents - ?) WHERE id = ?`)
+              .bind(extra, extra, extra, accountId),
             ledgerInsert(db, accountId, 'bet', -extra, play.id, now),
           ]
         : []),

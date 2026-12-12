@@ -57,7 +57,7 @@ export async function moneyReport(m: MoneyCtx, hotAddress?: string) {
          (SELECT COALESCE(SUM(amount_cents), 0) FROM deposits WHERE status = 'credited') AS deposited,
          (SELECT COALESCE(SUM(amount_cents), 0) FROM withdrawals WHERE status = 'done') AS withdrawn,
          (SELECT COALESCE(SUM(amount_cents), 0) FROM withdrawals WHERE status IN ('review', 'queued', 'signed', 'sent')) AS owed,
-         (SELECT COALESCE(SUM(balance_cents), 0) FROM accounts WHERE kind = 'wallet') AS walletBalances`,
+         (SELECT COALESCE(SUM(balance_cents), 0) FROM accounts WHERE kind IN ('wallet', 'google')) AS walletBalances`,
     ),
   ]);
   const t = totals.results[0] as { deposited: number; withdrawn: number; owed: number; walletBalances: number };
@@ -66,7 +66,7 @@ export async function moneyReport(m: MoneyCtx, hotAddress?: string) {
     ok: true as const,
     chain: { id: m.settings.chainId, name: m.settings.chainName, explorer: m.settings.explorer },
     totals: {
-      /** Credited deposits, paid withdrawals, withdrawals not paid yet, and what wallet accounts hold now (USDT). */
+      /** Credited deposits, paid withdrawals, withdrawals not paid yet, and what wallet and Google accounts hold now (USDT). */
       deposited: usdt(t.deposited),
       withdrawn: usdt(t.withdrawn),
       owed: usdt(t.owed),

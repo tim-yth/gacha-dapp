@@ -2,9 +2,11 @@
 // minute, after the money jobs:
 //   a. a withdrawal waits for review: amount, wallet, why, the player's totals, ✅ 核准 / ❌ 拒絕
 //   b. the hot wallet can't cover the withdrawals waiting to be paid, or its BNB for fees is low
-//      (at most once every 6 h per token / for BNB)
+//      (at most once every 6 h per token / for BNB); the sweeper wallet stopped for lack of BNB
+//      for fees (server/money/sweeps.ts, at most once every 6 h)
 //   c. a withdrawal failed (it was refunded), or has been paying for 15 minutes without finishing
 //   d. money arrived from an unknown sender (an unmatched deposit of 1.00 or more)
+//   f. a player added a withdrawal address (usable after WITHDRAW_ADDRESS_DELAY_MINUTES)
 //   e. a short daily summary at 09:00 Asia/Taipei (NOTIFY_DAILY=off turns it off)
 // Something is marked as told only after Telegram accepted the message, so a message that
 // couldn't be sent is tried again on the next run; an own lease keeps two runs from sending
@@ -15,11 +17,12 @@ import type { Deps, Env } from '../env';
 import { centsToRaw, moneySettings } from '../money/config';
 import type { MoneyCtx } from '../money/deposits';
 import { balances } from '../money/report';
+import { sweeperLowGas } from '../money/sweeps';
 import type { WithdrawalRow } from '../money/withdrawals';
 import { notifySettings } from './config';
 import { netOf, playerTotals } from './data';
-import type { DailyNumbers, Net, Shortfall, UnmatchedDeposit } from './format';
-import { dailyText, failedText, reviewButtons, reviewText, shortText, stuckText, taipeiDate, taipeiHour, unmatchedText } from './format';
+import type { DailyNumbers, Net, NewWithdrawAddress, Shortfall, UnmatchedDeposit } from './format';
+import { dailyText, failedText, reviewButtons, reviewText, shortText, stuckText, sweeperGasText, taipeiDate, taipeiHour, unmatchedText, withdrawAddressText } from './format';
 import type { Keyboard, TelegramClient } from './telegram';
 import { TelegramError } from './telegram';
 
@@ -202,6 +205,16 @@ async function hotWallet(r: Run): Promise<void> {
   }
 }
 
+// b. sweeper wallet short of BNB for fees (it noted so in sweep_state; it has no key here)
+async function sweeperWallet(r: Run): Promise<void> {
+  const low = await sweeperLowGas(r.m.db);
+  if (!low) return;
+  const now = r.m.now();
+  const last = await stateAt(r.m.db, 'low:sweeper');
+  if (last !== null && now - last < LOW_EVERY_MS) return;
+  if (await deliver(r, sweeperGasText(r.net, low))) await setState(r.m.db, 'low:sweeper', now);
+}
+
 // d. money from unknown senders
 async function unmatched(r: Run): Promise<void> {
   const { db } = r.m;
@@ -216,6 +229,28 @@ async function unmatched(r: Run): Promise<void> {
   for (const d of results) {
     if (await deliver(r, unmatchedText(r.net, d))) {
       await db.prepare(`UPDATE deposits SET notified_at = ? WHERE id = ?`).bind(r.m.now(), d.id).run();
+    } else if (r.budget <= 0) return;
+  }
+}
+
+// f. new withdrawal addresses
+async function newAddresses(r: Run): Promise<void> {
+  const { db } = r.m;
+  const { results } = await db
+    .prepare(
+      `SELECT w.account_id, w.chain_id, w.address, w.label, w.active_at, a.display_name, a.kind, a.address AS account_address
+       FROM withdraw_addresses w JOIN accounts a ON a.id = w.account_id
+       WHERE w.notified_at IS NULL AND w.removed_at IS NULL AND w.created_at >= ?
+       ORDER BY w.created_at LIMIT ?`,
+    )
+    .bind(r.from, MAX_MESSAGES)
+    .all<NewWithdrawAddress & { account_id: string; chain_id: number }>();
+  for (const a of results) {
+    if (await deliver(r, withdrawAddressText(r.net, a))) {
+      await db
+        .prepare(`UPDATE withdraw_addresses SET notified_at = ? WHERE account_id = ? AND chain_id = ? AND address = ?`)
+        .bind(r.m.now(), a.account_id, a.chain_id, a.address)
+        .run();
     } else if (r.budget <= 0) return;
   }
 }
@@ -240,7 +275,7 @@ async function daily(r: Run): Promise<void> {
          (SELECT COUNT(*) FROM deposits WHERE status = 'unmatched' AND created_at >= ?) AS unmatched,
          (SELECT COALESCE(SUM(amount_cents), 0) FROM withdrawals WHERE status IN ('review', 'queued', 'signed', 'sent')) AS owedCents,
          (SELECT COUNT(*) FROM withdrawals WHERE status = 'review') AS review,
-         (SELECT COALESCE(SUM(balance_cents), 0) FROM accounts WHERE kind = 'wallet') AS playerCents`,
+         (SELECT COALESCE(SUM(balance_cents), 0) FROM accounts WHERE kind IN ('wallet', 'google')) AS playerCents`,
     )
     .bind(day, day, day, day, day, day)
     .first<Omit<DailyNumbers, 'hot'>>();
@@ -278,7 +313,7 @@ export async function runNotifyJobs(
       out,
     };
     // Each part on its own: a failing chain call in one must not stop the others.
-    for (const [name, part] of [['reviews', reviews], ['problems', problems], ['wallet', hotWallet], ['deposits', unmatched], ['daily', daily]] as const) {
+    for (const [name, part] of [['reviews', reviews], ['problems', problems], ['wallet', hotWallet], ['sweeper', sweeperWallet], ['deposits', unmatched], ['addresses', newAddresses], ['daily', daily]] as const) {
       if (r.budget <= 0) break;
       await part(r).catch((e) => (out.error = `${name}: ${errorText(e)}`));
     }

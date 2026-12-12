@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { haptic } from '../lib/haptics';
 import type { ConfigDTO } from '../../shared/api-types';
-import { AlertHost, BannerHost, Button, Icon } from '../ui';
+import { AlertHost, BannerHost, Button, Icon, IconButton, Segmented, showBanner } from '../ui';
 import type { IconName } from '../ui';
 import Games from './pages/Games';
 import Live from './pages/Live';
@@ -15,6 +15,46 @@ import System from './pages/System';
 import { navigate, usePath } from './router';
 import { signOutNow, useSession } from './session';
 import SignIn, { Avatar } from './SignIn';
+import { setTheme, useTheme } from './theme';
+import type { AdminTheme } from './theme';
+
+const THEMES: { value: AdminTheme; label: string; icon: IconName }[] = [
+  { value: 'dark', label: '深色', icon: 'moon' },
+  { value: 'light', label: '淺色', icon: 'sun' },
+  { value: 'auto', label: '跟著裝置', icon: 'appearance' },
+];
+
+/** Sidebar (computers): the three choices side by side. */
+function ThemeSwitch() {
+  const theme = useTheme();
+  return (
+    <Segmented<AdminTheme>
+      size="small"
+      value={theme}
+      onChange={setTheme}
+      label="外觀"
+      options={THEMES.map((o) => ({ value: o.value, label: o.value === 'auto' ? '自動' : o.label }))}
+    />
+  );
+}
+
+/** Account bar (phones): one button that steps dark → light → device. */
+function ThemeButton() {
+  const theme = useTheme();
+  const i = THEMES.findIndex((o) => o.value === theme);
+  const next = THEMES[(i + 1) % THEMES.length];
+  return (
+    <IconButton
+      icon={THEMES[i].icon}
+      label={`外觀：${THEMES[i].label}，點一下換成${next.label}`}
+      size="small"
+      onClick={() => {
+        setTheme(next.value);
+        showBanner({ title: `外觀：${next.label}`, icon: next.icon });
+      }}
+    />
+  );
+}
 
 interface NavItem {
   path: string;
@@ -200,6 +240,7 @@ function Shell({ email }: { email: string }) {
           ))}
         </nav>
         <div className="adm-side-foot">
+          <ThemeSwitch />
           {mode ? (
             <span className="adm-mode" data-live={config?.mode === 'mainnet' ? '' : undefined}>
               <i />
@@ -222,6 +263,7 @@ function Shell({ email }: { email: string }) {
         <div className="adm-account-bar">
           <Avatar email={email} />
           <b title={email}>{email}</b>
+          <ThemeButton />
           <Button tone="gray" size="small" icon="logout" onClick={signOutNow}>
             登出
           </Button>
