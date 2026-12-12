@@ -840,8 +840,11 @@
     .card-tile-cap {
       font-size: var(--text-subhead);
     }
-    /* The card face sizes its own corners in cqw of the nearest container; on wide
-       windows that would be the viewport, so give each card its own container. */
+  }
+  /* The card face sizes its own corners in cqw of the nearest container; without one
+     that is the window width, which turns cards into pills (and clips the corner
+     labels) on anything wider than a phone. Give each card its own container. */
+  @media (min-width: 640px) {
     .card-tile,
     .cardsheet-face {
       container-type: inline-size;

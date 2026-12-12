@@ -47,7 +47,7 @@
   - Sheet（含遊戲的「玩法說明」、輪盤選號）→ 桌面自動變成置中對話框，不用改。
   - Alert → 置中，不用改。
   - 頂部提示（island banner）→ 已改成置中在內容區上方（`left: var(--sidebar-w)`）。
-  - 開卡動畫 `RevealOverlay`（`src/game-kit/reveal.tsx`，`.rv`、`.edge-glow` 是 `position: fixed; inset: 0`）→ 桌面會蓋住整個視窗（含側欄）。若要只蓋內容區，在 D2 那邊加 `left: var(--sidebar-w)` 即可。
+  - 開卡動畫 `RevealOverlay`（`src/game-kit/reveal.tsx`，`.rv`、`.edge-glow` 是 `position: fixed; inset: 0`）→ D2 決定桌面保留蓋住整個視窗（含側欄）；卡片圓角已由 D2 在 `.rv-stage` 加容器修好。
 
 ## 一般頁面（`src/app/Page.tsx`）
 
@@ -66,4 +66,4 @@
 - `GameGrid`（`src/pages/parts.tsx`）：遊戲封面格線（`auto-fill, minmax(156–168px)`，約 4–6 欄），首頁分類、遊戲列表、搜尋結果在桌面用它；手機仍用原本的橫向貨架／清單。
 - 首頁：登入卡｜餘額卡＋賣回提醒並排；今日精選橫幅（右側方形封面＋模糊底）；有大獎資料時放在橫幅右側。
 - `.pg-narrow`：清單限寬 860px、靠左（紀錄、搜尋分類）。收藏的可賣回改兩欄（合計卡固定在左）。
-- 卡片：game-kit 的 `.cf` 圓角用 `cqw`，但 `.cf` 本身就是容器，所以它自己的圓角會量「上一層容器」，沒有就量視窗寬（桌面上變成很圓的膠囊）。桌面版在 `.card-tile`、`.cardsheet-face` 加了 `container-type: inline-size` 修掉；遊戲裡如果有把 `CardFace` 放在很寬的畫面，D2 也要在外層加容器（或把 `.cf` 圓角改成不靠 cqw）。
+- 卡片：game-kit 的 `.cf` 圓角用 `cqw`，但 `.cf` 本身就是容器，所以它自己的圓角會量「上一層容器」，沒有就量視窗寬（桌面上變成很圓的膠囊）。寬度 ≥ 640px 時在 `.card-tile`、`.cardsheet-face` 加了 `container-type: inline-size` 修掉（640–767 的手機欄位原本也有這個問題，一起修；< 640 不變）；遊戲裡如果有把 `CardFace` 放在很寬的畫面，D2 也要在外層加容器（或把 `.cf` 圓角改成不靠 cqw）。
