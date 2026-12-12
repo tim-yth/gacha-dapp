@@ -75,7 +75,7 @@ export default function Home() {
 
   return (
     <Page
-      title="Voxa Bet"
+      title={desktop ? "" : "Voxa Bet"}
       // Phones: the brand centered at the top. Computers: the brand and account are in the sidebar.
       large={!desktop}
       centerTitle={<BrandWordmark height={26} />}
