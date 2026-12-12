@@ -5,6 +5,7 @@ import { GAME_IDS } from '../shared/catalog';
 import type { GameId } from '../shared/catalog';
 import { sweepExpiredCards } from './cards';
 import { isPaused, isTestnet } from './config';
+import { adminEmails, firebaseProjectId, GoogleTokenError, verifyFirebaseIdToken } from './google';
 import type { C } from './env';
 import { fail } from './errors';
 import { enforce } from './ratelimit';
@@ -13,9 +14,14 @@ import { sha256Hex, usdt } from './util';
 
 /** Wrong keys allowed per IP and window; after that the IP is refused (even with the right key) until the window ends. */
 export const ADMIN_KEY_FAILS = { limit: 10, windowMs: 10 * 60_000 } as const;
-const ADMIN_LOCKED = '管理金鑰輸錯太多次，請 10 分鐘後再試。';
+const ADMIN_LOCKED = '登入失敗太多次，請 10 分鐘後再試。';
 
-export async function requireAdmin(c: C): Promise<void> {
+/** Who got in: the operator's Google email, or 'key' (header x-admin-key, for scripts). */
+export type AdminWho = { via: 'google'; email: string } | { via: 'key' };
+
+/** Operator check: a Google sign-in (Authorization: Bearer <Firebase ID token>) by an email in
+ *  ADMIN_EMAILS, or the ADMIN_KEY header. Misses of either kind count toward the IP lockout. */
+export async function requireAdmin(c: C): Promise<AdminWho> {
   const db = c.env.DB;
   const now = c.var.deps.now();
   const ip = clientIp(c);
@@ -25,6 +31,20 @@ export async function requireAdmin(c: C): Promise<void> {
     .bind(`admin-key:${ip}:${bucket}`)
     .first<{ count: number }>();
   if ((fails?.count ?? 0) >= ADMIN_KEY_FAILS.limit) fail(429, 'RATE_LIMITED', ADMIN_LOCKED);
+
+  const bearer = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '')?.[1];
+  if (bearer) {
+    const who = await verifyFirebaseIdToken(bearer, firebaseProjectId(c.env), now, c.var.deps.googleKeys).catch((e) => {
+      if (e instanceof GoogleTokenError) return null;
+      throw e;
+    });
+    if (who?.email && who.emailVerified && adminEmails(c.env).has(who.email)) return { via: 'google', email: who.email };
+    await enforce(db, 'admin-key', ip, ADMIN_KEY_FAILS, now, ADMIN_LOCKED);
+    // A valid Google sign-in by someone else: say so plainly (the dashboard shows it).
+    if (who) fail(403, 'FORBIDDEN', '這個 Google 帳號沒有管理權限。');
+    fail(403, 'FORBIDDEN', '沒有權限。');
+  }
+
   const expected = c.env.ADMIN_KEY ?? '';
   const given = c.req.header('x-admin-key') ?? '';
   // Compare digests so timing doesn't depend on where the strings differ.
@@ -32,7 +52,7 @@ export async function requireAdmin(c: C): Promise<void> {
   const b = sha256Hex(`admin:${expected}`);
   let diff = expected.length >= 16 && given.length > 0 ? 0 : 1;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  if (diff === 0) return;
+  if (diff === 0) return { via: 'key' };
   // Counts this miss; the one that goes over the limit is already refused.
   await enforce(db, 'admin-key', ip, ADMIN_KEY_FAILS, now, ADMIN_LOCKED);
   fail(403, 'FORBIDDEN', '沒有權限。');

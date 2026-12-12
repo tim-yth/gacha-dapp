@@ -42,6 +42,9 @@ ANCHOR_INTERVAL_MINUTES = "60"
 # TELEGRAM_BOT_TOKEN (website and cron worker), TELEGRAM_WEBHOOK_SECRET (website only).
 NOTIFY = "on"
 TELEGRAM_OWNER_ID = "6093096032"
+# Google sign-in (Firebase project in shared/firebase.ts): players, and the operator dashboard
+# (/admin) for these emails only (server/google.ts, server/admin.ts requireAdmin).
+ADMIN_EMAILS = "timyu729@gmail.com"
 
 # Preview deployments (any branch other than main) use their own database so
 # smoke tests never touch production data.
@@ -55,3 +58,4 @@ migrations_dir = "migrations"
 [env.preview.vars]
 MODE = "testnet"
 GEO_BLOCK = "off"
+ADMIN_EMAILS = "timyu729@gmail.com"

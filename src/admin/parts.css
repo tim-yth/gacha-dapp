@@ -313,23 +313,55 @@ button.adm-row:hover {
 /* ---------- sign-in ---------- */
 
 .adm-login {
+  position: relative;
   min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: 24px 18px calc(var(--safe-bottom) + 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: calc(var(--safe-top) + 24px) 18px calc(var(--safe-bottom) + 24px);
+  overflow: hidden;
+  isolation: isolate;
+}
+/* Soft colour behind the card, from the brand mark's gradient. */
+.adm-login-glow {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: min(760px, 150vw);
+  aspect-ratio: 1;
+  translate: -50% -58%;
+  border-radius: 50%;
+  background: var(--glow-gradient);
+  opacity: 0.2;
+  filter: blur(90px);
+  pointer-events: none;
+}
+:root[data-theme="light"] .adm-login-glow {
+  opacity: 0.14;
 }
 .adm-login-card {
   width: min(400px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
+  padding: 32px 26px 28px;
+  border-radius: 28px;
+  background: light-dark(rgba(255, 255, 255, 0.82), rgba(28, 28, 30, 0.72));
+  border: 0.5px solid light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
+  box-shadow: var(--shadow-float);
+  backdrop-filter: blur(28px) saturate(1.6);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6);
 }
 .adm-login-card .adm-brand-mark {
   width: 64px;
   height: 64px;
   border-radius: 16px;
   font-size: 30px;
-  margin: 0 auto 4px;
+  margin: 0 auto 2px;
+  box-shadow: 0 10px 30px rgba(203, 48, 224, 0.35);
 }
 .adm-login h1 {
   text-align: center;
@@ -337,10 +369,17 @@ button.adm-row:hover {
   line-height: var(--leading-title1);
   font-weight: 700;
 }
-.adm-login p {
+/* Each phrase wraps as a whole, so lines never break mid-word. */
+.adm-login-lead span,
+.adm-login-note b span {
+  display: inline-block;
+}
+.adm-login-lead {
   text-align: center;
   color: var(--label-2);
   font-size: var(--text-subhead);
+  margin: -6px 0 6px;
+  text-wrap: pretty;
 }
 .adm-check {
   display: flex;
@@ -356,4 +395,182 @@ button.adm-row:hover {
   color: var(--bad-text);
   font-size: var(--text-subhead);
   text-align: center;
+}
+.adm-login .adm-error {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: light-dark(rgba(255, 56, 60, 0.08), rgba(255, 66, 69, 0.12));
+  text-wrap: pretty;
+}
+
+/* Google sign-in button (Google's light style: it reads as Google on any background). */
+.adm-google {
+  appearance: none;
+  border: 0.5px solid light-dark(#747775, transparent);
+  height: 52px;
+  border-radius: var(--r-capsule);
+  background: #ffffff;
+  color: #1f1f1f;
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 18px rgba(0, 0, 0, 0.18);
+  transition: background-color 0.15s ease, scale 0.15s ease;
+}
+.adm-google:hover {
+  background: #f2f2f2;
+}
+.adm-google:focus-visible {
+  outline: 3px solid var(--tint);
+  outline-offset: 3px;
+}
+.adm-login-hint {
+  text-align: center;
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  margin-top: -4px;
+}
+
+/* Signed in with Google, waiting for the server (or retrying) */
+.adm-login-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--adm-card-2);
+}
+.adm-login-who > div {
+  flex: 1;
+  min-width: 0;
+}
+.adm-login-who b,
+.adm-login-who span:not(.adm-avatar) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm-login-who b {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.adm-login-who span:not(.adm-avatar) {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+.adm-login-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  color: var(--label-2);
+  font-size: var(--text-subhead);
+}
+
+/* Inside LINE / Facebook / Instagram / wallet apps: open in Safari or Chrome instead */
+.adm-login-note {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--r-md);
+  background: light-dark(rgba(255, 141, 40, 0.1), rgba(255, 146, 48, 0.14));
+  color: var(--sys-orange);
+}
+.adm-login-note > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.adm-login-note b {
+  color: var(--label);
+  font-size: var(--text-subhead);
+}
+.adm-login-note > div > span {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  margin-bottom: 6px;
+}
+.adm-login-foot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--label-3);
+  font-size: var(--text-footnote);
+}
+
+/* ---------- signed-in account (sidebar on computers, top bar on phones) ---------- */
+
+.adm-avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--glow-gradient);
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1;
+}
+.adm-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 0 4px;
+  border-top: 0.5px solid var(--separator);
+}
+.adm-account-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.adm-account-text span {
+  font-size: var(--text-caption1);
+  color: var(--label-2);
+}
+.adm-account-text b {
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm-account-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 8px 8px 8px 10px;
+  border-radius: var(--r-capsule);
+  background: var(--adm-card);
+}
+.adm-account-bar .adm-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+}
+.adm-account-bar b {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  .adm-account-bar {
+    display: none;
+  }
 }

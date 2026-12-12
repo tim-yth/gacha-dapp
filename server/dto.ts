@@ -55,6 +55,7 @@ export function accountDto(
     id: row.id,
     kind: row.kind,
     address: row.address,
+    email: row.kind === 'google' ? (row.email ?? null) : null,
     displayName: displayName(lang, row.display_name),
     balance: usdt(row.balance_cents),
     stats: {

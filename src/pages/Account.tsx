@@ -18,6 +18,7 @@ import { haptic } from '../lib/haptics';
 import { DepositSheet } from './DepositSheet';
 import { WithdrawSheet } from './WithdrawSheet';
 import { WalletSheet } from './WalletSheet';
+import { GoogleLogo, useGoogleSignIn } from './GoogleButton';
 import { ConnectionError } from './parts';
 import './account.css';
 import { LOCALES, setLocale, t, tc, tn, useLocale } from '../lib/i18n';
@@ -58,6 +59,8 @@ export default function Account() {
   const [wallet, setWallet] = useState(false);
   const [deposit, setDeposit] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const google = useGoogleSignIn();
+  const kind = account?.kind;
   const testnet = config?.mode !== 'mainnet';
   const money = config?.money ?? null;
   const stats = account?.stats;
@@ -71,14 +74,25 @@ export default function Account() {
   };
 
   const signOut = async () => {
-    const ok = await showAlert({
-      title: t('中斷錢包連接？'),
-      message: t('這台裝置會換回訪客身分。錢包裡的餘額和收藏都還在，之後連接同一個錢包就回來了。'),
-      actions: [
-        { label: t('取消'), value: false, tone: 'cancel' },
-        { label: t('中斷連接'), value: true, tone: 'destructive' },
-      ],
-    });
+    const ok = await showAlert(
+      kind === 'google'
+        ? {
+            title: t('登出 Google 帳號？'),
+            message: t('這台裝置會換回訪客身分。帳號的餘額和收藏都還在，之後用同一個 Google 帳號登入就回來了。'),
+            actions: [
+              { label: t('取消'), value: false, tone: 'cancel' },
+              { label: t('登出'), value: true, tone: 'destructive' },
+            ],
+          }
+        : {
+            title: t('中斷錢包連接？'),
+            message: t('這台裝置會換回訪客身分。錢包裡的餘額和收藏都還在，之後連接同一個錢包就回來了。'),
+            actions: [
+              { label: t('取消'), value: false, tone: 'cancel' },
+              { label: t('中斷連接'), value: true, tone: 'destructive' },
+            ],
+          },
+    );
     if (!ok) return;
     await logout().catch(() => {});
     bumpData();
@@ -107,27 +121,37 @@ export default function Account() {
           {account?.displayName ?? '\u3000'}
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4 }}>
-          <Badge color={account?.kind === 'wallet' ? 'var(--tint)' : 'var(--sys-gray)'} variant="tinted">
-            {account?.kind === 'wallet' ? t('錢包帳號') : t('訪客')}
+          <Badge color={kind === 'wallet' || kind === 'google' ? 'var(--tint)' : 'var(--sys-gray)'} variant="tinted">
+            {kind === 'wallet' ? t('錢包帳號') : kind === 'google' ? t('Google 帳號') : t('訪客')}
           </Badge>
           {testnet ? <Badge color="var(--sys-orange)" variant="tinted">{t('測試網')}</Badge> : null}
         </div>
       </div>
 
       <List>
-        <Section
-          header={t('錢包')}
-          footer={account?.kind === 'wallet' ? undefined : t('訪客的進度只存在這台裝置。連接錢包後，換手機也能接著玩。')}
-        >
-          {account?.kind === 'wallet' && account.address ? (
-            <>
-              <Row icon="wallet" iconColor="var(--tint)" title={t('已連接')} detail={shortAddress(account.address)} trailing={null} onClick={() => void copyAddress()} ariaLabel={t('複製錢包地址')} />
-              <Row icon="logout" iconColor="var(--sys-red)" title={t('中斷連接')} tone="destructive" onClick={() => void signOut()} />
-            </>
-          ) : (
-            <Row icon="wallet" iconColor="var(--tint)" title={t('連接錢包')} tone="tint" chevron onClick={() => setWallet(true)} />
-          )}
-        </Section>
+        {kind === 'google' ? (
+          <Section header={t('登入')} footer={t('想從錢包儲值或提領，請改用錢包登入。')}>
+            <Row leading={<GoogleLogo size={22} />} leadingSize={30} title={t('Google 帳號')} detail={account?.email ?? undefined} />
+            <Row icon="logout" iconColor="var(--sys-red)" title={t('登出')} tone="destructive" onClick={() => void signOut()} />
+          </Section>
+        ) : (
+          <Section
+            header={kind === 'wallet' ? t('錢包') : t('登入')}
+            footer={kind === 'wallet' ? undefined : t('訪客的進度只存在這台裝置。登入後，換手機也能接著玩。')}
+          >
+            {kind === 'wallet' && account?.address ? (
+              <>
+                <Row icon="wallet" iconColor="var(--tint)" title={t('已連接')} detail={shortAddress(account.address)} trailing={null} onClick={() => void copyAddress()} ariaLabel={t('複製錢包地址')} />
+                <Row icon="logout" iconColor="var(--sys-red)" title={t('中斷連接')} tone="destructive" onClick={() => void signOut()} />
+              </>
+            ) : (
+              <>
+                <Row leading={<GoogleLogo size={22} />} leadingSize={30} title={google.busy ? t('正在用 Google 登入…') : t('用 Google 登入')} tone="tint" chevron onClick={google.start} />
+                <Row icon="wallet" iconColor="var(--tint)" title={t('連接錢包')} tone="tint" chevron onClick={() => setWallet(true)} />
+              </>
+            )}
+          </Section>
+        )}
 
         <Section header={t('資產')} footer={testnet ? (money ? t('測試網的錢沒有實際價值，只能用來試玩。') : t('測試網的額度只能試玩，不能提領。')) : undefined}>
           <Row icon="banknote" iconColor="var(--sys-green)" title={t('餘額')} detail={account ? `${fmtMoney(account.balance)} USDT` : '—'} />

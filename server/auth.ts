@@ -1,6 +1,6 @@
-// Wallet sign-in (Sign-In with Ethereum, EIP-4361) and logout.
-// The session moves to the wallet's own account (created on first sign-in with
-// the starting grant); the guest's balance is not merged.
+// Wallet sign-in (Sign-In with Ethereum, EIP-4361), Google sign-in (Firebase ID token) and logout.
+// The session moves to the wallet's / Google account's own account (created on first sign-in
+// with the starting grant); the guest's balance is not merged.
 import { getAddress, isAddress, verifyMessage } from 'viem';
 import { createSiweMessage, generateSiweNonce, parseSiweMessage, validateSiweMessage } from 'viem/siwe';
 import type { MeResponse, NonceResponse } from '../shared/api-types';
@@ -14,7 +14,8 @@ import { fail } from './errors';
 import { countryOf, geoMode } from './geo';
 import { enforce } from './ratelimit';
 import { clearSessionCookie, clientIp, findSession, newSessionFor } from './session';
-import { newId, walletName } from './util';
+import { firebaseProjectId, GoogleTokenError, verifyFirebaseIdToken } from './google';
+import { newId, playerName, walletName } from './util';
 
 // EIP-4361 only allows ASCII in the statement; wallets that parse it then show a
 // proper sign-in screen. The app explains the same thing in Chinese before signing.
@@ -104,6 +105,51 @@ export async function siweVerify(c: C, body: Record<string, unknown>): Promise<M
   ]);
   const account = await db.prepare(`SELECT * FROM accounts WHERE address = ?`).bind(address).first<AccountRow>();
   if (!account) throw new Error('wallet account missing after sign-in');
+  session.commit(account);
+  return meResponse(c, account.id);
+}
+
+const MSG_GOOGLE = 'Google 登入沒有通過確認，請再試一次。';
+
+export async function googleSignIn(c: C, body: Record<string, unknown>): Promise<MeResponse> {
+  const db = c.env.DB;
+  const deps = c.var.deps;
+  const now = deps.now();
+  await enforce(db, 'google', clientIp(c), { limit: 30, windowMs: 60_000 }, now, '操作太頻繁，請稍後再試。');
+  let who;
+  try {
+    who = await verifyFirebaseIdToken(body.idToken, firebaseProjectId(c.env), now, deps.googleKeys);
+  } catch (e) {
+    if (e instanceof GoogleTokenError) fail(401, 'SIGNATURE', MSG_GOOGLE);
+    throw e;
+  }
+  const newAccountId = newId(now);
+  const grant = isTestnet(c.env) ? LIMITS.grantCents : 0;
+  const country = geoMode(c) === 'off' ? null : countryOf(c);
+  const serverSeed = randomSeedHex(32);
+  const previous = await findSession(c);
+  const session = newSessionFor(c, { sql: 'SELECT id FROM accounts WHERE google_sub = ?', binds: [who.sub] }, now);
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO accounts (id, kind, google_sub, email, display_name, balance_cents, country, created_at)
+         VALUES (?, 'google', ?, ?, ?, ?, ?, ?) ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email`,
+      )
+      .bind(newAccountId, who.sub, who.email, playerName(), grant, country, now),
+    // Only matches when the account was just created.
+    ...(grant > 0 ? [ledgerInsert(db, newAccountId, 'grant', grant, null, now)] : []),
+    db
+      .prepare(
+        `INSERT INTO seeds (id, account_id, server_seed, server_seed_hash, client_seed, nonce, status, created_at)
+         SELECT ?, id, ?, ?, ?, 0, 'active', ? FROM accounts
+         WHERE id = ? AND NOT EXISTS (SELECT 1 FROM seeds WHERE account_id = ? AND status = 'active')`,
+      )
+      .bind(newId(now), serverSeed, hashServerSeed(serverSeed), randomSeedHex(8), now, newAccountId, newAccountId),
+    ...(previous ? [db.prepare(`DELETE FROM sessions WHERE token_hash = ?`).bind(previous.tokenHash)] : []),
+    session.statement,
+  ]);
+  const account = await db.prepare(`SELECT * FROM accounts WHERE google_sub = ?`).bind(who.sub).first<AccountRow>();
+  if (!account) throw new Error('google account missing after sign-in');
   session.commit(account);
   return meResponse(c, account.id);
 }

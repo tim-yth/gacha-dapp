@@ -53,6 +53,11 @@ export function guestName(): string {
   return `訪客 ${1000 + randomInt(9000)}`;
 }
 
+/** Public name of a Google account: anonymous, never the Google name or email. */
+export function playerName(): string {
+  return `玩家 ${1000 + randomInt(9000)}`;
+}
+
 /** "0x7a3f…9c2E" from a checksummed address. */
 export function walletName(address: string): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;

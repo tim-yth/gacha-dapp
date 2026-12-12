@@ -12,7 +12,7 @@
 - **WalletConnect**（Project ID fa76a3db6512681f3740e35ac0d0db85）：手機 Safari 登入保持；Trust 在測試網只能登入（沒有 BSC 測試網）；Coinbase 仍開 App 內瀏覽器。
 - **Telegram**（@llbbeettbot，擁有者 6093096032）：等待核准的提領附核准／拒絕按鈕、出款錢包不足、失敗／卡住、不明儲值、每日 9 點摘要、/status、/pending。
 
-**Cloudflare**：Pages `gacha-dapp`（secret：ADMIN_KEY、TELEGRAM_BOT_TOKEN、TELEGRAM_WEBHOOK_SECRET）；D1 `gacha-dapp-db`（migrations 0001–0009）＋ `gacha-dapp-db-preview`；排程 Worker `gacha-dapp-money`（wrangler.money.toml，每分鐘：出款→上鏈→通知；secret：HOT_WALLET_KEY、ANCHOR_KEY、TELEGRAM_BOT_TOKEN）。兩個 toml 的 MONEY/ANCHOR/NOTIFY 設定要一致。
+**Cloudflare**：Pages `gacha-dapp`（secret：ADMIN_KEY、TELEGRAM_BOT_TOKEN、TELEGRAM_WEBHOOK_SECRET）；D1 `gacha-dapp-db`（migrations 0001–0010）＋ `gacha-dapp-db-preview`；排程 Worker `gacha-dapp-money`（wrangler.money.toml，每分鐘：出款→上鏈→通知；secret：HOT_WALLET_KEY、ANCHOR_KEY、TELEGRAM_BOT_TOKEN）。兩個 toml 的 MONEY/ANCHOR/NOTIFY 設定要一致。
 **本機金鑰**（~/.config/gacha-dapp/，皆 600，絕不貼到對話）：admin-key、testnet-operator.key、testnet-player.key（自動測試用玩家）、testnet-anchor.key、telegram-bot-token、telegram-webhook-secret、walletconnect-project-id、backups/（每次遠端 migration 前的 D1 匯出）。
 **部署習慣**：有子代理在改檔時，用 `git worktree add /tmp/gd-deploy HEAD`＋symlink node_modules 從乾淨副本部署；遠端 migration 前先 `wrangler d1 export` 備份。commit 不加 Claude 署名。
 **使用者錢包**：0x44ce90098aE2Dc3888306AE4f874F7A88895162D（OKX；正式網約有 0.0067 BNB、準備約 10U 內測）。
@@ -27,6 +27,10 @@
 - **營運後台** `/admin`（React，`admin.html`＋`src/admin/`，另外打包 `vite.admin.config.ts`；API `server/admin-*.ts`、型別 `shared/admin-types.ts`、`test/admin.test.ts`、索引 migration 0009；說明 `docs/admin/README.md`）：總覽（淨賺、RTP、負債、資金安全度、趨勢圖、全站暫停）、遊戲（實際 vs 標示 RTP，偏離 3 個標準誤標紅）、玩家（搜尋、明細、限制設定）、資金（核准／拒絕提領）、即時動態、系統（上鏈、負責任博弈統計、稽核紀錄）。管理金鑰同一 IP 10 分鐘錯 10 次就鎖。
 - **卡片 72 小時自動賣回**（不再過期歸零）：`server/cards.ts` autoSellStatements／sweepExpiredCards，讀帳戶時與排程 Worker 每分鐘都會賣回；migration 0008 把舊的 expired 卡改回 escrow（正式站原本 0 張）。
 - **林波顯示最多可下**：`useBet(gameId, maxPayoutMult)`／`GameScreen maxPayoutMult`，金額超過單局上限時按鈕說明原因。
+
+**12/12 深夜：Google 登入**（Firebase 專案 `cccbettt`「CCBet」，設定 `shared/firebase.ts`，web app 1:233026624258:web:78e227a7a61c91f0a4801b，已授權網域含 gacha-dapp.pages.dev）
+- 前台：首頁登入卡與帳戶頁「用 Google 登入」（`src/lib/google.ts`、`src/pages/GoogleButton.tsx`，Firebase 只在顯示按鈕時才載入）；伺服器 `POST /api/auth/google`（`server/google.ts` 驗 ID token：RS256、aud/iss、時間、google.com）；新帳號種類 `google`（migration 0010 重建 accounts 表，加 google_sub、email），公開名稱「玩家 NNNN」，email 只給本人看。Google 帳號可以玩，但儲值提領仍要錢包（等每人專屬儲值地址）。錢包 App／LINE／FB／IG 內建瀏覽器 Google 不讓登入，會提示改用 Safari／Chrome。
+- 後台：只能用 Google 登入，`ADMIN_EMAILS`（wrangler.toml，目前 timyu729@gmail.com）；API 收 `Authorization: Bearer <ID token>`，`x-admin-key` 仍給腳本用；`GET /api/admin/me`。`scripts/admin-shoot.mjs` 還是舊金鑰登入，要截後台畫面得改。
 
 **待辦（照優先序）**
 0. **（12/12 未解）用 WalletConnect 領測試 USDT／USDC 失敗**：使用者錢包冷卻已過、tBNB 足夠，所以不是冷卻或手續費。最可能是 WalletConnect 的連線裡沒有 BSC 測試網（97）：commit 為了讓 Trust 能連，把 56、1 也列為選填鏈（src/pages/walletconnect.ts chainIds），錢包若沒批准 97，交易會送到別條鏈或切換網路失敗。先請使用者給錯誤截圖，查 session 批准了哪些鏈（walletconnect.ts preferAppChain）；確認 OKX 透過 WalletConnect 是否支援 97；不支援時要明確提示「測試網請改用在錢包 App 裡打開星匣」。

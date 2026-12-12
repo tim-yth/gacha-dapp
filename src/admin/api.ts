@@ -1,63 +1,10 @@
-// Dashboard ↔ /api/admin/*: the admin key (this tab, or remembered on this device),
-// requests, and a polling hook that refreshes every 30 seconds while the page is visible.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+// Dashboard ↔ /api/admin/*: every request carries the operator's Google sign-in
+// (Authorization: Bearer <ID token>), plus a polling hook that refreshes every 30 seconds
+// while the page is visible. Signing in and out lives in session.ts.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { idToken } from './firebase';
 
-const KEY = 'starbox:admin-key';
 export const REFRESH_MS = 30_000;
-
-// ---------- key ----------
-
-const listeners = new Set<() => void>();
-let key: string | null = readKey();
-
-function readKey(): string | null {
-  try {
-    return sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY);
-  } catch {
-    return null;
-  }
-}
-
-function emit() {
-  listeners.forEach((fn) => fn());
-}
-
-export function saveKey(value: string, remember: boolean): void {
-  key = value;
-  try {
-    sessionStorage.setItem(KEY, value);
-    if (remember) localStorage.setItem(KEY, value);
-    else localStorage.removeItem(KEY);
-  } catch {
-    /* keep it in memory for this visit */
-  }
-  emit();
-}
-
-/** Why the dashboard went back to the sign-in screen (shown there once). */
-export let signOutReason: string | null = null;
-
-export function signOut(reason: string | null = null): void {
-  key = null;
-  signOutReason = reason;
-  try {
-    sessionStorage.removeItem(KEY);
-    localStorage.removeItem(KEY);
-  } catch {
-    /* nothing stored */
-  }
-  emit();
-}
-
-export function useAdminKey(): string | null {
-  return useSyncExternalStore(
-    (fn) => {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-    () => key,
-  );
-}
 
 // ---------- requests ----------
 
@@ -71,29 +18,57 @@ export class AdminError extends Error {
   }
 }
 
-const WRONG_KEY = '管理金鑰不對，請重新輸入。';
-const LOCKED = '管理金鑰輸錯太多次，請 10 分鐘後再試。';
+/** The server's answers when the sign-in itself is refused (asked for in Traditional Chinese). */
+export const NOT_AN_ADMIN = '這個 Google 帳號沒有管理權限。';
+const NO_PERMISSION = '沒有權限。';
+const OFFLINE = '連不上伺服器，請確認網路後再試。';
+export const TOO_MANY = '登入失敗太多次，請 10 分鐘後再試。';
+
+/** True when the request was refused because of who is signed in (not because of what was asked). */
+export function isAccessError(e: unknown): e is AdminError {
+  if (!(e instanceof AdminError)) return false;
+  if (e.status === 401 || e.status === 429) return true;
+  return e.status === 403 && (e.code === 'SIGNED_OUT' || e.message === NOT_AN_ADMIN || e.message === NO_PERMISSION);
+}
 
 /** Plain-language message for a failed request. */
 export function errorText(e: unknown): string {
   if (e instanceof AdminError) return e.message;
-  return '連不上伺服器，請確認網路後再試。';
+  return OFFLINE;
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, withKey = key): Promise<T> {
+/** Called when a request is refused because of the sign-in (session.ts signs the dashboard out). */
+let accessDenied: (e: AdminError) => void = () => undefined;
+export function onAccessDenied(fn: (e: AdminError) => void): void {
+  accessDenied = fn;
+}
+
+async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  let token: string | null;
+  try {
+    token = await idToken();
+  } catch {
+    throw new AdminError(0, 'NETWORK', OFFLINE);
+  }
+  if (!token) {
+    const e = new AdminError(403, 'SIGNED_OUT', '請重新登入。');
+    accessDenied(e);
+    throw e;
+  }
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
       headers: {
-        'x-admin-key': withKey ?? '',
+        authorization: `Bearer ${token}`,
+        'x-lang': 'zh-Hant',
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: 'no-store',
     });
   } catch {
-    throw new AdminError(0, 'NETWORK', '連不上伺服器，請確認網路後再試。');
+    throw new AdminError(0, 'NETWORK', OFFLINE);
   }
   let data: { ok?: boolean; error?: { code?: string; message?: string } } | null = null;
   try {
@@ -103,25 +78,14 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, wit
   }
   if (res.ok && data?.ok !== false) return data as T;
   const code = data?.error?.code ?? 'INTERNAL';
-  if (res.status === 403 && code === 'FORBIDDEN' && path.startsWith('/admin/') && !path.startsWith('/admin/money') && !path.includes('/withdrawals/')) {
-    throw new AdminError(403, code, WRONG_KEY);
-  }
-  if (res.status === 429 && path.startsWith('/admin/')) throw new AdminError(429, code, LOCKED);
-  throw new AdminError(res.status, code, data?.error?.message ?? '伺服器出了點問題，請稍後再試。');
+  const message = res.status === 429 && path.startsWith('/admin/') ? TOO_MANY : (data?.error?.message ?? '伺服器出了點問題，請稍後再試。');
+  const e = new AdminError(res.status, code, message);
+  if (path.startsWith('/admin/') && isAccessError(e)) accessDenied(e);
+  throw e;
 }
 
 export const adminGet = <T>(path: string) => call<T>('GET', path);
 export const adminPost = <T>(path: string, body: unknown = {}) => call<T>('POST', path, body);
-
-/** Checks a key before it is saved: null = it works, otherwise what went wrong. */
-export async function tryKey(candidate: string): Promise<string | null> {
-  try {
-    await call('GET', '/admin/overview?range=24h', undefined, candidate);
-    return null;
-  } catch (e) {
-    return errorText(e);
-  }
-}
 
 // ---------- polling ----------
 
@@ -135,7 +99,7 @@ export interface Polled<T> {
 
 /**
  * GET `path` now, whenever it changes, every 30 s while the tab is visible, and on refresh().
- * A wrong key signs the dashboard out; other errors keep the last data on screen.
+ * A refused sign-in signs the dashboard out; other errors keep the last data on screen.
  */
 export function usePolled<T>(path: string | null, intervalMs = REFRESH_MS): Polled<T> {
   const [state, setState] = useState<{ data: T | null; error: string | null; loading: boolean; updatedAt: number | null; path: string | null }>({
@@ -155,10 +119,8 @@ export function usePolled<T>(path: string | null, intervalMs = REFRESH_MS): Poll
       const data = await adminGet<T>(path);
       if (mine === seq.current) setState({ data, error: null, loading: false, updatedAt: Date.now(), path });
     } catch (e) {
-      if (e instanceof AdminError && (e.status === 403 || e.status === 429) && e.code !== 'BAD_INPUT') {
-        signOut(errorText(e));
-        return;
-      }
+      // Refused sign-ins already sent the dashboard back to the sign-in screen (session.ts).
+      if (isAccessError(e)) return;
       if (mine === seq.current) setState((s) => ({ ...s, error: errorText(e), loading: false }));
     }
   }, [path]);

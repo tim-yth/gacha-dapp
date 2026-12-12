@@ -10,7 +10,8 @@ import { ENGINES } from '../shared/games/index';
 import { meResponse } from './accounts';
 import { adminAudit, adminReport, requireAdmin, setPaused } from './admin';
 import { mountAdminRoutes } from './admin-routes';
-import { logout, siweNonce, siweVerify } from './auth';
+import { googleSignIn, logout, siweNonce, siweVerify } from './auth';
+import { fetchGoogleKeys } from './google';
 import { cardSummary, keepCards, listCards, sellCards } from './cards';
 import { configDto, isPaused, LIMITS } from './config';
 import type { AppEnv, C, CrashTiming, Deps } from './env';
@@ -52,6 +53,7 @@ export function defaultDeps(): Deps {
     waitPollMs: 1_000,
     chain: viemChain,
     telegram: (token) => telegramClient(token),
+    googleKeys: fetchGoogleKeys,
   };
 }
 
@@ -231,6 +233,8 @@ export function createApp(overrides: Partial<Deps> = {}) {
   app.post('/auth/nonce', async (c) => c.json(await siweNonce(c, await readBody(c))));
 
   app.post('/auth/verify', async (c) => c.json(await siweVerify(c, await readBody(c))));
+
+  app.post('/auth/google', async (c) => c.json(await googleSignIn(c, await readBody(c))));
 
   app.post('/auth/logout', async (c) => {
     await logout(c);

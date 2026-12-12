@@ -1,4 +1,4 @@
-// Home page login card for guests: tap a wallet's logo to sign in with it (all six logos stay visible).
+// Home page login card for guests: 用 Google 登入, or tap a wallet's logo to sign in with it (all six logos stay visible).
 // If the wallet is in this browser it connects right away. Otherwise WalletConnect: on a phone the
 // wallet app opens to approve and sign, then the player comes back here signed in; on a computer a
 // QR Code is scanned with the phone's wallet. Wallets without a WalletConnect link (Coinbase on
@@ -15,6 +15,7 @@ import {
 import type { AccountDTO } from '../../shared/api-types';
 import type { Detected, Known, SignInStep } from './wallets';
 import { t } from '../lib/i18n';
+import { GoogleButton } from './GoogleButton';
 
 interface Tile {
   key: string;
@@ -75,18 +76,20 @@ export function LoginCard() {
   if (!guest) return null;
   return (
     <div className="pg-section">
-      <section className="login-card" aria-label={t('用錢包登入')}>
+      <section className="login-card" aria-label={t('登入')}>
         <div className="login-head">
           <span className="login-icon">
-            <Icon name="wallet" size={22} weight={2} />
+            <Icon name="person" size={22} weight={2} />
           </span>
           <div className="login-text">
-            <div className="t-headline">{t('用錢包登入')}</div>
+            <div className="t-headline">{t('登入星匣')}</div>
             <div className="t-footnote t-2" role="status">
-              {step ? t(STEP_TEXT[step]) : t('換手機也能接著玩。登入只要簽名確認，不會花任何費用。')}
+              {step ? t(STEP_TEXT[step]) : t('登入後換手機也能接著玩。')}
             </div>
           </div>
         </div>
+        <GoogleButton disabled={step !== null} />
+        <div className="login-or">{t('或用錢包登入，不會花任何費用')}</div>
         <div className="login-wallets" role="list">
           {tiles.map((tile) => (
             <button key={tile.key} type="button" role="listitem" className="login-wallet" data-press="soft" disabled={step !== null} onClick={() => tap(tile)}>

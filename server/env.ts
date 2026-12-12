@@ -6,6 +6,7 @@ import type { Session } from './session';
 import type { ChainClient } from './money/chain';
 import type { MoneySettings } from './money/config';
 import type { TelegramClient } from './notify/telegram';
+import type { GoogleJwk } from './google';
 
 export interface Env {
   DB: D1Database;
@@ -13,8 +14,12 @@ export interface Env {
   MODE?: string;
   /** off (default) | log (record country) | enforce (451 on start/act/sell for listed countries). */
   GEO_BLOCK?: string;
-  /** Secret for /api/admin/* (header x-admin-key). Admin routes are closed when unset. */
+  /** Secret for /api/admin/* (header x-admin-key, for scripts). Closed when unset. */
   ADMIN_KEY?: string;
+  /** Comma-separated Google emails allowed into /admin (Authorization: Bearer <Firebase ID token>). */
+  ADMIN_EMAILS?: string;
+  /** Firebase project for Google sign-in (default shared/firebase.ts). */
+  FIREBASE_PROJECT_ID?: string;
   // ---- on-chain money (server/money/config.ts) ----
   /** on: deposits and withdrawals; anything else: off. */
   MONEY?: string;
@@ -80,6 +85,8 @@ export interface Deps {
   chain(settings: MoneySettings, hotKey?: string): ChainClient;
   /** Telegram Bot API client (tests pass a fake one). */
   telegram(token: string): TelegramClient;
+  /** Google's Firebase ID token signing keys (tests pass their own). */
+  googleKeys(): Promise<GoogleJwk[]>;
 }
 
 export interface AppEnv {

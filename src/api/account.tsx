@@ -11,7 +11,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type { AccountDTO, ConfigDTO, MeResponse } from '../../shared/api-types';
 import { bumpSessionEpoch, setApiHooks } from './client';
-import { createSession, logoutSession, verifySignIn } from './endpoints';
+import { createSession, googleSignIn, logoutSession, verifySignIn } from './endpoints';
 import { t } from '../lib/i18n';
 
 export type AccountStatus = 'loading' | 'ready' | 'error';
@@ -112,6 +112,14 @@ export function refresh(): Promise<void> {
 
 export async function signIn(message: string, signature: string): Promise<AccountDTO> {
   const me = await verifySignIn({ message, signature });
+  bumpSessionEpoch();
+  setFromMe(me);
+  return me.account;
+}
+
+/** Finish Google sign-in with the Firebase ID token (src/lib/google.ts). Throws ApiFailure. */
+export async function signInGoogle(idToken: string): Promise<AccountDTO> {
+  const me = await googleSignIn({ idToken });
   bumpSessionEpoch();
   setFromMe(me);
   return me.account;

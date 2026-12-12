@@ -6,8 +6,11 @@ import { newId } from './util';
 
 export interface AccountRow {
   id: string;
-  kind: 'guest' | 'wallet';
+  kind: 'guest' | 'wallet' | 'google';
   address: string | null;
+  /** Google accounts (migration 0010). */
+  google_sub?: string | null;
+  email?: string | null;
   display_name: string;
   balance_cents: number;
   wagered_cents: number;

@@ -3,7 +3,7 @@
 import type { GameId } from '../../shared/catalog';
 import type {
   ActiveRoundsResponse, AdminReportResponse, CardStatus, CardSummaryResponse, CardsResponse, ConfigResponse,
-  DepositReportRequest, DepositReportResponse, FairnessResponse, FaucetResponse, KeepRequest, LedgerResponse, MeResponse,
+  DepositReportRequest, DepositReportResponse, FairnessResponse, FaucetResponse, GoogleSignInRequest, KeepRequest, LedgerResponse, MeResponse,
   MoneyResponse, NonceRequest, NonceResponse, OkResponse, PauseSelfRequest, PlayDetailResponse, PlayLimitsResponse, PlaysResponse,
   RoundResponse, SellRequest, SellResponse, SetPlayLimitsRequest, StartRoundRequest, VerifyRequest, WinFeedResponse, WithdrawRequest,
   WithdrawResponse,
@@ -37,6 +37,9 @@ export const createSession = () => api.post<MeResponse>('/api/session');
 export const requestSignInMessage = (req: NonceRequest) => api.post<NonceResponse>('/api/auth/nonce', req);
 
 export const verifySignIn = (req: VerifyRequest) => api.post<MeResponse>('/api/auth/verify', req);
+
+/** Google sign-in: the Firebase ID token from the popup. 401 SIGNATURE when it can't be confirmed. */
+export const googleSignIn = (req: GoogleSignInRequest) => api.post<MeResponse>('/api/auth/google', req);
 
 export const logoutSession = () => api.post<OkResponse>('/api/auth/logout');
 

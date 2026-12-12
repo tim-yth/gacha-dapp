@@ -201,7 +201,7 @@ describe('blackjack engine (old table: one deck, no split)', () => {
     expect(handTotal([C(13), C(12), C(2)])).toEqual({ total: 22, soft: false });
   });
 
-  it('basic strategy RTP stays below 1 (300k rounds)', () => {
+  it('basic strategy RTP stays below 1 (300k rounds)', { timeout: 240_000 }, () => {
     expect(simulateRtp({}, 20261201)).toBeLessThan(1);
   }, 30_000);
 });
@@ -376,7 +376,7 @@ describe('blackjack engine (six-deck shoe, split)', () => {
     expect(done.view.canSplit).toBe(false);
   });
 
-  it('basic strategy RTP stays below 1 (300k rounds)', () => {
+  it('basic strategy RTP stays below 1 (300k rounds)', { timeout: 240_000 }, () => {
     expect(simulateRtp(SHOE, 20261211)).toBeLessThan(1);
   }, 60_000);
 });

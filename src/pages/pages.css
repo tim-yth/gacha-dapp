@@ -328,6 +328,41 @@
   .login-foot {
     padding: 0 6px;
   }
+  .login-or {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 6px;
+    font-size: var(--text-caption1);
+    color: var(--label-3);
+  }
+  .login-or::before,
+  .login-or::after {
+    content: '';
+    flex: 1;
+    height: 0.5px;
+    background: var(--separator);
+  }
+
+  /* 用 Google 登入: white pill with the Google mark, same in light and dark (Google's guideline). */
+  .google-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 48px;
+    margin: 0 6px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: #fff;
+    color: #1f1f1f;
+    font-size: var(--text-headline);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  }
+  .google-btn:disabled {
+    opacity: 0.6;
+  }
 
   /* Today-style featured card */
   .feature {

@@ -1,10 +1,9 @@
-// Dashboard shell: sign-in gate, sidebar (computers) / tab bar (phones), and the page router.
+// Dashboard shell: Google sign-in gate, sidebar (computers) / tab bar (phones), and the page router.
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ConfigDTO } from '../../shared/api-types';
-import { AlertHost, BannerHost, Button, Icon, Switch, TextField } from '../ui';
+import { AlertHost, BannerHost, Button, Icon } from '../ui';
 import type { IconName } from '../ui';
-import { saveKey, signOut, signOutReason, tryKey, useAdminKey } from './api';
 import Games from './pages/Games';
 import Live from './pages/Live';
 import Money from './pages/Money';
@@ -13,6 +12,8 @@ import PlayerDetail from './pages/PlayerDetail';
 import Players from './pages/Players';
 import System from './pages/System';
 import { navigate, usePath } from './router';
+import { signOutNow, useSession } from './session';
+import SignIn, { Avatar } from './SignIn';
 
 interface NavItem {
   path: string;
@@ -88,7 +89,7 @@ function useConfig(): ConfigDTO | null {
   return config;
 }
 
-function Shell() {
+function Shell({ email }: { email: string }) {
   const path = usePath();
   const active = activeItem(path);
   const config = useConfig();
@@ -121,12 +122,28 @@ function Shell() {
               {mode}
             </span>
           ) : null}
-          <Button tone="gray" size="small" icon="logout" onClick={() => signOut()}>
+          <div className="adm-account" title={email}>
+            <Avatar email={email} />
+            <span className="adm-account-text">
+              <span>已登入</span>
+              <b>{email}</b>
+            </span>
+          </div>
+          <Button tone="gray" size="small" icon="logout" onClick={signOutNow}>
             登出
           </Button>
         </div>
       </aside>
-      <main className="adm-main">{page(path)}</main>
+      <main className="adm-main">
+        <div className="adm-account-bar">
+          <Avatar email={email} />
+          <b title={email}>{email}</b>
+          <Button tone="gray" size="small" icon="logout" onClick={signOutNow}>
+            登出
+          </Button>
+        </div>
+        {page(path)}
+      </main>
       <nav className="adm-tabs glass" aria-label="後台頁面">
         {NAV.map((n) => (
           <NavLink key={n.path} item={n} active={active === n.path} className="adm-tab">
@@ -139,73 +156,11 @@ function Shell() {
   );
 }
 
-function SignIn() {
-  const [value, setValue] = useState('');
-  const [remember, setRemember] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(signOutReason);
-  const submit = async () => {
-    const k = value.trim();
-    if (!k) {
-      setError('請輸入管理金鑰。');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    const problem = await tryKey(k);
-    setBusy(false);
-    if (problem) setError(problem);
-    else saveKey(k, remember);
-  };
-  return (
-    <main className="adm-login">
-      <form
-        className="adm-login-card"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <div className="adm-brand-mark">星</div>
-        <h1>星匣 營運後台</h1>
-        <p>輸入管理金鑰後，就能看營收、玩家與資金狀況。</p>
-        <TextField
-          value={value}
-          onChange={setValue}
-          type="password"
-          placeholder="管理金鑰"
-          autoComplete="current-password"
-          aria-label="管理金鑰"
-          icon="key"
-          autoFocus
-        />
-        <label className="adm-check">
-          <span>
-            記住這台裝置
-            <span className="caption t2" style={{ display: 'block' }}>
-              不勾的話，關掉分頁就要重新輸入
-            </span>
-          </span>
-          <Switch checked={remember} onChange={setRemember} label="記住這台裝置" />
-        </label>
-        {error ? (
-          <div className="adm-error" role="alert">
-            {error}
-          </div>
-        ) : null}
-        <Button type="submit" size="large" full loading={busy}>
-          進入後台
-        </Button>
-      </form>
-    </main>
-  );
-}
-
 export default function AdminApp() {
-  const key = useAdminKey();
+  const session = useSession();
   return (
     <>
-      {key ? <Shell /> : <SignIn />}
+      {session.phase === 'in' ? <Shell email={session.email} /> : <SignIn session={session} />}
       <AlertHost />
       <BannerHost />
     </>

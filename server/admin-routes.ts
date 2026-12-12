@@ -8,6 +8,9 @@ import { adminSystem } from './admin-system';
 import type { AppEnv } from './env';
 
 export function mountAdminRoutes(app: Hono<AppEnv, any, any>): void {
+  /** Who is signed in to the dashboard. */
+  app.get('/admin/me', async (c) => c.json({ ok: true, who: await requireAdmin(c) }));
+
   app.get('/admin/overview', async (c) => {
     await requireAdmin(c);
     return c.json(await adminOverview(c));

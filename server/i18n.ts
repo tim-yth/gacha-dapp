@@ -127,5 +127,5 @@ export function t(lang: Lang, source: string, vars?: Vars): string {
 
 /** Display name for a guest (「訪客 4821」, stored in Traditional Chinese) in `lang`; wallet names stay as they are. */
 export function displayName(lang: Lang, name: string): string {
-  return /^訪客 \d+$/.test(name) ? t(lang, name) : name;
+  return /^(訪客|玩家) \d+$/.test(name) ? t(lang, name) : name;
 }

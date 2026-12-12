@@ -108,10 +108,12 @@ export interface StatsDTO {
 
 export interface AccountDTO {
   id: string;
-  kind: 'guest' | 'wallet';
+  kind: 'guest' | 'wallet' | 'google';
   /** Checksummed address for wallet accounts. */
   address: string | null;
-  /** Short display name, e.g. "訪客 4821" or "0x7a3f…9c2E". */
+  /** Google accounts: the Google email (only ever sent to the player themself). */
+  email: string | null;
+  /** Short display name, e.g. "訪客 4821", "玩家 4821" (Google) or "0x7a3f…9c2E". */
   displayName: string;
   balance: number;
   stats: StatsDTO;
@@ -387,6 +389,8 @@ export interface WinFeedResponse { ok: true; wins: WinFeedItem[] }
 export interface NonceRequest { address: string; chainId: number }
 export interface NonceResponse { ok: true; message: string }
 export interface VerifyRequest { message: string; signature: string }
+/** Firebase ID token from a Google sign-in in the browser. */
+export interface GoogleSignInRequest { idToken: string }
 
 // ---------- operator (header x-admin-key) ----------
 
@@ -435,6 +439,7 @@ export interface AdminReportResponse {
 // POST /api/session                    → MeResponse                    (creates guest + cookie; returns existing if valid)
 // POST /api/auth/nonce   NonceRequest  → NonceResponse
 // POST /api/auth/verify  VerifyRequest → MeResponse                    (switches session to the wallet's account)
+// POST /api/auth/google GoogleSignInRequest → MeResponse              (switches session to the Google account's account)
 // POST /api/auth/logout                → { ok }                        (clears cookie)
 // POST /api/games/:game/start  StartRoundRequest → RoundResponse
 // POST /api/plays/:id/act      ActRequest        → RoundResponse

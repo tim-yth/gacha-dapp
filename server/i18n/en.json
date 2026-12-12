@@ -31,6 +31,7 @@
   "卡片資料不正確。": "The card details aren't valid.",
   "篩選條件不正確。": "That filter isn't valid.",
   "訪客 {n}": "Guest {n}",
+  "玩家 {n}": "Player {n}",
   "請輸入金額。": "Enter an amount.",
   "金額最多到小數第 2 位。": "Amounts can have at most 2 decimal places.",
   "每局金額最少 0.10 USDT。": "The minimum bet is 0.10 USDT per round.",
@@ -118,5 +119,7 @@
   "上限金額要在 0.10 到 10,000,000.00 USDT 之間。": "A limit must be between 0.10 and 10,000,000.00 USDT.",
   "提醒間隔不正確。": "That reminder interval isn't available.",
   "請選擇暫停多久。": "Please choose how long to take a break.",
-  "這個牌桌已經換新，請重新整理頁面。": "This table has been updated. Please refresh the page."
+  "這個牌桌已經換新，請重新整理頁面。": "This table has been updated. Please refresh the page.",
+  "Google 登入沒有通過確認，請再試一次。": "Google sign-in couldn't be confirmed. Please try again.",
+  "這個 Google 帳號沒有管理權限。": "This Google account can't manage the site."
 }
