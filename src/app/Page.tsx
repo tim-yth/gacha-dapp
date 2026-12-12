@@ -26,6 +26,8 @@ export interface PageProps {
   title: string;
   /** Large title that collapses into the bar on scroll. */
   large?: boolean;
+  /** Shown centered in place of the large title text (the home page's brand on phones). */
+  centerTitle?: ReactNode;
   /** Small line above the large title (e.g. today's date). */
   eyebrow?: ReactNode;
   /** Right of the large title (account avatar). */
@@ -43,7 +45,7 @@ export interface PageProps {
   width?: 'wide' | 'reading';
 }
 
-export function Page({ title, large, eyebrow, accessory, barTrailing, noBack, children, className, contentStyle, overlay, width }: PageProps) {
+export function Page({ title, large, centerTitle, eyebrow, accessory, barTrailing, noBack, children, className, contentStyle, overlay, width }: PageProps) {
   const screen = useScreen();
   const ref = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -92,10 +94,16 @@ export function Page({ title, large, eyebrow, accessory, barTrailing, noBack, ch
           {large ? (
             <header className="page-head">
               {eyebrow ? <div className="page-eyebrow">{eyebrow}</div> : null}
-              <div className="page-large-row">
-                <h1 className="page-large-title" style={{ transform: 'scale(var(--ls, 1))' }}>
-                  {title}
-                </h1>
+              <div className="page-large-row" data-center={centerTitle ? '' : undefined}>
+                {centerTitle ? (
+                  <h1 className="page-center-title" aria-label={title}>
+                    {centerTitle}
+                  </h1>
+                ) : (
+                  <h1 className="page-large-title" style={{ transform: 'scale(var(--ls, 1))' }}>
+                    {title}
+                  </h1>
+                )}
                 {accessory ? <div className="page-large-accessory">{accessory}</div> : null}
               </div>
             </header>

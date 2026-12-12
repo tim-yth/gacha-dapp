@@ -365,3 +365,21 @@
     }
   }
 }
+
+/* Home on phones: the brand centered where the large title would be (src/app/Page.tsx centerTitle). */
+.page-large-row[data-center] {
+  position: relative;
+  justify-content: center;
+  min-height: 44px;
+}
+.page-large-row[data-center] .page-large-accessory {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.page-center-title {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}

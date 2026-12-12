@@ -16,7 +16,7 @@ import { getCardSummary, sellCards } from '../api/endpoints';
 import { ApiFailure } from '../api/client';
 import { CATEGORIES, GAMES } from '../../shared/catalog';
 import { bumpData, useNow, useResource } from '../lib/data';
-import { fmtCountdown, fmtLongDate, fmtMoney, fmtSigned } from '../lib/format';
+import { fmtCountdown, fmtMoney, fmtSigned } from '../lib/format';
 import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
 import { DepositSheet } from './DepositSheet';
@@ -75,10 +75,10 @@ export default function Home() {
 
   return (
     <Page
-      title={t('今天')}
-      large
-      // Phones show the brand above the title (computers already have it in the sidebar).
-      eyebrow={desktop ? fmtLongDate(now) : <BrandWordmark height={22} />}
+      title="Voxa Bet"
+      // Phones: the brand centered at the top. Computers: the brand and account are in the sidebar.
+      large={!desktop}
+      centerTitle={<BrandWordmark height={26} />}
       accessory={<AccountButton />}
     >
       <div className="pg-stack">
