@@ -25,6 +25,7 @@ import { LoginCard } from './LoginCard';
 import { ConnectionError, GameGrid, GameShelf, SectionTitle, openGame } from './parts';
 import { WinsFeed } from './WinsFeed';
 import { useDesktop } from '../ui/breakpoints';
+import { BrandWordmark } from '../ui/brand';
 import { t, tn } from '../lib/i18n';
 
 const FEATURED = GAMES.filter((g) => g.featured);
@@ -73,7 +74,13 @@ export default function Home() {
   const owned = summary.data ? Object.values(summary.data.owned).reduce((n, c) => n + c, 0) : null;
 
   return (
-    <Page title={t('今天')} large eyebrow={fmtLongDate(now)} accessory={<AccountButton />}>
+    <Page
+      title={t('今天')}
+      large
+      // Phones show the brand above the title (computers already have it in the sidebar).
+      eyebrow={desktop ? fmtLongDate(now) : <BrandWordmark height={22} />}
+      accessory={<AccountButton />}
+    >
       <div className="pg-stack">
         {/* desktop: login and wallet side by side (display: contents on phones) */}
         <div className="home-top">
