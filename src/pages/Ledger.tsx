@@ -58,7 +58,7 @@ export default function Ledger() {
   };
 
   return (
-    <Page title={t('餘額明細')}>
+    <Page title={t('餘額明細')} width="reading">
       {res.error && !res.data ? <ConnectionError message={res.error} onRetry={res.reload} /> : null}
       {!res.data && !res.error ? <LoadingRows rows={6} icon={30} /> : null}
       {res.data && entries.length === 0 ? <EmptyState icon="list.bullet" title={t('還沒有明細')} message={t('開局、賣回和領取額度都會記在這裡。')} /> : null}

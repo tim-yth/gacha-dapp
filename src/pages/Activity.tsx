@@ -103,7 +103,7 @@ export default function Activity() {
           action={<Button tone="gray" onClick={() => switchTab('games', { popToRoot: true })}>{t('去玩一局')}</Button>}
         />
       ) : (
-        <List>
+        <List className="pg-narrow">
           {groups.map((g) => (
             <Section key={g.key} header={g.title}>
               {g.items.map((p) => (

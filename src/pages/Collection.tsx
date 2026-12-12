@@ -20,6 +20,7 @@ import { fmtCountdown, fmtMoney, fmtMult } from '../lib/format';
 import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
 import { CardSheet } from './CardSheet';
+import { useDesktop } from '../ui/breakpoints';
 import { ConnectionError, CountdownChip, LoadingRows } from './parts';
 import { t, tn } from '../lib/i18n';
 
@@ -37,7 +38,7 @@ export default function Collection() {
   const summary = useResource('cards/summary', (s) => getCardSummary(s));
   return (
     <Page title={t('收藏')} large accessory={<AccountButton />}>
-      <div style={{ padding: '6px var(--gutter) 14px' }}>
+      <div className="collection-tabs" style={{ padding: '6px var(--gutter) 14px' }}>
         <Segmented<Tab>
           label={t('收藏分類')}
           value={tab}
@@ -61,6 +62,7 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
   const cards = (res.data?.cards ?? []).filter((c) => !c.expiresAt || c.expiresAt > now).sort((a, b) => (a.expiresAt ?? 0) - (b.expiresAt ?? 0));
   const total = cards.reduce((s, c) => s + c.buyback, 0);
   const soonest = cards[0]?.expiresAt ?? null;
+  const desktop = useDesktop();
 
   const sell = async (ids: string[] | 'all') => {
     try {
@@ -88,7 +90,7 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
     );
 
   return (
-    <List>
+    <List className="escrow-layout">
       <div className="sum-card">
         <div>
           <div className="t-footnote t-2">{t('可賣回合計')}</div>
@@ -119,7 +121,7 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
           {t('全部賣回')}
         </Button>
       </div>
-      <Section footer={t('左滑可以直接賣回。72 小時內沒賣回的卡，時間到會自動照回購價賣回餘額。')}>
+      <Section footer={desktop ? t('點一張卡可以看詳情或賣回。72 小時內沒賣回的卡，時間到會自動照回購價賣回餘額。') : t('左滑可以直接賣回。72 小時內沒賣回的卡，時間到會自動照回購價賣回餘額。')}>
         {cards.map((c) => {
           const d = CARD_BY_ID[c.cardId];
           return (

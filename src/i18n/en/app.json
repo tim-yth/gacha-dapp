@@ -532,6 +532,7 @@
   "每玩一局都會開出一張卡，72 小時內可以照回購價賣回，時間到會自動賣回。": "Every round opens a card. Sell it back at the buyback price within 72 hours, or it sells back automatically.",
   " · 最快 {v} 後自動賣回": " · next auto sell-back in {v}",
   "左滑可以直接賣回。72 小時內沒賣回的卡，時間到會自動照回購價賣回餘額。": "Swipe left to sell back. Cards not sold within 72 hours are sold back to your balance automatically at the buyback price.",
+  "點一張卡可以看詳情或賣回。72 小時內沒賣回的卡，時間到會自動照回購價賣回餘額。": "Click a card to see its details or sell it back. Cards not sold within 72 hours are sold back to your balance automatically at the buyback price.",
   "沒中獎的卡會留在這裡。": "Cards from rounds that didn't win stay here.",
   "自動賣回倒數": "Auto sell-back in",
   "目標太高了，請調低倍率": "Target too high. Lower the multiplier",

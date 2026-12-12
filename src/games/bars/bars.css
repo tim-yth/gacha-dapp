@@ -166,3 +166,10 @@
   margin-right: 8px;
   vertical-align: 0;
 }
+
+/* Computers (wide game area, see game-kit/game.css): the stage has more room, so the centrepiece can grow. */
+@container gs (min-width: 760px) {
+  .bars-stage {
+    --wheel-size: min(84cqw, 54cqh, 520px);
+  }
+}

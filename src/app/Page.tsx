@@ -39,9 +39,11 @@ export interface PageProps {
   contentStyle?: CSSProperties;
   /** Content that sits outside the scroll view (bottom bars, overlays). */
   overlay?: ReactNode;
+  /** Desktop column: 'wide' (default, up to ~1280px) or 'reading' (~760px, settings-style pages). */
+  width?: 'wide' | 'reading';
 }
 
-export function Page({ title, large, eyebrow, accessory, barTrailing, noBack, children, className, contentStyle, overlay }: PageProps) {
+export function Page({ title, large, eyebrow, accessory, barTrailing, noBack, children, className, contentStyle, overlay, width }: PageProps) {
   const screen = useScreen();
   const ref = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -83,6 +85,7 @@ export function Page({ title, large, eyebrow, accessory, barTrailing, noBack, ch
       data-tabbar={screen.tabbar ? '' : undefined}
       data-pushed={pushed ? '' : undefined}
       data-inline-title={large ? undefined : ''}
+      data-width={width === 'reading' ? 'reading' : undefined}
     >
       <div ref={scrollRef} className="page-scroll">
         <div className="page-content" style={contentStyle}>

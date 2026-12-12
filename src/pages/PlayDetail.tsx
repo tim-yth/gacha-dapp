@@ -153,7 +153,7 @@ export default function PlayDetail({ id }: { id: string }) {
   const waitText = d?.anchorIntervalMinutes ? t('等待上鏈（約 {anchorIntervalMinutes} 分鐘內）', { anchorIntervalMinutes: d.anchorIntervalMinutes }) : t('等待上鏈');
 
   return (
-    <Page title={t('這一局')}>
+    <Page title={t('這一局')} width="reading">
       {res.error && !d ? <ConnectionError message={res.error} onRetry={res.reload} /> : null}
       {!d && !res.error ? <LoadingRows rows={4} icon={40} /> : null}
 

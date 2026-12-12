@@ -467,3 +467,10 @@
   .mines-spark,
   .mines-ring { display: none; }
 }
+
+/* Computers (wide game area, see game-kit/game.css): the stage has more room, so the centrepiece can grow. */
+@container gs (min-width: 760px) {
+  .mines-stage {
+    --mines-board: min(90cqw, calc(100cqh - 178px), 540px);
+  }
+}

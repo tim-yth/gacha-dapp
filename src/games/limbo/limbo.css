@@ -177,3 +177,13 @@
 @media (prefers-reduced-motion: reduce) {
   .limbo-mult { animation: none !important; }
 }
+
+/* Computers (wide game area, see game-kit/game.css): the stage has more room, so the centrepiece can grow. */
+@container gs (min-width: 760px) {
+  .limbo-gauge {
+    width: min(78cqw, 58cqh, 480px);
+  }
+  .limbo-mult {
+    font-size: min(15cqw, 10cqh, 88px);
+  }
+}

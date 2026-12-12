@@ -6,6 +6,7 @@ import type { AnimationPlaybackControls } from 'motion/react';
 import { IconButton } from './Button';
 import { clamp, fullMotionNow, rubberband } from '../lib/motion';
 import { safeArea } from '../lib/viewport';
+import { useDesktop } from './breakpoints';
 import './sheet.css';
 import { tc } from '../lib/i18n';
 
@@ -88,13 +89,16 @@ export interface SheetProps {
   children: ReactNode;
 }
 
-/** Bottom sheet with detents, drag-to-dismiss (velocity aware) and push-back. */
+/** Bottom sheet with detents, drag-to-dismiss (velocity aware) and push-back.
+ *  On desktop/tablet (≥ 768px) the same sheet opens as a centred dialog. */
 export function Sheet(props: SheetProps) {
   const [mounted, setMounted] = useState(props.open);
+  const desktop = useDesktop();
   if (props.open && !mounted) setMounted(true);
   if (!mounted || typeof document === 'undefined') return null;
+  const Impl = desktop ? DialogImpl : SheetImpl;
   return createPortal(
-    <SheetImpl
+    <Impl
       {...props}
       onExited={() => {
         setMounted(false);
@@ -476,6 +480,127 @@ function SheetImpl({
             {footer}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Desktop / tablet: the sheet as a centred dialog (iPadOS form sheet). */
+/* Scrim click and Esc close it (unless not dismissible); no push-back. */
+/* ------------------------------------------------------------------ */
+
+const DIALOG_IN = { type: 'spring' as const, visualDuration: 0.36, bounce: 0.1, opacity: { duration: 0.16 } };
+
+function DialogImpl({
+  open,
+  onClose,
+  title,
+  label,
+  headerLeading,
+  headerTrailing,
+  footer,
+  dismissible = true,
+  surface = 'grouped',
+  children,
+  onExited,
+}: SheetProps & { onExited: () => void }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const anims = useRef<AnimationPlaybackControls[]>([]);
+  const closing = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const exitedRef = useRef(onExited);
+  exitedRef.current = onExited;
+
+  const run = (show: boolean) => {
+    const box = boxRef.current;
+    const scrim = scrimRef.current;
+    if (!box || !scrim) return;
+    anims.current.forEach((a) => a.stop());
+    const full = fullMotionNow();
+    const a1 = animate(scrim, { opacity: show ? 1 : 0 }, { duration: show ? 0.22 : 0.16, ease: 'easeOut' });
+    const a2 = full
+      ? animate(box, show ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.97, y: 6 }, show ? DIALOG_IN : { duration: 0.16, ease: 'easeIn' })
+      : animate(box, { opacity: show ? 1 : 0 }, { duration: 0.18 });
+    anims.current = [a1, a2];
+    if (!show) void a2.then(() => exitedRef.current());
+  };
+
+  const requestClose = () => {
+    if (closing.current) return;
+    closing.current = true;
+    run(false);
+    onCloseRef.current();
+  };
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (box) {
+      box.style.opacity = '0';
+      if (fullMotionNow()) box.style.transform = 'translateY(14px) scale(0.94)';
+    }
+    const raf = requestAnimationFrame(() => run(true));
+    lockBackground(true);
+    const prevFocus = document.activeElement as HTMLElement | null;
+    requestAnimationFrame(() => box?.focus({ preventScroll: true }));
+    return () => {
+      cancelAnimationFrame(raf);
+      lockBackground(false);
+      anims.current.forEach((a) => a.stop());
+      prevFocus?.focus?.({ preventScroll: true });
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Parent closed us.
+  useEffect(() => {
+    if (!open && !closing.current) {
+      closing.current = true;
+      run(false);
+    }
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useTopLayer(open, () => {
+    if (dismissible) requestClose();
+  });
+
+  const trailing =
+    headerTrailing === undefined ? <IconButton icon="xmark" label={tc('關閉', 'close')} size="regular" onClick={() => requestClose()} /> : headerTrailing;
+  const showHeader = title != null || headerLeading != null || trailing != null;
+
+  return (
+    <div className="sheet-root" data-dialog="">
+      <div
+        ref={scrimRef}
+        className="sheet-scrim"
+        onClick={() => {
+          if (dismissible) requestClose();
+        }}
+      />
+      <div
+        ref={boxRef}
+        className="dialog in-glass"
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === 'string' ? title : label}
+        tabIndex={-1}
+        data-surface={surface}
+        data-has-footer={footer ? '' : undefined}
+      >
+        {showHeader ? (
+          <div className="sheet-header">
+            <div>{headerLeading}</div>
+            <div className="sheet-title">{title}</div>
+            <div>{trailing}</div>
+          </div>
+        ) : (
+          <div style={{ height: 18 }} />
+        )}
+        <div className="sheet-scroll">
+          <div className="sheet-content">{children}</div>
+        </div>
+        <div className="sheet-footer">{footer}</div>
       </div>
     </div>
   );

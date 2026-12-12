@@ -74,7 +74,7 @@ export function CardSheet({ card: cardIn, def: defIn, owned, onClose }: { card?:
       {d ? (
         <>
           <div style={{ display: 'grid', placeItems: 'center', padding: '6px 0 24px' }}>
-            <div style={{ width: 'min(68vw, 280px)' }}>
+            <div className="cardsheet-face" style={{ width: 'min(68vw, 280px)' }}>
               <CardFace cardId={d.id} rarity={card?.rarity ?? d.rarity} interactive />
             </div>
           </div>

@@ -319,3 +319,10 @@
 :root[data-motion="reduced"] .dia-socket {
   animation: none !important;
 }
+
+/* Computers (wide game area, see game-kit/game.css): the stage has more room, so the centrepiece can grow. */
+@container gs (min-width: 760px) {
+  .dia-stage {
+    --slot: min(24cqw, 17cqh, 136px);
+  }
+}

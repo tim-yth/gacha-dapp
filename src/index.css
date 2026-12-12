@@ -54,7 +54,28 @@
   /* Apple-Intelligence glow with an animatable start angle */
   --glow-gradient-spin: conic-gradient(from var(--glow-angle, 180deg), #ff8d28, #ff2d55, #cb30e0, #6155f5, #00c0e8, #34c759, #ff8d28);
   /* iOS continuous-corner (squircle) mask for app icons, 22.37% radius, 60% smoothing */
+  /* Desktop shell (≥ 768px): sidebar width and the content column (0 / none on phones) */
+  --sidebar-w: 0px;
+  --content-max: none;
+  --content-pad: 0px;
   --squircle-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M64.208 0c12.528 0 18.793 0 23.578 2.438a22.37 22.37 0 0 1 9.776 9.776c2.438 4.785 2.438 11.049 2.438 23.578L100 64.208c0 12.528 0 18.793 -2.438 23.578a22.37 22.37 0 0 1 -9.776 9.776c-4.785 2.438 -11.049 2.438 -23.578 2.438L35.792 100c-12.528 0 -18.793 0 -23.578 -2.438a22.37 22.37 0 0 1 -9.776 -9.776c-2.438 -4.785 -2.438 -11.049 -2.438 -23.578L0 35.792c0 -12.528 0 -18.793 2.438 -23.578a22.37 22.37 0 0 1 9.776 -9.776c4.785 -2.438 11.049 -2.438 23.578 -2.438Z'/%3E%3C/svg%3E");
+}
+
+@media (min-width: 768px) {
+  :root {
+    --sidebar-w: 232px;
+    /* readable column inside the content area */
+    --content-max: 1280px;
+    --content-pad: 28px;
+    /* no floating tab bar on desktop */
+    --tabbar-space: 40px;
+  }
+}
+@media (min-width: 1200px) {
+  :root {
+    --sidebar-w: 264px;
+    --content-pad: 40px;
+  }
 }
 
 @property --glow-angle {
@@ -107,11 +128,13 @@
     inset: 0;
     overflow: hidden;
   }
-  /* Computers and tablets: the app is designed for phones, so it runs in a centred
+  /* Large phones / small windows (640–767px): the phone layout runs in a centred
      phone-width column. The transform makes <body> the containing block for every
      position: fixed layer (tab bar, bet panel, sheets, banners, card reveal), so
-     they all stay inside the column without per-component changes. */
-  @media (min-width: 640px) {
+     they all stay inside the column without per-component changes.
+     From 768px the desktop shell takes over (sidebar + content, see shell.css and
+     docs/rebuild/DESKTOP.md); keep 768 in sync with src/ui/breakpoints.ts. */
+  @media (min-width: 640px) and (max-width: 767.98px) {
     html {
       background: light-dark(#e3e3e8, #0e0e10);
     }

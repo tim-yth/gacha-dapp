@@ -67,6 +67,27 @@ export function GameShelf({ games }: { games: GameMeta[] }) {
   );
 }
 
+/** Desktop shelf / list: cover tiles in a responsive grid (4–6 columns). */
+export function GameGrid({ games, showRtp = false }: { games: GameMeta[]; showRtp?: boolean }) {
+  return (
+    <div className="game-grid">
+      {games.map((g) => (
+        <button key={g.id} type="button" className="game-tile" data-press="soft" onClick={() => openGame(g.id)} aria-label={t(g.name)}>
+          <span className="game-tile-art">
+            <img src={g.cover} alt="" loading="lazy" decoding="async" draggable={false} />
+            <span className="game-tile-play" aria-hidden="true">
+              {t('開始')}
+            </span>
+          </span>
+          <span className="game-tile-name">{t(g.name)}</span>
+          <span className="game-tile-pitch">{t(g.pitch)}</span>
+          {showRtp ? <span className="game-tile-rtp">{shortRtp(t(g.rtpLabel))}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Designed error state with a retry button. */
 export function ConnectionError({ message, onRetry, compact }: { message?: string | null; onRetry?: () => void; compact?: boolean }) {
   const { refresh } = useAccount();

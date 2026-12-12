@@ -176,3 +176,10 @@
   .flip-coin,
   .flip-title { animation: none !important; }
 }
+
+/* Computers (wide game area, see game-kit/game.css): the stage has more room, so the centrepiece can grow. */
+@container gs (min-width: 760px) {
+  .flip-arena {
+    --coin: min(48cqw, 34cqh, 280px);
+  }
+}

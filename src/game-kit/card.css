@@ -471,6 +471,29 @@
       --glow-angle: 540deg;
     }
   }
+
+  /* Wider windows: the reveal sits over a wide screen, so the card's corner radius is
+     measured from the card itself (cq units would otherwise fall back to the window
+     width and turn the card into a pill), and the card gets a little larger. */
+  @media (min-width: 640px) {
+    .rv-stage {
+      container-type: inline-size;
+    }
+    .rv-stage .cf,
+    .rv-stage .cf-back,
+    .rv-stage .rv-pack-body,
+    .rv-stage .rv-pack-strip {
+      border-radius: 9.5cqw;
+    }
+  }
+  @media (min-width: 768px) and (min-height: 700px) {
+    .rv-stage {
+      width: min(300px, calc((100dvh - var(--safe-top) - var(--safe-bottom) - 320px) / 1.4));
+    }
+    .rv-col {
+      max-width: 420px;
+    }
+  }
 }
 :root[data-motion="reduced"] .rv-pack-sheen,
 :root[data-motion="reduced"] .edge-glow::before,

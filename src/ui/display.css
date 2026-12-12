@@ -127,7 +127,8 @@
   .island-layer {
     position: fixed;
     top: 0;
-    left: 0;
+    /* desktop: centred over the content area, not the sidebar */
+    left: var(--sidebar-w, 0px);
     right: 0;
     z-index: var(--z-banner);
     display: flex;

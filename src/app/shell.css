@@ -12,6 +12,16 @@
     position: absolute;
     inset: 0;
   }
+  /* Holds the tab stacks. Phones: the whole shell. Desktop: right of the sidebar. */
+  .shell-main {
+    position: absolute;
+    inset: 0;
+  }
+  @media (min-width: 768px) {
+    .shell-main {
+      left: var(--sidebar-w);
+    }
+  }
   .tab-layer:not([data-active]) {
     visibility: hidden;
     pointer-events: none;
@@ -312,5 +322,46 @@
     font-size: var(--text-footnote);
     font-weight: 600;
     white-space: nowrap;
+  }
+}
+
+/* ---- Desktop / tablet (≥ 768px): pages sit in a centred content column ---- */
+@layer components {
+  @media (min-width: 768px) {
+    .page {
+      /* left edge of the content column inside the content area */
+      --col-x: max(var(--content-pad), calc((100% - var(--content-max)) / 2));
+    }
+    .page-content {
+      max-width: calc(var(--content-max) + 2 * var(--content-pad));
+      margin-inline: auto;
+      padding-inline: calc(var(--content-pad) - var(--gutter));
+    }
+    /* Settings-style pages: a comfortable reading width */
+    .page[data-width="reading"] {
+      --content-max: 760px;
+    }
+    .page-bar {
+      padding-inline: calc(var(--col-x) - 4px);
+    }
+    .page-bar-title {
+      max-width: min(58vw, 520px);
+    }
+    .page-head {
+      padding: 26px 20px 10px;
+    }
+    .page[data-pushed] .page-head {
+      padding-top: calc(var(--navbar-h) + 8px);
+    }
+    .page[data-inline-title] .page-head-spacer {
+      height: calc(var(--navbar-h) + 12px);
+    }
+    /* The sidebar carries the account entry; no avatar next to each title. */
+    .page-large-accessory > .avatar-btn {
+      display: none;
+    }
+    .offline-pill {
+      top: 12px;
+    }
   }
 }

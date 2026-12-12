@@ -18,6 +18,8 @@ import { ScreenContext } from './Page';
 import type { ScreenInfo } from './Page';
 import { isFullScreen, renderRoute } from './routes';
 import { setSearchQuery, useSearchQuery } from './search';
+import { Sidebar } from './Sidebar';
+import { useDesktop } from '../ui/breakpoints';
 import './shell.css';
 import { t } from '../lib/i18n';
 
@@ -33,6 +35,7 @@ export function Shell() {
   visited.current.add(nav.tab);
   const ref = useRef<HTMLDivElement>(null);
   const top = currentEntry(nav);
+  const desktop = useDesktop();
 
   // Presenting view shrinks behind a large sheet.
   useEffect(() => {
@@ -54,12 +57,15 @@ export function Shell() {
   }, []);
 
   return (
-    <div id="app" ref={ref} className="shell">
-      {ALL_TABS.filter((t) => visited.current.has(t)).map((t) => (
-        <TabStack key={t} tab={t} active={t === nav.tab} />
-      ))}
-      <TabBar hidden={isFullScreen(top.path)} />
-      <OfflinePill />
+    <div id="app" ref={ref} className="shell" data-desktop={desktop ? '' : undefined}>
+      {desktop ? <Sidebar /> : null}
+      <div className="shell-main" data-fullscreen={isFullScreen(top.path) ? '' : undefined}>
+        {ALL_TABS.filter((t) => visited.current.has(t)).map((t) => (
+          <TabStack key={t} tab={t} active={t === nav.tab} />
+        ))}
+        <OfflinePill />
+      </div>
+      {desktop ? null : <TabBar hidden={isFullScreen(top.path)} />}
     </div>
   );
 }

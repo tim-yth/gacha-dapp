@@ -389,3 +389,10 @@
 .wheel-box[data-still] .wheel-hl {
   animation: none;
 }
+
+/* Computers (wide game area, see game-kit/game.css): the stage has more room, so the centrepiece can grow. */
+@container gs (min-width: 760px) {
+  .wheel-stage {
+    --wheel-size: min(86cqw, 62cqh, 560px);
+  }
+}

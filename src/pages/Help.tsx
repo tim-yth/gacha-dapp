@@ -26,7 +26,7 @@ export default function Help() {
   const testnet = config?.mode !== 'mainnet';
 
   return (
-    <Page title={t('玩法說明')}>
+    <Page title={t('玩法說明')} width="reading">
       <List>
         <Section header={t('開始玩')}>
           <Q q={t('一局是怎麼進行的？')} open>

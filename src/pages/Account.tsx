@@ -112,7 +112,7 @@ export default function Account() {
   };
 
   return (
-    <Page title={t('帳戶')}>
+    <Page title={t('帳戶')} width="reading">
       {status === 'error' && !account ? <ConnectionError message={error} /> : null}
 
       <div className="acct-head">

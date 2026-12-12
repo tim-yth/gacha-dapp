@@ -8,6 +8,11 @@
     overflow: hidden;
     background: var(--bg-grouped);
     isolation: isolate;
+    /* Wide containers (computers) switch to stage-left / bet-panel-right, see the end of the file. */
+    container: gs / size;
+    --gs-top: 68px;
+    --gs-gap: 16px;
+    --gs-panel-w: clamp(380px, 30cqw, 420px);
   }
   .gs-nav {
     position: absolute;
@@ -116,5 +121,56 @@
   }
   .gi-rules p + p {
     margin-top: 8px;
+  }
+
+  /* Computers: when the game area is wide enough, the title bar runs across the top,
+     the stage sits on the left (centred, never stretched past a comfortable size) and
+     the bet panel becomes a fixed-width glass column on the right. Phones never reach
+     this width, so their layout above is untouched. */
+  @container gs (min-width: 760px) {
+    .gs-nav {
+      grid-template-columns: 44px minmax(0, 1fr) 44px;
+      gap: 10px;
+      height: var(--gs-top);
+      padding: 0 var(--gs-gap);
+    }
+    .gs-title {
+      text-align: left;
+      font-size: var(--text-title3);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .gs-stage {
+      position: absolute;
+      top: var(--gs-top);
+      bottom: var(--gs-gap);
+      left: var(--gs-gap);
+      right: calc(var(--gs-panel-w) + var(--gs-gap) * 2);
+      margin: 0 auto;
+      max-width: 980px;
+      max-height: 860px;
+      margin-block: auto;
+      /* Games that paint their own scenery read as a card next to the bet panel. */
+      border-radius: var(--r-2xl);
+    }
+    .gs-panel {
+      position: absolute;
+      top: var(--gs-top);
+      right: var(--gs-gap);
+      width: var(--gs-panel-w);
+      max-height: calc(100% - var(--gs-top) - var(--gs-gap));
+      gap: 14px;
+      padding: 18px 16px;
+      border-radius: var(--r-2xl);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+    .gs-line {
+      margin-bottom: -2px;
+    }
+    .gs-actions {
+      margin-top: 2px;
+    }
   }
 }

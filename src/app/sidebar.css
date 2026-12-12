@@ -1,0 +1,194 @@
+/* Desktop sidebar (≥ 768px). A floating Liquid Glass panel on the left, like iPadOS / macOS. */
+@layer components {
+  .sidebar-wrap {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--sidebar-w);
+    padding: 10px 0 10px 10px;
+    z-index: var(--z-bars);
+  }
+  .sidebar {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 10px 12px;
+    border-radius: var(--r-xl);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .sidebar::-webkit-scrollbar {
+    display: none;
+  }
+  .sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 2px 8px 10px;
+    font-size: var(--text-title3);
+    line-height: var(--leading-title3);
+    font-weight: 700;
+  }
+  .sidebar-net {
+    margin-left: auto;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 11px;
+    display: inline-grid;
+    place-items: center;
+    font-size: var(--text-caption2);
+    font-weight: 700;
+    color: var(--warning);
+    background: color-mix(in srgb, var(--warning) 16%, transparent);
+    white-space: nowrap;
+  }
+
+  /* search field */
+  .sidebar-search {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    margin: 0 2px 8px;
+    padding: 0 8px 0 10px;
+    border-radius: 11px;
+    background: var(--fill-3);
+    color: var(--label-2);
+    cursor: text;
+    transition:
+      box-shadow 200ms ease,
+      background-color 200ms ease;
+  }
+  .sidebar-search[data-active] {
+    background: var(--bg-grouped-2);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--tint) 55%, transparent);
+  }
+  .sidebar-search input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    font-size: var(--text-subhead);
+    color: var(--label);
+  }
+  .sidebar-search input::-webkit-search-cancel-button {
+    display: none;
+  }
+  .sidebar-search-clear {
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    background: var(--label-3);
+    color: var(--bg);
+  }
+
+  /* section items */
+  .sidebar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sidebar-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 13px;
+    font-size: var(--text-callout);
+    font-weight: 500;
+    color: var(--label);
+    text-align: left;
+    transition:
+      background-color 180ms ease,
+      color 180ms ease,
+      transform var(--spring-snappy-ms) var(--spring-snappy);
+  }
+  .sidebar-item svg {
+    flex: none;
+    color: var(--tint);
+  }
+  .sidebar-item:hover {
+    background: var(--fill-4);
+  }
+  .sidebar-item[aria-current="page"] {
+    background: var(--tint);
+    color: var(--on-tint);
+    font-weight: 600;
+  }
+  .sidebar-item[aria-current="page"] svg {
+    color: var(--on-tint);
+  }
+  .sidebar-spacer {
+    flex: 1;
+    min-height: 12px;
+  }
+
+  /* account + money */
+  .sidebar-foot {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 2px 0;
+    border-top: 0.5px solid var(--separator);
+  }
+  .sidebar-account {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px 8px 8px;
+    border-radius: 16px;
+    text-align: left;
+    color: var(--label-3);
+    transition: background-color 180ms ease;
+  }
+  .sidebar-account:hover {
+    background: var(--fill-4);
+  }
+  .sidebar-account[aria-current="page"] {
+    background: color-mix(in srgb, var(--tint) 16%, transparent);
+  }
+  .sidebar-account-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .sidebar-account-name {
+    font-size: var(--text-subhead);
+    line-height: var(--leading-subhead);
+    font-weight: 600;
+    color: var(--label);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sidebar-account-balance {
+    font-size: var(--text-footnote);
+    line-height: var(--leading-footnote);
+    color: var(--label-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sidebar-money {
+    display: flex;
+    gap: 8px;
+  }
+  .sidebar-money .btn {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Reduced motion: no press scaling in the sidebar */
+  :root[data-motion="reduced"] .sidebar-item {
+    transition: background-color 180ms ease;
+  }
+}

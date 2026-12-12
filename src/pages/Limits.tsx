@@ -184,7 +184,7 @@ export default function Limits() {
   const reminderOptions = REMINDER_CHOICES.map((m) => ({ value: m, label: m === 0 ? t('關') : t('{n} 分', { n: m }) }));
 
   return (
-    <Page title={t('遊戲限制')}>
+    <Page title={t('遊戲限制')} width="reading">
       {res.error && !data ? <ConnectionError message={res.error} onRetry={res.reload} /> : null}
       <List>
         {p ? (

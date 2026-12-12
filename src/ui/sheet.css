@@ -115,6 +115,52 @@
     display: none;
   }
 
+  /* ---- Desktop / tablet (≥ 768px): sheets open as centred dialogs ---- */
+  .sheet-root[data-dialog] {
+    display: grid;
+    place-items: center;
+    padding: 40px 32px;
+  }
+  .dialog {
+    position: relative;
+    width: min(100%, 540px);
+    max-height: min(100%, 860px);
+    display: flex;
+    flex-direction: column;
+    pointer-events: auto;
+    outline: none;
+    overflow: hidden;
+    border-radius: var(--r-2xl);
+    background: var(--bg-grouped);
+    box-shadow:
+      inset 0 0 0 0.5px var(--glass-rim),
+      0 0 0 0.5px var(--glass-rim-outer),
+      0 30px 90px light-dark(rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.7));
+    will-change: transform, opacity;
+  }
+  .dialog[data-surface="plain"] {
+    background: var(--bg);
+  }
+  .dialog .sheet-header {
+    min-height: 60px;
+    padding: 10px 14px 6px;
+  }
+  .dialog .sheet-title {
+    max-width: 360px;
+  }
+  .dialog .sheet-scroll {
+    flex: 1 1 auto;
+  }
+  .dialog .sheet-content {
+    padding-bottom: 24px;
+  }
+  .dialog[data-has-footer] .sheet-content {
+    padding-bottom: 8px;
+  }
+  .dialog .sheet-footer {
+    padding: 12px 20px 20px;
+  }
+
   /* ---- Alerts: centred glass card ---- */
   .alert-root {
     position: fixed;

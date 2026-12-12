@@ -78,7 +78,7 @@ export default function Fairness() {
   };
 
   return (
-    <Page title={t('公平驗證')}>
+    <Page title={t('公平驗證')} width="reading">
       <div className="acct-head" style={{ paddingTop: 0 }}>
         <p className="t-subhead t-2 t-pretty" style={{ maxWidth: 340 }}>
           {t('每一局的結果，在你按下開始之前就由「伺服器種子」和「你的種子」決定好了。伺服器種子先給你看它的指紋，換新種子時才公開原文，你可以拿它把每一局重算一次，確認結果沒有被改過。')}
