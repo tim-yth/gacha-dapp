@@ -1,4 +1,4 @@
-/* 星匣 營運後台: tables, charts, sign-in, rows. */
+/* Voxa Bet 營運後台: tables, charts, sign-in, rows. */
 
 /* ---------- tables (computers) ---------- */
 
@@ -355,13 +355,12 @@ button.adm-row:hover {
   backdrop-filter: blur(28px) saturate(1.6);
   -webkit-backdrop-filter: blur(28px) saturate(1.6);
 }
-.adm-login-card .adm-brand-mark {
-  width: 64px;
-  height: 64px;
-  border-radius: 16px;
-  font-size: 30px;
+.adm-login-mark {
+  display: block;
   margin: 0 auto 2px;
-  box-shadow: 0 10px 30px rgba(203, 48, 224, 0.35);
+  box-shadow:
+    0 0 0 0.5px rgba(32, 214, 255, 0.25),
+    0 10px 30px rgba(32, 214, 255, 0.28);
 }
 .adm-login h1 {
   text-align: center;

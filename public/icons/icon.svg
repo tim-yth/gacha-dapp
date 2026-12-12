@@ -1,19 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#4aa6ff"/>
-      <stop offset="1" stop-color="#0062d9"/>
-    </linearGradient>
-    <radialGradient id="sheen" cx="0.3" cy="0.12" r="0.85">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.32"/>
-      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="1024" height="1024" fill="url(#bg)"/>
-  <rect width="1024" height="1024" fill="url(#sheen)"/>
-  <g transform="translate(512 512) scale(14) translate(-32 -31)">
-    <path d="M17 32.5v13.2a3.3 3.3 0 0 0 3.3 3.3h23.4a3.3 3.3 0 0 0 3.3-3.3V32.5" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M13 32.5h12M39 32.5h12" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>
-    <path d="M32 11.5c.9 7.6 4.4 11.1 12 12-7.6.9-11.1 4.4-12 12-.9-7.6-4.4-11.1-12-12 7.6-.9 11.1-4.4 12-12z" fill="#fff"/>
-  </g>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Voxa Bet">
+<title>Voxa Bet</title>
+  <defs><radialGradient id="bgl" cx="0.5" cy="0.38" r="0.75"><stop offset="0" stop-color="#0D2E3F"/><stop offset="1" stop-color="#050F16"/></radialGradient><linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8CF0FF"/><stop offset="1" stop-color="#20D6FF"/></linearGradient></defs>
+  <rect width="1024" height="1024" fill="url(#bgl)"/>
+  <path fill="url(#bar)" d="M220.54 314.45C223.94 298.44 238.07 287 254.43 287L282.58 287C304.62 287 321.05 307.3 316.47 328.85L281.46 493.55C278.06 509.56 263.93 521 247.57 521L219.42 521C197.38 521 180.95 500.7 185.53 479.15ZM337.64 377.45C341.05 361.44 355.18 350 371.54 350L399.69 350C421.73 350 438.16 370.3 433.58 391.85L390.92 592.55C387.52 608.56 373.39 620 357.03 620L328.88 620C306.84 620 290.4 599.7 294.98 578.15ZM439.45 512.45C442.85 496.44 456.98 485 473.34 485L501.49 485C523.53 485 539.97 505.3 535.39 526.85L496.55 709.55C493.15 725.56 479.02 737 462.66 737L434.51 737C412.47 737 396.03 716.7 400.62 695.15ZM598.64 377.45C602.05 361.44 616.18 350 632.54 350L660.69 350C682.73 350 699.16 370.3 694.58 391.85L651.92 592.55C648.52 608.56 634.39 620 618.03 620L589.88 620C567.84 620 551.4 599.7 555.98 578.15ZM742.54 314.45C745.94 298.44 760.07 287 776.43 287L804.58 287C826.62 287 843.05 307.3 838.47 328.85L803.46 493.55C800.06 509.56 785.93 521 769.57 521L741.42 521C719.38 521 702.95 500.7 707.53 479.15Z"/>
 </svg>

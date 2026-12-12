@@ -18,7 +18,7 @@ import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
 import { useFullMotion } from '../lib/motion';
 import { bumpData } from '../lib/data';
-import { CardBack, CardFace, PackMark } from './CardFace';
+import { CardBack, CardFace, PackMark, PackWord } from './CardFace';
 import './card.css';
 import { t } from '../lib/i18n';
 
@@ -248,7 +248,7 @@ function RevealOverlay({ req }: { req: RevealRequest }) {
                 <div className="rv-pack-mark">
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3cqw', marginTop: '-12cqw' }}>
                     <PackMark size="30cqw" />
-                    <span className="cf-back-word">{t('星匣')}</span>
+                    <PackWord />
                   </div>
                 </div>
                 <div className="rv-pack-sheen" />

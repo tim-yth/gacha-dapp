@@ -283,8 +283,8 @@ export default function BlackjackScreen() {
     actions = [
       { label: t('叫牌'), onPress: () => void act('hit'), disabled: !live },
       { label: t('停牌'), tone: 'secondary', onPress: () => void act('stand'), disabled: !live },
-      { label: t('加倍'), tone: 'secondary', detail: t('再下一注'), onPress: () => void act('double'), disabled: !live || !view?.canDouble },
-      { label: t('分牌'), tone: 'secondary', detail: t('再下一注'), onPress: () => void act('split'), disabled: !live || !view?.canSplit },
+      { label: t('加倍'), tone: 'secondary', onPress: () => void act('double'), disabled: !live || !view?.canDouble },
+      { label: t('分牌'), tone: 'secondary', onPress: () => void act('split'), disabled: !live || !view?.canSplit },
     ];
   } else {
     actions = [

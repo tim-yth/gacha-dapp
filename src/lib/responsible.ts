@@ -23,7 +23,7 @@ export function ensureAdult(): Promise<boolean> {
     try {
       const ok = await showAlert({
         title: t('你已年滿 18 歲嗎？'),
-        message: t('星匣只開放給 18 歲以上的玩家，確認後就可以開始玩。'),
+        message: t('Voxa Bet 只開放給 18 歲以上的玩家，確認後就可以開始玩。'),
         actions: [
           { label: t('還沒'), value: false, tone: 'cancel' },
           { label: t('我已年滿 18 歲'), value: true, tone: 'primary' },

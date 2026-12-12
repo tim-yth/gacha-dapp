@@ -1,4 +1,4 @@
-# 星匣 · 鏈上儲值與提領
+# Voxa Bet · 鏈上儲值與提領
 
 程式在 `server/money/`、`worker/money-cron.ts`、`migrations/0004_money.sql`；測試在 `test/money.test.ts`（假鏈，24 項）。Telegram 通知與一鍵核准見下面「Telegram 通知與一鍵核准」。
 
@@ -40,7 +40,7 @@
 **提領地址簿**
 - `POST /api/wallet/withdraw-addresses` `{ address, label? }`：新增（標籤最多 40 字）；`POST /api/wallet/withdraw-addresses/remove` `{ address }`：移除。都回 `{ ok, addresses }`。
 - 新地址要等 `WITHDRAW_ADDRESS_DELAY_MINUTES`（`activeAt`）才能用：被偷登入的人沒辦法馬上加自己的地址把錢領走。移除後再加回來要重新等。新增時寫 `audit_logs`（actor `player`），排程用 Telegram 通知站長。
-- 不能加：格式不對、自己登入的錢包（本來就能用）、星匣自己的地址（共用儲值地址、任何人的專屬儲值地址、出款錢包、幣和儲值合約）；每人最多 10 個。
+- 不能加：格式不對、自己登入的錢包（本來就能用）、Voxa Bet 自己的地址（共用儲值地址、任何人的專屬儲值地址、出款錢包、幣和儲值合約）；每人最多 10 個。
 - 錢包帳號自己的錢包永遠可用，排在清單第一個（`own: true`，不存表、不能移除）。
 - `POST /api/wallet/withdrawals` 的 `toAddress`：必須是自己的錢包或已生效的地址簿地址；錢包帳號沒給＝自己的錢包，Google 帳號一定要給。其他（自動上限、每日上限、人工核准、一次出一筆）照舊。
 

@@ -1,7 +1,7 @@
 // Wallet sign-in shared by the 連接錢包 sheet and the home page login card:
 // the wallets we know, the ones this browser offers (EIP-6963), WalletConnect for
 // wallets that aren't in this browser (./walletconnect, loaded only when used),
-// opening StarBox inside a wallet app on phones, and the connect → sign → server check flow.
+// opening Voxa Bet inside a wallet app on phones, and the connect → sign → server check flow.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { AccountDTO } from '../../shared/api-types';
 import { showAlert, showBanner } from '../ui/feedback';
@@ -43,7 +43,7 @@ export interface Known {
   /**
    * The wallet app's WalletConnect link (`mobile_link` in the WalletConnect registry, the same one
    * WalletConnect's own AppKit opens): `<wc>wc?uri=…` asks to connect, `<wc>wc?requestId=…` shows a request.
-   * An app link never takes the player away from StarBox when the app isn't installed.
+   * An app link never takes the player away from Voxa Bet when the app isn't installed.
    */
   wc?: string;
   /** Where to get the wallet (computers). */
@@ -88,7 +88,7 @@ export const KNOWN: Known[] = [
     icon: '/assets/logos/coinbase.svg',
     rdns: ['com.coinbase.wallet'],
     deepLink: (url) => `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(url)}`,
-    // No WalletConnect app link in the registry: phones open StarBox inside the app instead.
+    // No WalletConnect app link in the registry: phones open Voxa Bet inside the app instead.
     download: 'https://www.coinbase.com/wallet/downloads',
   },
   {
@@ -223,7 +223,7 @@ function rejected(e: unknown): boolean {
   return code === 4001 || (code === -32603 && /reject|denied|cancel/i.test(String((e as Error).message)));
 }
 
-/** The network StarBox runs on (from the server), for wallets that don't say theirs. */
+/** The network Voxa Bet runs on (from the server), for wallets that don't say theirs. */
 export function appChainId(): number {
   return accountStore.getSnapshot().config?.network.chainId ?? 97;
 }
@@ -256,7 +256,7 @@ export function signInErrorText(e: unknown): string {
   return isUserRejection(e) ? t('你取消了這次連接。') : e instanceof ApiFailure ? e.message : t('沒有連上錢包，請再試一次。');
 }
 
-// ---------- opening StarBox inside a wallet app ----------
+// ---------- opening Voxa Bet inside a wallet app ----------
 
 const LOGIN_PARAM = 'login';
 
@@ -282,7 +282,7 @@ export function takeLoginRequest(): string | null {
   return id;
 }
 
-/** Phones: open StarBox at `path` inside the wallet app, which then asks to sign in. Computers: offer the download. */
+/** Phones: open Voxa Bet at `path` inside the wallet app, which then asks to sign in. Computers: offer the download. */
 export async function openInWallet(k: Known, path = window.location.pathname): Promise<void> {
   const url = `${window.location.origin}${path}?${LOGIN_PARAM}=${k.id}`;
   if (isPhone() && k.deepLink) {
@@ -499,7 +499,7 @@ function hasAccount(accounts: unknown, want: string): boolean {
 
 /**
  * The wallet that holds `address`: one in this browser, or the WalletConnect session this browser
- * signed in with. Wallets already connected to StarBox answer quietly; otherwise each wallet in the
+ * signed in with. Wallets already connected to Voxa Bet answer quietly; otherwise each wallet in the
  * browser is asked to connect (the one used to sign in first).
  * Throws WalletIssue ('no-wallet' | 'other-account' | 'busy') or the wallet's own error (declined).
  */
@@ -542,7 +542,7 @@ interface AddChainParams {
   blockExplorerUrls: string[];
 }
 
-/** Networks StarBox can add to a wallet that doesn't know them yet. */
+/** Networks Voxa Bet can add to a wallet that doesn't know them yet. */
 const ADD_CHAIN: Record<number, AddChainParams> = {
   56: {
     chainId: '0x38',

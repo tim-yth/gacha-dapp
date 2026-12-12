@@ -38,7 +38,7 @@ export const MSG = {
   internal: '系統忙碌，請稍後再試。',
   noSession: '連線已過期，請重新整理頁面。',
   badJson: '資料格式不正確。',
-  crossSite: '請直接在星匣網站上操作。',
+  crossSite: '請直接在 Voxa Bet 網站上操作。',
   moneyOff: '儲值和提領還沒開放。',
   moneyAccount: '請先用錢包或 Google 登入，才能儲值或提領。',
   notFound: '找不到這個項目。',

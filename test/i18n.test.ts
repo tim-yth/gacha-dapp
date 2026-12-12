@@ -109,7 +109,7 @@ describe('error messages follow x-lang', () => {
     expect(((await res.json()) as { error: { message: string } }).error.message).toBe('数据格式不正确。');
     const cross = await p.post('/api/session', {}, { 'sec-fetch-site': 'cross-site', 'x-lang': 'en' });
     expect(cross.status).toBe(403);
-    expect(cross.body.error.message).toBe('Please do this on the StarBox website itself.');
+    expect(cross.body.error.message).toBe('Please do this on the Voxa Bet website itself.');
   });
 });
 

@@ -32,10 +32,24 @@
     line-height: var(--leading-title3);
     font-weight: 700;
   }
+  /* Logo: 21 px tall in the 232 px sidebar (leaves room for the 測試網 tag), 24 px from 1200 px */
+  .sidebar-logo {
+    display: block;
+    flex: none;
+    height: 21px;
+    width: auto;
+    margin: 4px 0 2px;
+  }
+  @media (min-width: 1200px) {
+    .sidebar-logo {
+      height: 24px;
+    }
+  }
   .sidebar-net {
     margin-left: auto;
+    flex: none;
     height: 22px;
-    padding: 0 8px;
+    padding: 0 7px;
     border-radius: 11px;
     display: inline-grid;
     place-items: center;
@@ -185,6 +199,20 @@
   .sidebar-money .btn {
     flex: 1;
     min-width: 0;
+    /* tighter side padding so 「Withdraw」 etc. fit the 232 px sidebar */
+    --btn-px: 8px;
+    white-space: nowrap;
+  }
+  /* 232 px sidebar: drop the button icons so longer labels (Withdraw) aren't cut off */
+  @media (max-width: 1199.98px) {
+    .sidebar-money .btn svg {
+      display: none;
+    }
+  }
+  @media (min-width: 1200px) {
+    .sidebar-money .btn {
+      --btn-px: 12px;
+    }
   }
 
   /* Reduced motion: no press scaling in the sidebar */

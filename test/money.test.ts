@@ -589,7 +589,7 @@ describe('Google accounts and the withdrawal address book', () => {
     const otherDeposit = (await other.p.get('/api/wallet/money')).body.depositAddress;
     const add = async (address: string) => (await p.post('/api/wallet/withdraw-addresses', { address })).body;
     expect((await add('0x1234')).error.code).toBe('BAD_INPUT');
-    for (const ours of [DEP, HOT, USDT, otherDeposit]) expect((await add(ours)).error.message).toBe('這是星匣自己的地址，不能用來提領。');
+    for (const ours of [DEP, HOT, USDT, otherDeposit]) expect((await add(ours)).error.message).toBe('這是 Voxa Bet 自己的地址，不能用來提領。');
     h.clock.now += 61_000;
     const me = (await p.get('/api/wallet/money')).body.withdrawAddresses[0];
     expect(me.own).toBe(true);

@@ -2,7 +2,7 @@
 // If the wallet is in this browser it connects right away. Otherwise WalletConnect: on a phone the
 // wallet app opens to approve and sign, then the player comes back here signed in; on a computer a
 // QR Code is scanned with the phone's wallet. Wallets without a WalletConnect link (Coinbase on
-// phones) open StarBox inside their app, which then asks to sign in by itself.
+// phones) open Voxa Bet inside their app, which then asks to sign in by itself.
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../ui/icons';
 import { showBanner } from '../ui/feedback';
@@ -82,7 +82,7 @@ export function LoginCard() {
             <Icon name="person" size={22} weight={2} />
           </span>
           <div className="login-text">
-            <div className="t-headline">{t('登入星匣')}</div>
+            <div className="t-headline">{t('登入 Voxa Bet')}</div>
             <div className="t-footnote t-2" role="status">
               {step ? t(STEP_TEXT[step]) : t('登入後換手機也能接著玩。')}
             </div>

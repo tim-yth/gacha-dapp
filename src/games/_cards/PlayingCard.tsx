@@ -1,8 +1,10 @@
 // Playing-card visuals: crisp SVG faces (corner indices, classic pip layouts,
-// framed court cards), the 星匣 card back, and a 3D flip between them.
+// framed court cards), the Voxa Bet card back, and a 3D flip between them.
 // Size comes from the CSS variable --card-w (5:7 card).
+import { useId } from 'react';
 import type { CSSProperties, ReactElement } from 'react';
 import { t } from '../../lib/i18n';
+import { BRAND_PATHS } from '../../ui/brand-paths';
 import { isRed, SuitShape } from './suits';
 import './cards.css';
 
@@ -113,14 +115,20 @@ export function CardFace({ card }: { card: PlayingCardData }): ReactElement {
   );
 }
 
-/** The 星匣 card back: brand blue, fine star lattice, box-and-star mark. */
+/** The Voxa Bet card back: night blue with a cyan frame, a fine slanted-bar lattice and the five-bar V. */
 export function CardBack(): ReactElement {
+  const g = BRAND_PATHS.glyph;
+  const id = 'pcb' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   return (
     <div className="pc-back-art">
-      <svg className="pc-back-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-        <path d="M17 32.5v13.2a3.3 3.3 0 0 0 3.3 3.3h23.4a3.3 3.3 0 0 0 3.3-3.3V32.5" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M13 32.5h12M39 32.5h12" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" />
-        <path d="M32 11.5c.9 7.6 4.4 11.1 12 12-7.6.9-11.1 4.4-12 12-.9-7.6-4.4-11.1-12-12 7.6-.9 11.1-4.4 12-12z" fill="#fff" />
+      <svg className="pc-back-mark" viewBox={`0 0 ${g.w} ${g.h}`} aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#8CF0FF" />
+            <stop offset="1" stopColor="#20D6FF" />
+          </linearGradient>
+        </defs>
+        <path d={g.d} fill={`url(#${id})`} />
       </svg>
     </div>
   );

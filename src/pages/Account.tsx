@@ -41,7 +41,7 @@ const LOCALE_OPTIONS = LOCALES.map((l) => ({ value: l.id, label: l.label }));
 
 function changeLocale(l: Locale) {
   void setLocale(l).then(() => {
-    document.title = t('星匣');
+    document.title = t('Voxa Bet');
     // Names and labels that come from the server (guest name, network) follow the language too.
     void refreshAccount();
     bumpData();
@@ -233,7 +233,7 @@ export default function Account() {
           <Row icon="questionmark.circle" iconColor="var(--sys-blue)" title={t('玩法說明')} chevron onClick={() => push('/help')} />
         </Section>
 
-        <Section header={t('關於')} footer={t('星匣 StarBox · 每一局都會開出一張收藏卡。')}>
+        <Section header={t('關於')} footer={t('Voxa Bet · 每一局都會開出一張收藏卡。')}>
           <Row title={t('網路')} detail={config?.network.name ?? '—'} />
           <Row title={t('版本')} detail="2.0" />
         </Section>

@@ -19,7 +19,7 @@ import { newId, playerName, walletName } from './util';
 
 // EIP-4361 only allows ASCII in the statement; wallets that parse it then show a
 // proper sign-in screen. The app explains the same thing in Chinese before signing.
-export const SIWE_STATEMENT = 'Sign in to StarBox. This only proves you own this wallet. It costs nothing and sends no transaction.';
+export const SIWE_STATEMENT = 'Sign in to Voxa Bet. This only proves you own this wallet. It costs nothing and sends no transaction.';
 const DEFAULT_CHAIN_ID = 97;
 
 const MSG_SIGNATURE = '簽名沒有通過確認，請重新連接錢包再試一次。';

@@ -1,6 +1,6 @@
 // Sign-in screen: one "用 Google 登入" button. Only Google accounts the server lists get in.
 import { useState } from 'react';
-import { ActivityIndicator, Button, Icon } from '../ui';
+import { ActivityIndicator, BrandMark, Button, Icon } from '../ui';
 import { inAppBrowser, retryCheck, signInWithGoogle, signOutNow } from './session';
 import type { Session } from './session';
 
@@ -114,8 +114,8 @@ export default function SignIn({ session }: { session: Exclude<Session, { phase:
     <main className="adm-login">
       <div className="adm-login-glow" aria-hidden="true" />
       <section className="adm-login-card" aria-labelledby="adm-login-title">
-        <div className="adm-brand-mark">星</div>
-        <h1 id="adm-login-title">星匣 營運後台</h1>
+        <BrandMark size={64} radius={15} className="adm-login-mark" />
+        <h1 id="adm-login-title">Voxa Bet 營運後台</h1>
         <p className="adm-login-lead">
           <span>用管理員的 Google 帳號登入，</span>
           <span>就能看營收、玩家與資金狀況。</span>

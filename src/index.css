@@ -1,5 +1,5 @@
 /*
- * 星匣 global styles: tokens, reset, text styles, glass utilities.
+ * Voxa Bet global styles: tokens, reset, text styles, glass utilities.
  * Layers: theme < base < components < utilities. Component CSS lives in
  * @layer components so Tailwind utilities (optional for game screens) can
  * override it; tokens stay unlayered.

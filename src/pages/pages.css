@@ -725,36 +725,87 @@
       gap: 36px;
       padding-top: 4px;
     }
-    /* login + wallet side by side (one column when only one of them shows) */
-    .home-top {
+    /* Two rows on the same two columns, every card in a row the same height:
+       login｜wallet (balance + reminder/collection) and 今日精選｜最近大獎.
+       Signed in (no login card): balance｜reminder/collection. */
+    .home-top,
+    .home-feature {
+      --home-cols: minmax(0, 1fr) minmax(300px, 0.9fr);
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      grid-template-columns: var(--home-cols);
       gap: 20px;
-      align-items: start;
+      align-items: stretch;
       padding: 0 var(--gutter);
+    }
+    .home-top > .home-wallet:only-child {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: var(--home-cols);
+      gap: 20px;
     }
     .home-wallet {
       display: flex;
       flex-direction: column;
       gap: 20px;
+      min-width: 0;
     }
-    .home-top .pg-section {
+    .home-top .pg-section,
+    .home-feature > .pg-section {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
       padding: 0;
     }
-    /* featured hero + recent big wins */
-    .home-feature {
-      display: grid;
+    .home-top .login-card {
+      flex: 1;
+      justify-content: space-between;
+    }
+    /* the balance card grows to the row height; its buttons stay at the bottom */
+    .home-wallet > .pg-section:first-child {
+      flex: 1;
+    }
+    .home-wallet .balance-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .home-wallet .balance-actions {
+      margin-top: auto;
+      padding-top: 16px;
+    }
+    .home-wallet .balance-actions {
+      gap: 8px;
+    }
+    .home-wallet .balance-actions .btn {
+      --btn-px: 10px;
+      flex: 1 1 0;
+      max-width: 168px;
+    }
+    /* signed in: the second card stands beside the balance, laid out top to bottom */
+    .home-wallet:only-child > .pg-section > .remind {
+      flex: 1;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 18px;
+    }
+    .home-wallet:only-child > .pg-section > .remind > .row-hit {
+      flex: 0 0 auto;
+      width: 100%;
+    }
+    .home-wallet:only-child > .pg-section > .remind > .btn {
+      margin-top: auto;
+    }
+    .remind[data-kind="collection"] .remind-icon {
+      background: var(--tint);
+    }
+    /* 最近大獎 beside 今日精選: same height, as many rows as fit */
+    .home-feature:not(:has(> .wins)) {
       grid-template-columns: minmax(0, 1fr);
-      gap: 20px;
-      padding: 0 var(--gutter);
     }
-    .home-feature[data-aside] {
-      grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
-      align-items: start;
-    }
-    .home-feature > .pg-section,
-    .home-feature > .list {
-      padding: 0;
+    .home-feature > .wins .wins-body {
+      flex: 1;
+      min-height: 240px;
     }
     /* hero: square artwork on the right, a soft blur of it fills the rest */
     .home-feature .feature {
@@ -801,6 +852,17 @@
   @media (min-width: 1200px) {
     .game-grid {
       grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    }
+    .home-top,
+    .home-feature {
+      --home-cols: minmax(0, 1.6fr) minmax(340px, 1fr);
+    }
+  }
+  /* narrow tablets: one column (cards still full width and evenly spaced) */
+  @media (min-width: 768px) and (max-width: 999px) {
+    .home-top,
+    .home-feature {
+      --home-cols: minmax(0, 1fr);
     }
   }
 }
@@ -849,5 +911,194 @@
     .cardsheet-face {
       container-type: inline-size;
     }
+  }
+}
+
+/* 最近大獎 (WinsFeed): live list — newest slides in on top, the oldest fades out at the bottom. */
+@layer components {
+  .wins {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .wins-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 4px 9px;
+  }
+  .wins-head h2 {
+    font-size: var(--text-title3);
+    line-height: var(--leading-title3);
+    font-weight: 700;
+    color: var(--label);
+    white-space: nowrap;
+  }
+  .wins-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    font-size: var(--text-footnote);
+    line-height: var(--leading-footnote);
+    color: var(--label-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+  .wins-dot {
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--win);
+    animation: wins-pulse 1.8s ease-out infinite;
+  }
+  @keyframes wins-pulse {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--win) 55%, transparent);
+    }
+    70%,
+    100% {
+      box-shadow: 0 0 0 7px color-mix(in srgb, var(--win) 0%, transparent);
+    }
+  }
+  .wins-body {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--bg-grouped-2);
+    border-radius: var(--r-xl);
+  }
+  .win-row {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    text-align: left;
+    isolation: isolate;
+    transition:
+      transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 420ms ease;
+  }
+  .win-row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 68px;
+    right: 0;
+    border-top: 0.5px solid var(--separator);
+  }
+  .win-row:first-child::before {
+    display: none;
+  }
+  .win-row[data-out] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .win-row[data-fresh] {
+    animation: win-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  /* a short green glow on each new win */
+  .win-row[data-fresh]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--win) 18%, transparent), transparent 75%);
+    animation: win-glow 2.6s ease-out both;
+    pointer-events: none;
+  }
+  @keyframes win-in {
+    from {
+      translate: 0 -60%;
+      opacity: 0;
+    }
+    to {
+      translate: 0 0;
+      opacity: 1;
+    }
+  }
+  @keyframes win-glow {
+    0%,
+    25% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes win-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .win-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .win-title,
+  .win-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .win-title {
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    color: var(--label);
+  }
+  .win-sub {
+    font-size: var(--text-subhead);
+    line-height: var(--leading-subhead);
+    color: var(--label-2);
+  }
+  .win-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .win-ago {
+    font-size: var(--text-caption2);
+    line-height: 1.2;
+    color: var(--label-3);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (hover: hover) {
+    .win-row:hover {
+      background: var(--fill-4);
+    }
+  }
+  .win-row:active {
+    background: var(--fill-3);
+  }
+  /* reduced motion: rows don't slide, new ones only fade in */
+  .wins[data-motion="reduced"] .win-row {
+    transition: opacity 300ms ease;
+  }
+  .wins[data-motion="reduced"] .win-row[data-fresh] {
+    animation: win-fade 400ms ease both;
+  }
+  .wins[data-motion="reduced"] .win-row[data-fresh]::after,
+  .wins[data-motion="reduced"] .wins-dot {
+    animation: none;
+  }
+  .wins[data-motion="reduced"] .win-row[data-fresh]::after {
+    opacity: 0;
   }
 }

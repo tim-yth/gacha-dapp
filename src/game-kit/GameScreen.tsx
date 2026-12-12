@@ -31,10 +31,10 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
   const [deposit, setDeposit] = useState(false);
 
   useEffect(() => {
-    document.title = t('{name} · 星匣', { name: meta ? t(meta.name) : tc('遊戲', 'title') });
+    document.title = t('{name} · Voxa Bet', { name: meta ? t(meta.name) : tc('遊戲', 'title') });
     return () => {
       // Back to the plain app name, in the language in use when the game closes.
-      document.title = t('星匣');
+      document.title = t('Voxa Bet');
     };
   }, [meta]);
 

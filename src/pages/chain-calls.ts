@@ -1,4 +1,4 @@
-// Data for the few token calls StarBox asks the player's wallet to send (deposit transfer,
+// Data for the few token calls Voxa Bet asks the player's wallet to send (deposit transfer,
 // balance check, test-coin faucet). Loaded on demand by wallets.ts, so the encoding code
 // only downloads when someone actually deposits.
 import { encodeFunctionData, erc20Abi, parseUnits } from 'viem';

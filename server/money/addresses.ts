@@ -111,7 +111,7 @@ export async function addWithdrawAddress(
   const s = m.settings;
   const address = parseAddress(rawAddress);
   if (isOwnWallet(account, address)) fail(400, 'BAD_INPUT', '這是你登入的錢包，不用另外新增，可以直接提領。');
-  if (await isOwnAddress(m, address, hotAddress)) fail(400, 'BAD_INPUT', '這是星匣自己的地址，不能用來提領。');
+  if (await isOwnAddress(m, address, hotAddress)) fail(400, 'BAD_INPUT', '這是 Voxa Bet 自己的地址，不能用來提領。');
   const existing = await m.db
     .prepare(`SELECT * FROM withdraw_addresses WHERE account_id = ? AND chain_id = ? AND address = ?`)
     .bind(account.id, s.chainId, address)
@@ -169,6 +169,6 @@ export async function withdrawTarget(m: MoneyCtx, account: AccountRef, raw: unkn
   const wait = saved.active_at - m.now();
   if (wait > 0) fail(400, 'LIMIT', '這個新地址還要等 {minutes} 分鐘才能使用。', undefined, { minutes: Math.ceil(wait / 60_000) });
   // Checked again in case the settings changed since it was saved.
-  if (await isOwnAddress(m, address, hotAddress)) fail(400, 'BAD_INPUT', '這是星匣自己的地址，不能用來提領。');
+  if (await isOwnAddress(m, address, hotAddress)) fail(400, 'BAD_INPUT', '這是 Voxa Bet 自己的地址，不能用來提領。');
   return address;
 }

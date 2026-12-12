@@ -230,7 +230,7 @@ export default function Limits() {
           ))}
         </Section>
 
-        <Section footer={t('星匣只開放給 18 歲以上的玩家。')}>
+        <Section footer={t('Voxa Bet 只開放給 18 歲以上的玩家。')}>
           {data?.adult === false ? (
             <Row
               icon="person"

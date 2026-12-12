@@ -238,10 +238,16 @@
     gap: 3cqw;
   }
   .cf-back-word {
-    font-size: 9cqw;
-    font-weight: 700;
-    letter-spacing: 0.3em;
-    margin-right: -0.3em;
+    display: block;
+    line-height: 0;
+  }
+  .cf-back-word svg {
+    display: block;
+    height: 8.5cqw;
+    width: auto;
+  }
+  .cf-back-glyph {
+    filter: drop-shadow(0 0.6cqw 1.6cqw rgba(0, 20, 60, 0.28));
   }
 
   /* ---- Reveal overlay ---- */

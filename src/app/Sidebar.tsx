@@ -4,7 +4,7 @@
 import { useRef, useState } from 'react';
 import { Icon } from '../ui/icons';
 import type { IconName } from '../ui/icons';
-import { AppIcon } from '../ui/display';
+import { BrandWordmark } from '../ui/brand';
 import { Button } from '../ui/Button';
 import { haptic } from '../lib/haptics';
 import { fmtMoney } from '../lib/format';
@@ -48,8 +48,7 @@ export function Sidebar() {
     <aside className="sidebar-wrap">
       <nav className="sidebar glass" aria-label={t('分頁')}>
         <div className="sidebar-brand">
-          <AppIcon src="/icons/icon-192.png" size={30} alt="" />
-          <span>{t('星匣')}</span>
+          <BrandWordmark height={24} label={t('Voxa Bet')} className="sidebar-logo" />
           {config && config.mode !== 'mainnet' ? <span className="sidebar-net">{t('測試網')}</span> : null}
         </div>
 

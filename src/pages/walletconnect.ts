@@ -26,7 +26,7 @@ const READ_RPC: Record<number, string> = {
   1: 'https://ethereum-rpc.publicnode.com',
 };
 
-/** What StarBox asks the wallet for: sign in, send transfers, switch to / add the network. */
+/** What Voxa Bet asks the wallet for: sign in, send transfers, switch to / add the network. */
 const METHODS = ['personal_sign', 'eth_sendTransaction', 'wallet_switchEthereumChain', 'wallet_addEthereumChain'];
 const EVENTS = ['accountsChanged', 'chainChanged'];
 
@@ -51,8 +51,8 @@ function provider(): Promise<UniversalProvider> {
   providerPromise ??= UniversalProvider.init({
     projectId: PROJECT_ID,
     metadata: {
-      name: '星匣 StarBox',
-      description: 'StarBox',
+      name: 'Voxa Bet',
+      description: 'Voxa Bet',
       url: window.location.origin,
       icons: [`${window.location.origin}/icons/icon-192.png`],
     },
@@ -125,7 +125,7 @@ async function dropSession(up: UniversalProvider): Promise<void> {
 
 function chainIds(): number[] {
   const c = accountStore.getSnapshot().config;
-  // StarBox's network first, then BNB Smart Chain and Ethereum: wallets without the test network
+  // Voxa Bet's network first, then BNB Smart Chain and Ethereum: wallets without the test network
   // (e.g. Trust Wallet) refuse a connection that offers no chain they know, but signing in works on any.
   const ids = [c?.network.chainId ?? appChainId(), c?.money?.chainId, 56, 1];
   return [...new Set(ids.filter((n): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0))];
@@ -138,7 +138,7 @@ function namespaces() {
   return { eip155: { chains: ids.map((id) => `eip155:${id}`), methods: METHODS, events: EVENTS, rpcMap } };
 }
 
-/** Requests go to StarBox's network when the wallet approved it (otherwise to the wallet's own). */
+/** Requests go to Voxa Bet's network when the wallet approved it (otherwise to the wallet's own). */
 function preferAppChain(up: UniversalProvider, s: Session): void {
   const id = appChainId();
   if (s.namespaces.eip155?.accounts.some((a) => a.startsWith(`eip155:${id}:`))) up.setDefaultChain(`eip155:${id}`);
@@ -289,7 +289,7 @@ function accountsOf(s: Session): string[] {
   return (s.namespaces.eip155?.accounts ?? []).map((a) => a.split(':')[2]).filter(Boolean);
 }
 
-/** After approval: requests open this wallet's app (phones) and go to StarBox's network. */
+/** After approval: requests open this wallet's app (phones) and go to Voxa Bet's network. */
 function connected(up: UniversalProvider, k: Known, s: Session): void {
   setCurrentWallet(k);
   preferAppChain(up, s);

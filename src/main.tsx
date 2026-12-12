@@ -18,7 +18,7 @@ installAudioUnlock();
 installStaleReload();
 
 void localeReady.then(() => {
-  document.title = t('星匣');
+  document.title = t('Voxa Bet');
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

@@ -1,5 +1,6 @@
-// 星匣 UI kit (iOS 27 style). Import primitives from here.
+// Voxa Bet UI kit (iOS 27 style). Import primitives from here.
 export { Icon, BrandMark, ICON_NAMES } from './icons';
+export { BrandGlyph, BrandWordmark, BRAND_CYAN, BRAND_INK } from './brand';
 export type { IconName, IconProps } from './icons';
 export { Button, IconButton, GlassSurface, ActivityIndicator } from './Button';
 export type { ButtonProps, ButtonTone, ButtonSize, IconButtonProps, GlassSurfaceProps } from './Button';

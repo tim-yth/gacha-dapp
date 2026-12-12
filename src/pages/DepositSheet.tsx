@@ -7,7 +7,7 @@
 //   coins straight to the wallet.
 // - Guests (or accounts not allowed yet) get a short explanation and sign-in buttons instead.
 // - No wallet here holds the signed-in address (e.g. signed in with WalletConnect, then disconnected
-//   in the wallet): connect it again through WalletConnect, or open StarBox inside the wallet app.
+//   in the wallet): connect it again through WalletConnect, or open Voxa Bet inside the wallet app.
 // - Phones with WalletConnect: while the wallet app is asked, 「打開 MetaMask」 brings it to the front.
 import { useEffect, useState } from 'react';
 import type { MoneyConfigDTO, MoneyResponse, MoneyTokenDTO } from '../../shared/api-types';
@@ -198,7 +198,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
                 color="var(--tint)"
                 badge={money.testTokens ? t('測試網') : undefined}
                 title={t('從錢包儲值')}
-                text={t('把錢包裡的 {tokenNames} 存進星匣，網路確認後就會加到餘額。{v}', { tokenNames: tokenNames(money), v: money.tokens.length > 1 ? t('每一種都以 1:1 算成 USDT。') : '' })}
+                text={t('把錢包裡的 {tokenNames} 存進 Voxa Bet，網路確認後就會加到餘額。{v}', { tokenNames: tokenNames(money), v: money.tokens.length > 1 ? t('每一種都以 1:1 算成 USDT。') : '' })}
               />
             ) : (
               <MoneyHero
@@ -428,7 +428,7 @@ function TestNetwork({ money, token, guide, faucet, claimBusy, waiting, countdow
         coins
           ? t('測試網的錢沒有實際價值，只能用來試玩。把測試 {symbol} 領到錢包要付一點手續費（測試用 BNB），可以到 BNB Chain 官方網站免費領取。', { symbol: coins.symbol })
           : guide
-            ? t('測試網的錢沒有實際價值，只能用來試玩。想試試轉帳儲值：先在你自己的錢包（例如 MetaMask）領測試 {names}，再轉到上面的地址。用錢包登入星匣，就能在這裡直接領取。', { names: tokenNames(money) })
+            ? t('測試網的錢沒有實際價值，只能用來試玩。想試試轉帳儲值：先在你自己的錢包（例如 MetaMask）領測試 {names}，再轉到上面的地址。用錢包登入 Voxa Bet，就能在這裡直接領取。', { names: tokenNames(money) })
             : t('測試網的錢沒有實際價值，只能用來試玩。')
       }
     >
@@ -481,7 +481,7 @@ function TestNetwork({ money, token, guide, faucet, claimBusy, waiting, countdow
 
 /**
  * No wallet in this browser holds the signed-in address: connect it here through WalletConnect
- * (phones: the wallet app; computers: a QR Code), or, for a wallet without it, open StarBox in its app.
+ * (phones: the wallet app; computers: a QR Code), or, for a wallet without it, open Voxa Bet in its app.
  */
 function NoWalletHere({ address, onConnected, onError }: { address: string; onConnected: () => void; onError: (e: unknown) => Promise<void> }) {
   const phone = isPhone();
@@ -513,7 +513,7 @@ function NoWalletHere({ address, onConnected, onError }: { address: string; onCo
         title={t('連接你登入的錢包')}
         text={t('你是用 {address} 登入的，但這個瀏覽器還沒連上這個錢包。{v}', {
           address: shortAddress(address),
-          v: phone ? t('選擇錢包 App，確認後回到這裡就能儲值。') : t('可以用手機上的錢包掃描 QR Code 連接，或在裝了這個錢包的瀏覽器打開星匣。'),
+          v: phone ? t('選擇錢包 App，確認後回到這裡就能儲值。') : t('可以用手機上的錢包掃描 QR Code 連接，或在裝了這個錢包的瀏覽器打開 Voxa Bet。'),
         })}
       />
       <List>

@@ -5,6 +5,7 @@ import type { CSSProperties, PointerEvent as RPointerEvent } from 'react';
 import { CARD_BY_ID, RARITY_LABEL } from '../../shared/cards';
 import type { Rarity } from '../../shared/cards';
 import { BrandMark } from '../ui/icons';
+import { BrandGlyph, BrandWordmark } from '../ui/brand';
 import { fullMotionNow } from '../lib/motion';
 import './card.css';
 import { t } from '../lib/i18n';
@@ -94,20 +95,23 @@ export function CardBack({ className, style }: { className?: string; style?: CSS
     <div className={`cf-back ${className ?? ''}`} style={style} aria-hidden="true">
       <div className="cf-back-mark">
         <PackMark />
-        <span className="cf-back-word">{t('星匣')}</span>
+        <PackWord />
       </div>
     </div>
   );
 }
 
-/** White sparkle-and-box mark used on packs and card backs. */
+/** White Voxa Bet bar mark used on packs and card backs. `size` is its width. */
 export function PackMark({ size = '26cqw' }: { size?: string }) {
+  return <BrandGlyph size={`calc(${size} / 1.5)`} color="#fff" className="cf-back-glyph" />;
+}
+
+/** The white VOXA BET letters under the pack mark (sized by .cf-back-word). */
+export function PackWord() {
   return (
-    <svg viewBox="0 0 64 64" style={{ width: size, height: size }} aria-hidden="true">
-      <path d="M17 32.5v13.2a3.3 3.3 0 0 0 3.3 3.3h23.4a3.3 3.3 0 0 0 3.3-3.3V32.5" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M13 32.5h12M39 32.5h12" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" />
-      <path d="M32 11.5c.9 7.6 4.4 11.1 12 12-7.6.9-11.1 4.4-12 12-.9-7.6-4.4-11.1-12-12 7.6-.9 11.1-4.4 12-12z" fill="#fff" />
-    </svg>
+    <span className="cf-back-word">
+      <BrandWordmark text tone="white" height={20} label={t('Voxa Bet')} />
+    </span>
   );
 }
 

@@ -57,7 +57,7 @@ export function useTokenChoice(money: MoneyConfigDTO | null): [MoneyTokenDTO | n
 // ---------- withdrawal wording ----------
 
 export const WITHDRAW_STATUS: Record<WithdrawalStatus, { label: string; color: string; icon: IconName }> = {
-  review: { label: '等待確認', color: 'var(--warning)', icon: 'clock' },
+  review: { label: '處理中', color: 'var(--warning)', icon: 'clock' },
   queued: { label: '出款中', color: 'var(--tint)', icon: 'arrow.up' },
   signed: { label: '出款中', color: 'var(--tint)', icon: 'arrow.up' },
   sent: { label: '出款中', color: 'var(--tint)', icon: 'arrow.up' },
@@ -348,7 +348,7 @@ export interface WalletErrorContext {
   address: string;
   money: MoneyConfigDTO;
   symbol: string;
-  /** No wallet here holds the address: show how to open StarBox inside it. */
+  /** No wallet here holds the address: show how to open Voxa Bet inside it. */
   onNoWallet: () => void;
   /** Banner for anything unexpected. */
   fallback?: string;
@@ -368,7 +368,7 @@ export async function showWalletError(e: unknown, ctx: WalletErrorContext): Prom
       ctx.onNoWallet();
       return;
     case 'other-account':
-      await alertOk(t('請切換錢包帳戶'), t('你是用 {address} 登入星匣的。請在錢包裡切換到這個帳戶，再試一次。', { address: shortAddress(ctx.address) }));
+      await alertOk(t('請切換錢包帳戶'), t('你是用 {address} 登入 Voxa Bet 的。請在錢包裡切換到這個帳戶，再試一次。', { address: shortAddress(ctx.address) }));
       return;
     case 'network':
       await alertOk(t('請切換到 {chain}', { chain }), t('錢包沒有切換到 {chain}。請在錢包裡切換網路，再試一次。', { chain }));

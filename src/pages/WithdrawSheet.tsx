@@ -107,7 +107,7 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
     if (!ready || busy || !canSubmit || !dest) return;
     const symbol = token!.symbol;
     const reviewed = value > money!.autoWithdrawMax;
-    const v = reviewed ? t('這筆金額較大，會先人工確認再出款。') : t('通常幾分鐘內到帳。');
+    const v = reviewed ? t('金額較大，可能需要多等一下才會到帳。') : t('通常幾分鐘內到帳。');
     const ok = await showAlert({
       title: t('提領 {value} {symbol}？', { value: fmtMoney(value), symbol }),
       message: dest.own
@@ -291,7 +291,7 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
               ) : null}
               <Section
                 header={t('金額')}
-                footer={t('最少 {min} USDT。小額通常幾分鐘內到帳；超過 {autoWithdrawMax} USDT，或 24 小時內累計超過 {dailyWithdrawMax} USDT，會先人工確認再出款。', { min: fmtMoney(min), autoWithdrawMax: fmtMoney(money.autoWithdrawMax), dailyWithdrawMax: fmtMoney(money.dailyWithdrawMax) })}
+                footer={t('最少 {min} USDT。通常幾分鐘內到帳，金額較大時可能需要多等一下。', { min: fmtMoney(min) })}
               >
                 <div className="money-pad">
                   <div className="money-amount">

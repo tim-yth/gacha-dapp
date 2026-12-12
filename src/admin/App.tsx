@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { haptic } from '../lib/haptics';
 import type { ConfigDTO } from '../../shared/api-types';
-import { AlertHost, BannerHost, Button, Icon, IconButton, Segmented, showBanner } from '../ui';
+import { AlertHost, BannerHost, BrandWordmark, Button, Icon, IconButton, Segmented, showBanner } from '../ui';
 import type { IconName } from '../ui';
 import Games from './pages/Games';
 import Live from './pages/Live';
@@ -225,11 +225,8 @@ function Shell({ email }: { email: string }) {
     <>
       <aside className="adm-side">
         <div className="adm-brand">
-          <div className="adm-brand-mark">星</div>
-          <div>
-            <b>星匣</b>
-            <span>營運後台</span>
-          </div>
+          <BrandWordmark height={24} label="Voxa Bet" />
+          <span>營運後台</span>
         </div>
         <nav className="adm-nav" aria-label="後台頁面">
           {NAV.map((n) => (

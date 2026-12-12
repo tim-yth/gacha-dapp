@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Voxa Bet app icon">
+<title>Voxa Bet app icon</title>
+  <defs><radialGradient id="bgd" cx="0.5" cy="0.3" r="0.8"><stop offset="0" stop-color="#1B2660"/><stop offset="1" stop-color="#080D28"/></radialGradient><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#FFB915"/></linearGradient></defs>
+  <rect width="1024" height="1024" fill="url(#bgd)"/>
+  <path fill="#FFFFFF" d="M233.32 332.59C224.58 311.27 240.26 287.9 263.3 287.9L360.2 287.9C373.58 287.9 385.58 296.13 390.41 308.6L501.93 596.68C505.49 605.88 518.51 605.88 522.07 596.68L633.59 308.6C638.42 296.13 650.42 287.9 663.8 287.9L760.7 287.9C783.74 287.9 799.42 311.27 790.68 332.59L593.1 814.49C589.77 822.6 581.88 827.9 573.11 827.9L450.89 827.9C442.12 827.9 434.23 822.6 430.9 814.49Z"/>
+  <path fill="url(#gold)" d="M512 196.1C529.63 350.32 541.38 362.07 657.8 379.7C541.38 397.33 529.63 409.08 512 563.3C494.37 409.08 482.62 397.33 366.2 379.7C482.62 362.07 494.37 350.32 512 196.1Z"/>
+</svg>

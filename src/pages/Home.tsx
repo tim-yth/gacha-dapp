@@ -1,5 +1,7 @@
 // 首頁（Today + Wallet）: wallet login (guests), balance card, sell-back reminder, featured game,
-// category shelves, recent big wins (real data only).
+// category shelves, recent big wins (live list, WinsFeed).
+// Computer (≥ 768px): two rows on the same two columns — login｜wallet (signed in: balance｜
+// reminder or collection card) and 今日精選｜最近大獎 — every card in a row the same height.
 import { useState } from 'react';
 import { Page } from '../app/Page';
 import { AccountButton } from '../app/Avatar';
@@ -7,21 +9,21 @@ import { push, switchTab } from '../app/nav';
 import { setGamesCategory } from '../app/search';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/icons';
-import { AppIcon, Badge, NumberTicker, Skeleton } from '../ui/display';
-import { List, Row, Section } from '../ui/List';
+import { AppIcon, NumberTicker, Skeleton } from '../ui/display';
 import { showAlert, showBanner } from '../ui/feedback';
 import { useAccount } from '../api/account';
-import { getCardSummary, getWinFeed, sellCards } from '../api/endpoints';
+import { getCardSummary, sellCards } from '../api/endpoints';
 import { ApiFailure } from '../api/client';
-import { CATEGORIES, GAMES, GAME_BY_ID } from '../../shared/catalog';
+import { CATEGORIES, GAMES } from '../../shared/catalog';
 import { bumpData, useNow, useResource } from '../lib/data';
-import { fmtCountdown, fmtLongDate, fmtMoney, fmtMult, fmtSigned } from '../lib/format';
+import { fmtCountdown, fmtLongDate, fmtMoney, fmtSigned } from '../lib/format';
 import { haptic } from '../lib/haptics';
 import { sfx } from '../lib/sound';
 import { DepositSheet } from './DepositSheet';
 import { WithdrawSheet } from './WithdrawSheet';
 import { LoginCard } from './LoginCard';
 import { ConnectionError, GameGrid, GameShelf, SectionTitle, openGame } from './parts';
+import { WinsFeed } from './WinsFeed';
 import { useDesktop } from '../ui/breakpoints';
 import { t, tn } from '../lib/i18n';
 
@@ -33,7 +35,6 @@ export default function Home() {
   const [withdraw, setWithdraw] = useState(false);
   const now = useNow(30_000);
   const summary = useResource('cards/summary', (s) => getCardSummary(s));
-  const wins = useResource('feed/wins', (s) => getWinFeed(s));
   const featured = FEATURED[Math.floor(now / 86400000) % FEATURED.length];
   const escrow = summary.data?.escrow;
   const desktop = useDesktop();
@@ -69,29 +70,7 @@ export default function Home() {
     }
   };
 
-  const winsList =
-    wins.data && wins.data.wins.length > 0 ? (
-      <List>
-        <Section header={t('最近大獎')} prominent>
-          {wins.data.wins.slice(0, 6).map((w, i) => {
-            const g = GAME_BY_ID[w.game];
-            return (
-              <Row
-                key={`${w.at}-${i}`}
-                leading={g ? <AppIcon src={g.coverSmall} size={40} alt="" /> : null}
-                leadingSize={40}
-                title={`${w.displayName} · ${g ? t(g.name) : ''}`}
-                subtitle={t('回購 {payout} USDT', {
-                  payout: fmtMoney(w.payout),
-                })}
-                trailing={<Badge color="var(--win)">{fmtMult(w.mult)}</Badge>}
-                onClick={g ? () => openGame(g.id) : undefined}
-              />
-            );
-          })}
-        </Section>
-      </List>
-    ) : null;
+  const owned = summary.data ? Object.values(summary.data.owned).reduce((n, c) => n + c, 0) : null;
 
   return (
     <Page title={t('今天')} large eyebrow={fmtLongDate(now)} accessory={<AccountButton />}>
@@ -179,6 +158,33 @@ export default function Home() {
                   </Button>
                 </div>
               </div>
+            ) : desktop && owned !== null ? (
+              /* computer: the wallet column always has a second card — the collection */
+              <div className="pg-section">
+                <div className="remind" data-kind="collection">
+                  <span className="remind-icon">
+                    <Icon name="rectangle.stack" size={21} weight={2} />
+                  </span>
+                  <button
+                    type="button"
+                    className="row-hit"
+                    style={{
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      gap: 1,
+                    }}
+                    onClick={() => push('/collection')}
+                  >
+                    <span className="t-headline">{t('收藏')}</span>
+                    <span className="t-footnote t-2">
+                      {owned > 0 ? tn('已收藏 {count} 張卡', owned, { count: owned }) : t('每一局都會開出一張收藏卡')}
+                    </span>
+                  </button>
+                  <Button size="small" tone="gray" onClick={() => push('/collection')}>
+                    {t('查看')}
+                  </Button>
+                </div>
+              </div>
             ) : null}
           </div>
         </div>
@@ -186,7 +192,7 @@ export default function Home() {
         {status === 'error' && !account ? <ConnectionError message={error} /> : null}
 
         {/* featured (desktop: recent big wins beside it) */}
-        <div className="home-feature" data-aside={desktop && winsList ? '' : undefined}>
+        <div className="home-feature">
           {featured ? (
             <div className="pg-section">
               <button type="button" className="feature" data-press="soft" onClick={() => openGame(featured.id)} aria-label={t('精選：{name}', { name: t(featured.name) })}>
@@ -207,7 +213,7 @@ export default function Home() {
               </button>
             </div>
           ) : null}
-          {desktop ? winsList : null}
+          {desktop ? <WinsFeed desktop /> : null}
         </div>
 
         {/* shelves */}
@@ -233,8 +239,8 @@ export default function Home() {
           </section>
         ))}
 
-        {/* recent big wins (real data only) */}
-        {desktop ? null : winsList}
+        {/* recent big wins (live) */}
+        {desktop ? null : <WinsFeed desktop={false} />}
       </div>
       <DepositSheet open={deposit} onClose={() => setDeposit(false)} />
       <WithdrawSheet open={withdraw} onClose={() => setWithdraw(false)} />

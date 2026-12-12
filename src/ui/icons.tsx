@@ -1,4 +1,4 @@
-// 星匣 icon set: SF-Symbols-like glyphs drawn from scratch (24 viewBox,
+// Voxa Bet icon set: SF-Symbols-like glyphs drawn from scratch (24 viewBox,
 // ~1.75 stroke, round caps). Tab icons have filled variants for the
 // selected state. Never ship Apple's symbol files on the web.
 import { useId } from 'react';
@@ -418,21 +418,5 @@ export function Icon({ name, size = 22, filled = false, weight = 1.75, className
   );
 }
 
-/** Brand mark for 星匣: a sparkle rising out of an open box, on the system tint. */
-export function BrandMark({ size = 28, radius }: { size?: number; radius?: number }) {
-  const r = radius ?? Math.round(size * 0.2237);
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false" style={{ borderRadius: r }}>
-      <defs>
-        <linearGradient id="sbm-bg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#3c9dff" />
-          <stop offset="1" stopColor="#0066e0" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" fill="url(#sbm-bg)" />
-      <path d="M17 32.5v13.2a3.3 3.3 0 0 0 3.3 3.3h23.4a3.3 3.3 0 0 0 3.3-3.3V32.5" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M13 32.5h12M39 32.5h12" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" />
-      <path d="M32 11.5c.9 7.6 4.4 11.1 12 12-7.6.9-11.1 4.4-12 12-.9-7.6-4.4-11.1-12-12 7.6-.9 11.1-4.4 12-12z" fill="#fff" />
-    </svg>
-  );
-}
+/** Brand mark: the Voxa Bet app-icon tile (five-bar V on night blue). Lives in ./brand with the wordmark. */
+export { BrandMark } from './brand';

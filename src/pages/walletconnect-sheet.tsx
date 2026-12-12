@@ -1,5 +1,5 @@
 // The WalletConnect sheet (part of the ./walletconnect chunk): which wallet, what to do in it, and
-// the way back. Phones: 「打開 MetaMask」 (the app opens to approve or sign), with opening StarBox
+// the way back. Phones: 「打開 MetaMask」 (the app opens to approve or sign), with opening Voxa Bet
 // inside the app and the download as fallbacks. Computers: a QR Code to scan with the phone's wallet,
 // plus copy and download. It renders in its own React root, so any caller (login card, 連接錢包, 儲值)
 // can show it without mounting anything.
@@ -121,7 +121,7 @@ function Waiting({ text }: { text: string }) {
   );
 }
 
-/** 還沒有 X？前往下載 (and, on phones, the old way: StarBox inside the wallet app). */
+/** 還沒有 X？前往下載 (and, on phones, the old way: Voxa Bet inside the wallet app). */
 function Fallbacks({ wallet, inApp }: { wallet: Known; inApp: boolean }) {
   return (
     <div className="money-foot" style={{ alignItems: 'center', gap: 4, paddingBottom: 6 }}>
@@ -135,7 +135,7 @@ function Fallbacks({ wallet, inApp }: { wallet: Known; inApp: boolean }) {
             void openInWallet(wallet, window.location.pathname);
           }}
         >
-          {t('沒有反應？改在 {name} App 裡打開星匣', { name: wallet.name })}
+          {t('沒有反應？改在 {name} App 裡打開 Voxa Bet', { name: wallet.name })}
         </button>
       ) : null}
       <button type="button" className="money-link" data-press="dim" onClick={() => window.open(wallet.download, '_blank', 'noopener')}>
