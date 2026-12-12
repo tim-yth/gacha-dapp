@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="zh-Hant">
   <head>
+    <!-- Cascade layer order first: the build splits CSS into several files and may load a component
+         file before src/index.css; declaring the order here keeps base styles from beating components. -->
+    <style>@layer theme, base, components, utilities;</style>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
     <title>星匣</title>
