@@ -483,5 +483,7 @@
   "10 條線 · 單線最高 844.13x": "10 lines · Up to 844.13x per line",
   "已玩 {count} 局": "{count} played",
   "已轉 {count} 次": "{count} spins",
-  "按住「{button}」不放，會自動一局接一局玩下去，放開後也會繼續；再點一下就停止。自動時每局只用提示條顯示結果，餘額不夠或遇到任何問題時會自動停下。": "Press and hold {button} to keep playing round after round, even after you let go; tap it again to stop. Each result shows as a short banner while it runs, and it stops on its own if your balance runs low or anything else gets in the way."
+  "按住「{button}」不放，會自動一局接一局玩下去，放開後也會繼續；再點一下就停止。自動時每局只用提示條顯示結果，餘額不夠或遇到任何問題時會自動停下。": "Press and hold {button} to keep playing round after round, even after you let go; tap it again to stop. Each result shows as a short banner while it runs, and it stops on its own if your balance runs low or anything else gets in the way.",
+  "{detail} · 長按自動": "{detail} · hold for auto",
+  "按一下玩一局 · 長按自動下注": "Tap to play · hold for auto"
 }

@@ -122,7 +122,12 @@ export function useAutoPlay(opts: AutoPlayOptions): AutoPlay {
   const action = (idle: GameAction, detail?: string): GameAction =>
     on
       ? { label: t('自動中 · 點一下停止'), detail: detail ?? t('已玩 {count} 局', { count }), onPress: stop, onLongPress: stop, active: true }
-      : { ...idle, onLongPress: start };
+      : {
+          ...idle,
+          // Tell players the button also plays by itself when held.
+          detail: idle.detail ? t('{detail} · 長按自動', { detail: idle.detail }) : t('按一下玩一局 · 長按自動下注'),
+          onLongPress: start,
+        };
 
   return { on, count, start, stop, isOn, action };
 }
