@@ -113,26 +113,27 @@ export const pauseSelf = (req: PauseSelfRequest) => api.post<PlayLimitsResponse>
 /** Deposits, deposits still being checked and withdrawals of this account. Also re-checks its pending deposits. */
 export const getMoney = (signal?: AbortSignal) => api.get<MoneyResponse>('/api/wallet/money', signal);
 
-/** Call right after the wallet sent the deposit transfer; `pending` = ask getMoney() again in a few seconds. */
-export const reportDeposit = (txHash: string) =>
-  api.post<DepositReportResponse>('/api/wallet/deposits', { txHash } satisfies DepositReportRequest);
+/** Call right after the wallet sent the deposit transfer on `chainId` (default the main network); `pending` = ask getMoney() again in a few seconds. */
+export const reportDeposit = (txHash: string, chainId?: number) =>
+  api.post<DepositReportResponse>('/api/wallet/deposits', { txHash, chainId } satisfies DepositReportRequest);
 
 /**
- * Pays `amount` (USDT, 2 decimals) of `token` to `toAddress` (the account's own wallet or a usable saved address;
- * wallet accounts may omit it = own wallet). 402 INSUFFICIENT_FUNDS, 400 LIMIT (also: deposits not played through yet).
+ * Pays `amount` (USDT, 2 decimals) of `token` on `chainId` (default the main network) to `toAddress` (the account's own
+ * wallet or a usable saved address of that network; wallet accounts may omit it = own wallet).
+ * 402 INSUFFICIENT_FUNDS, 400 LIMIT (also: deposits not played through yet).
  */
 export const requestWithdrawal = (req: WithdrawRequest) => api.post<WithdrawResponse>('/api/wallet/withdrawals', req);
 
 /** Only while the withdrawal is review or queued; the amount goes back to the balance. */
 export const cancelWithdrawal = (id: string) => api.post<WithdrawResponse>(`/api/wallet/withdrawals/${seg(id)}/cancel`);
 
-/** Saves a withdrawal address; it becomes usable after config.money.withdrawAddressDelayMinutes. */
+/** Saves a withdrawal address on req.chainId (default the main network); it becomes usable after config.money.withdrawAddressDelayMinutes. */
 export const addWithdrawAddress = (req: AddWithdrawAddressRequest) =>
   api.post<WithdrawAddressesResponse>('/api/wallet/withdraw-addresses', req);
 
-/** Removes a saved withdrawal address (not the signed-in wallet itself). */
-export const removeWithdrawAddress = (address: string) =>
-  api.post<WithdrawAddressesResponse>('/api/wallet/withdraw-addresses/remove', { address } satisfies RemoveWithdrawAddressRequest);
+/** Removes a saved withdrawal address of that network (not the signed-in wallet itself). */
+export const removeWithdrawAddress = (address: string, chainId?: number) =>
+  api.post<WithdrawAddressesResponse>('/api/wallet/withdraw-addresses/remove', { address, chainId } satisfies RemoveWithdrawAddressRequest);
 
 // ---------- operator ----------
 

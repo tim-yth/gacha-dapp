@@ -3,22 +3,22 @@
 //     404 while NOTIFY is off or the secret isn't set).
 //   - Only the owner (TELEGRAM_OWNER_ID) in their private chat with the bot is listened to; everything
 //     else gets an empty 200, so Telegram doesn't send it again.
-//   - Buttons approve:<id> / reject:<id> → approveWithdrawal / rejectWithdrawal, then the message is
-//     edited to show what happened (and loses its buttons).
-//   - /status: the numbers of GET /api/admin/money, short. /pending: withdrawals waiting for review,
-//     each with its buttons.
+//   - Buttons approve:<id> / reject:<id> → approveWithdrawal / rejectWithdrawal (on the withdrawal's
+//     network), then the message is edited to show what happened (and loses its buttons).
+//   - /status: the numbers of GET /api/admin/money, short, with the wallets on every network.
+//     /pending: withdrawals waiting for review, each with its network and buttons.
 // Telegram sends neither Origin nor Sec-Fetch-Site, so the cross-site write guard lets it through.
 import type { C } from '../env';
 import { fail, MSG } from '../errors';
-import { moneySettings } from '../money/config';
+import { moneySettings, networkSettings } from '../money/config';
 import type { MoneyCtx } from '../money/deposits';
-import { moneyReport } from '../money/report';
+import { moneyReport, onNetworkOf } from '../money/report';
 import type { WithdrawalRow } from '../money/withdrawals';
-import { approveWithdrawal, rejectWithdrawal } from '../money/withdrawals';
+import { approveWithdrawal, networkGone, rejectWithdrawal } from '../money/withdrawals';
 import { clientIp } from '../session';
 import { sha256Hex } from '../util';
 import { notifySettings } from './config';
-import { loadWithdrawal, netOf, playerTotals } from './data';
+import { loadWithdrawal, netById, netOf, playerTotals } from './data';
 import {
   alreadyHandled, esc, HELP_TEXT, MONEY_OFF, NONE_PENDING, RESULT_APPROVED, RESULT_REJECTED, reviewButtons, reviewText, statusText, withResult,
 } from './format';
@@ -84,8 +84,15 @@ async function audit(h: Hook, action: string, id: string): Promise<void> {
     .catch((e) => log('audit', e));
 }
 
+/** `m` on any network: the message names the withdrawal's own network and links to its explorer. */
 async function reviewMessage(m: MoneyCtx, w: WithdrawalRow): Promise<string> {
-  return reviewText(netOf(m.settings), w, await playerTotals(m.db, w.account_id, w.id));
+  return reviewText(netById(m.settings, w.chain_id), w, await playerTotals(m.db, w.account_id, w.id));
+}
+
+/** The money context on a withdrawal's network (the main one when that network was taken out). */
+function onWithdrawalNetwork(h: Hook, m: MoneyCtx, w: WithdrawalRow): MoneyCtx {
+  const s = networkSettings(m.settings, w.chain_id);
+  return s ? onNetworkOf(m, s, (n) => h.c.var.deps.chain(n)) : m;
 }
 
 /** ✅ / ❌ on a withdrawal message. */
@@ -96,8 +103,8 @@ async function onTap(h: Hook, q: TgCallbackQuery): Promise<void> {
   if (!tap || typeof messageId !== 'number') return void (await answer());
   if (!h.money) return void (await answer(MONEY_OFF));
   const [, action, id] = tap;
-  const m = h.money;
-  const before = await loadWithdrawal(m.db, id);
+  const before = await loadWithdrawal(h.money.db, id);
+  const m = before ? onWithdrawalNetwork(h, h.money, before) : h.money;
   let result: string;
   let toast: string;
   let text: string;
@@ -107,8 +114,11 @@ async function onTap(h: Hook, q: TgCallbackQuery): Promise<void> {
   } else {
     // What the message said (the reason is cleared on approval), then the outcome.
     text = await reviewMessage(m, before);
-    const ok = action === 'approve' ? await approveWithdrawal(m, id) : await rejectWithdrawal(m, id, '在 Telegram 拒絕');
-    if (ok) {
+    const gone = action === 'approve' && networkGone(h.money, before);
+    const ok = gone ? false : action === 'approve' ? await approveWithdrawal(m, id) : await rejectWithdrawal(m, id, '在 Telegram 拒絕');
+    if (gone) {
+      [result, toast] = ['這個網路已經停用，不能出款；請按 ❌ 拒絕，錢會退回玩家餘額', '這個網路已經停用'];
+    } else if (ok) {
       await audit(h, action === 'approve' ? 'withdrawal_approve' : 'withdrawal_reject', id);
       [result, toast] = action === 'approve' ? [RESULT_APPROVED, '已核准'] : [RESULT_REJECTED, '已拒絕'];
     } else {
@@ -149,7 +159,7 @@ async function onMessage(h: Hook, text: string): Promise<void> {
   if (command !== 'status' && command !== 'pending') return send(h, HELP_TEXT);
   if (!h.money) return send(h, MONEY_OFF);
   if (command === 'pending') return pending(h, h.money);
-  const report = await moneyReport(h.money, h.c.env.HOT_WALLET_ADDRESS);
+  const report = await moneyReport(h.money, h.c.env.HOT_WALLET_ADDRESS, (s) => h.c.var.deps.chain(s));
   return send(h, statusText(netOf(h.money.settings), h.money.now(), report));
 }
 

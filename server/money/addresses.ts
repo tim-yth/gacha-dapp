@@ -1,12 +1,14 @@
 // Per-account deposit addresses and the withdrawal address book.
 //
-// Deposit address: every account that may use money gets its own address on the chain
+// Deposit address: every account that may use money gets its own address on each network
 // (shared/deposit-address.ts), assigned the first time it is needed and stored in
 // deposit_addresses, so money sent there from anywhere — another wallet, an exchange — is
-// credited to that account (deposits.ts). Only when DEPOSIT_FACTORY and DEPOSIT_FORWARDER are set.
+// credited to that account (deposits.ts). Only where the network has a deposit factory and forwarder.
+// With the factory deployed at the same address everywhere, the address is the same on every EVM network.
 //
 // Withdrawal addresses: a wallet account can always withdraw to its own wallet. Any other
-// address (and every address of a Google account) has to be saved first, and can be used
+// address (and every address of a Google account) has to be saved first, per network (an
+// exchange's deposit address on one network may not take money on another), and can be used
 // only after WITHDRAW_ADDRESS_DELAY_MINUTES — so someone who got hold of a session can't add
 // their own address and take the money right away. The owner is told in Telegram (notify/jobs.ts).
 import { getAddress, isAddress } from 'viem';
@@ -16,6 +18,10 @@ import { fail } from '../errors';
 import type { MoneyAccount } from './config';
 import type { MoneyCtx } from './deposits';
 import { initPersonalCursors } from './deposits';
+import { verifyNetwork } from './verify';
+
+/** How long assigning an address waits for the scan cursors before answering anyway. */
+const CURSOR_WAIT_MS = 3_000;
 
 /** Saved withdrawal addresses per account (the own wallet doesn't count). */
 export const MAX_WITHDRAW_ADDRESSES = 10;
@@ -53,25 +59,59 @@ export async function ensureDepositAddress(m: MoneyCtx, accountId: string): Prom
     .prepare(`INSERT OR IGNORE INTO deposit_addresses (account_id, chain_id, address, salt, created_at) VALUES (?, ?, ?, ?, ?)`)
     .bind(accountId, s.chainId, address, depositSalt(accountId), m.now())
     .run();
-  // The scan must already be watching when the first money is sent; a chain hiccup here is fixed by the cron.
-  if (r.meta.changes === 1) await initPersonalCursors(m).catch((e) => console.error('[money] personal cursors', e));
+  // The scan must already be watching when the first money is sent; a slow node or a chain hiccup here
+  // is fixed by the cron (its cursor starts at the shared scan's), so the page doesn't wait long for it.
+  if (r.meta.changes === 1) {
+    const start = initPersonalCursors(m).catch((e) => console.error('[money] personal cursors', e));
+    await Promise.race([start, new Promise((resolve) => setTimeout(resolve, CURSOR_WAIT_MS))]);
+  }
   return address;
 }
 
-/** Is this one of our own addresses (shared deposit address, any personal deposit address,
- *  the hot wallet, a token or deposit contract)? Money must never be withdrawn to these. */
-export async function isOwnAddress(m: MoneyCtx, address: `0x${string}`, hotAddress?: string | null): Promise<boolean> {
+/** Accounts that have a deposit address on another network but not yet on this one get it here too
+ *  (cron, before scanning), so money sent on this network to an address the player saw elsewhere is
+ *  found from the first block — the address is the same on every network with the same contracts.
+ *  Returns how many were added. */
+export async function assignMissingAddresses(m: MoneyCtx, limit = 500): Promise<number> {
   const s = m.settings;
-  const a = address.toLowerCase();
-  const ours = [s.depositAddress, s.depositFactory, s.depositForwarder, hotAddress, m.chain.hotAddress(), ...s.tokens.map((t) => t.address)];
-  if (ours.some((x) => x && x.toLowerCase() === a)) return true;
-  return !!(await m.db.prepare(`SELECT 1 AS x FROM deposit_addresses WHERE chain_id = ? AND address = ?`).bind(s.chainId, getAddress(address)).first());
+  if (!s.depositFactory || !s.depositForwarder) return 0;
+  // Not while the factory doesn't compute the addresses we expect (verify.ts).
+  await verifyNetwork(m);
+  const { results } = await m.db
+    .prepare(
+      `SELECT DISTINCT d.account_id FROM deposit_addresses d
+       WHERE d.chain_id <> ? AND NOT EXISTS (SELECT 1 FROM deposit_addresses e WHERE e.account_id = d.account_id AND e.chain_id = ?)
+       LIMIT ?`,
+    )
+    .bind(s.chainId, s.chainId, limit)
+    .all<{ account_id: string }>();
+  if (results.length === 0) return 0;
+  const now = m.now();
+  const inserts = results.map(({ account_id }) =>
+    m.db
+      .prepare(`INSERT OR IGNORE INTO deposit_addresses (account_id, chain_id, address, salt, created_at) VALUES (?, ?, ?, ?, ?)`)
+      .bind(account_id, s.chainId, depositAddressFor(s.depositFactory!, s.depositForwarder!, account_id), depositSalt(account_id), now),
+  );
+  for (let i = 0; i < inserts.length; i += 50) await m.db.batch(inserts.slice(i, i + 50));
+  await initPersonalCursors(m);
+  return results.length;
 }
 
-/** A player-typed address, checksummed (400 when it isn't one). */
-export function parseAddress(raw: unknown): `0x${string}` {
+/** Is this one of our own addresses on any network (shared deposit address, any personal deposit
+ *  address, the hot wallet, a token or deposit contract)? Money must never be withdrawn to these:
+ *  EVM addresses are the same on every network, so one on another network counts too. */
+export async function isOwnAddress(m: MoneyCtx, address: `0x${string}`, hotAddress?: string | null): Promise<boolean> {
+  const a = address.toLowerCase();
+  const ours = [hotAddress, m.chain.hotAddress()];
+  for (const s of m.settings.networks) ours.push(s.depositAddress, s.depositFactory, s.depositForwarder, ...s.tokens.map((t) => t.address));
+  if (ours.some((x) => x && x.toLowerCase() === a)) return true;
+  return !!(await m.db.prepare(`SELECT 1 AS x FROM deposit_addresses WHERE address = ? LIMIT 1`).bind(getAddress(address)).first());
+}
+
+/** A player-typed address on this network, checksummed (400 when it isn't one). */
+export function parseAddress(m: MoneyCtx, raw: unknown): `0x${string}` {
   const a = typeof raw === 'string' ? raw.trim() : '';
-  if (!isAddress(a) || /^0x0{40}$/i.test(a)) fail(400, 'BAD_INPUT', '地址格式不正確，請確認是 0x 開頭的 BNB Smart Chain 地址。');
+  if (!isAddress(a) || /^0x0{40}$/i.test(a)) fail(400, 'BAD_INPUT', '地址格式不正確，請確認是 0x 開頭的 {chain} 地址。', undefined, { chain: m.settings.shortName });
   return getAddress(a);
 }
 
@@ -109,7 +149,7 @@ export async function addWithdrawAddress(
   m: MoneyCtx, account: AccountRef, rawAddress: unknown, rawLabel: unknown, hotAddress?: string | null,
 ): Promise<`0x${string}` | null> {
   const s = m.settings;
-  const address = parseAddress(rawAddress);
+  const address = parseAddress(m, rawAddress);
   if (isOwnWallet(account, address)) fail(400, 'BAD_INPUT', '這是你登入的錢包，不用另外新增，可以直接提領。');
   if (await isOwnAddress(m, address, hotAddress)) fail(400, 'BAD_INPUT', '這是 Voxa Bet 自己的地址，不能用來提領。');
   const existing = await m.db
@@ -142,7 +182,7 @@ export async function addWithdrawAddress(
 }
 
 export async function removeWithdrawAddress(m: MoneyCtx, account: AccountRef, rawAddress: unknown): Promise<`0x${string}`> {
-  const address = parseAddress(rawAddress);
+  const address = parseAddress(m, rawAddress);
   if (isOwnWallet(account, address)) fail(400, 'BAD_INPUT', '你登入的錢包不能移除。');
   const r = await m.db
     .prepare(`UPDATE withdraw_addresses SET removed_at = ? WHERE account_id = ? AND chain_id = ? AND address = ? AND removed_at IS NULL`)
@@ -159,7 +199,7 @@ export async function withdrawTarget(m: MoneyCtx, account: AccountRef, raw: unkn
     if (account.kind === 'wallet' && account.address) return getAddress(account.address);
     fail(400, 'BAD_INPUT', '請選擇要提領到哪個地址。');
   }
-  const address = parseAddress(raw);
+  const address = parseAddress(m, raw);
   if (isOwnWallet(account, address)) return address;
   const saved = await m.db
     .prepare(`SELECT * FROM withdraw_addresses WHERE account_id = ? AND chain_id = ? AND address = ? AND removed_at IS NULL`)

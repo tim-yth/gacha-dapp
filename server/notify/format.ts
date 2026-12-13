@@ -1,15 +1,24 @@
 // What the owner reads in Telegram (HTML): Traditional Chinese (Taiwan wording), short, amounts
 // like 「120.00 USDT」, addresses shortened and linked to the block explorer. Pure functions;
 // every value that comes from the database or the chain is escaped.
+import type { AdminChain, AdminMoneyResponse } from '../../shared/admin-types';
 import type { WithdrawalStatus } from '../../shared/api-types';
-import type { moneyReport } from '../money/report';
 import type { WithdrawalRow } from '../money/withdrawals';
 import type { Keyboard } from './telegram';
 
-/** Which network the messages are about. */
+/** Which network a message is about. */
 export interface Net {
+  chainId: number;
+  /** 「BNB Chain」「Polygon」. */
+  shortName: string;
   explorer: string;
+  /** The coin fees are paid in (BNB, POL, ETH; 18 decimals). */
+  nativeSymbol: string;
   testnet: boolean;
+}
+
+export function netOfChain(c: AdminChain): Net {
+  return { chainId: c.id, shortName: c.shortName, explorer: c.explorer, nativeSymbol: c.nativeSymbol, testnet: c.testnet };
 }
 
 export function esc(s: string): string {
@@ -76,6 +85,11 @@ function title(net: Net, text: string): string {
   return `<b>${text}</b>${net.testnet ? '（測試網）' : ''}`;
 }
 
+/** 「網路：Polygon」. */
+export function networkLine(net: Net): string {
+  return `網路：${esc(net.shortName)}`;
+}
+
 const count = (n: number) => group(String(n));
 
 // ---------- withdrawals ----------
@@ -102,6 +116,7 @@ export function reviewText(net: Net, w: WithdrawalRow, p: PlayerTotals): string 
   return [
     title(net, '提領等你核准'),
     `<b>${amount(w.amount_cents, w.token)}</b>`,
+    networkLine(net),
     p.ownWallet === 0 ? `提領到 ${addressLink(net, w.to_address)}（玩家自己新增的地址）` : `玩家錢包 ${addressLink(net, w.to_address)}`,
     `原因：${esc(w.reason ?? '需要人工確認')}`,
     `申請時間 ${taipeiTime(w.created_at)}`,
@@ -152,6 +167,7 @@ export function failedText(net: Net, w: WithdrawalRow): string {
   return [
     title(net, '提領失敗，已退回玩家餘額'),
     `${amount(w.amount_cents, w.token)} → ${addressLink(net, w.to_address)}`,
+    networkLine(net),
     `原因：${esc(w.reason ?? '出款沒有成功')}`,
     ...(w.tx_hash ? [txLink(net, w.tx_hash)] : []),
   ].join('\n');
@@ -161,6 +177,7 @@ export function stuckText(net: Net, w: WithdrawalRow, minutes: number): string {
   return [
     title(net, '提領卡住了，請看一下'),
     `${amount(w.amount_cents, w.token)} → ${addressLink(net, w.to_address)}`,
+    networkLine(net),
     `出款 ${count(minutes)} 分鐘了還沒完成`,
     ...(w.reason ? [`狀況：${esc(w.reason)}`] : []),
     ...(w.tx_hash ? [txLink(net, w.tx_hash)] : []),
@@ -181,6 +198,7 @@ export function unmatchedText(net: Net, d: UnmatchedDeposit): string {
   return [
     title(net, '收到不明來源的儲值'),
     `${amount(d.amount_cents, d.token)}，從 ${addressLink(net, d.from_address)}`,
+    networkLine(net),
     d.account_id ? '這是玩家帳號的儲值，但帳號不在可以儲值的名單（或金額低於最低儲值），所以沒有入帳。' : '這個地址不是任何玩家的錢包，所以沒有入帳。',
     '需要人工處理（退回或補登）。',
     txLink(net, d.tx_hash),
@@ -203,6 +221,7 @@ export function withdrawAddressText(net: Net, a: NewWithdrawAddress): string {
   return [
     title(net, '玩家新增了提領地址'),
     `地址 ${addressLink(net, a.address)}${a.label ? `（${esc(a.label)}）` : ''}`,
+    networkLine(net),
     `玩家 ${esc(a.display_name)}・${a.kind === 'wallet' && a.account_address ? `錢包 ${addressLink(net, a.account_address)}` : 'Google 帳號'}`,
     `${taipeiTime(a.active_at)} 起可以提領到這個地址。不是玩家本人加的話，請在這之前處理。`,
   ].join('\n');
@@ -215,15 +234,16 @@ export type Shortfall =
   | { kind: 'gas'; have: bigint; stopAt: bigint };
 
 export function shortText(net: Net, hot: string, items: Shortfall[]): string {
+  const fee = esc(net.nativeSymbol);
   const lines = items.map((s) =>
     s.kind === 'token'
       ? `・${s.symbol}：錢包有 ${units(s.have, s.decimals)}，等出款的要 ${units(s.need, s.decimals)}（差 ${units(s.need - s.have, s.decimals)} ${s.symbol}）`
-      : `・手續費 BNB 只剩 ${units(s.have, 18, 4)}（低於 ${units(s.stopAt, 18, 4)} 會停止出款）`,
+      : `・手續費 ${fee} 只剩 ${units(s.have, 18, 4)}（低於 ${units(s.stopAt, 18, 4)} 會停止出款）`,
   );
-  return [title(net, '出款錢包不夠付'), ...lines, `出款錢包 ${addressLink(net, hot)}`, '補足後會自動繼續出款。'].join('\n');
+  return [title(net, '出款錢包不夠付'), networkLine(net), ...lines, `出款錢包 ${addressLink(net, hot)}`, '補足後會自動繼續出款。'].join('\n');
 }
 
-/** The sweeper (server/money/sweeps.ts) stopped: not enough BNB for the fee. Wei as decimal strings; need '0' = unknown. */
+/** The sweeper (server/money/sweeps.ts) stopped: not enough of the network's coin for the fee. Base units as decimal strings; need '0' = unknown. */
 export interface SweeperGas {
   address: string;
   have: string;
@@ -234,22 +254,41 @@ export interface SweeperGas {
 
 export function sweeperGasText(net: Net, g: SweeperGas): string {
   const need = BigInt(g.need);
+  const fee = esc(net.nativeSymbol);
   return [
     title(net, '歸集錢包手續費不足'),
+    networkLine(net),
     need > 0n
-      ? `・手續費 BNB 只剩 ${units(BigInt(g.have), 18, 4)}，下一筆歸集要 ${units(need, 18, 4)}`
-      : `・手續費 BNB 只剩 ${units(BigInt(g.have), 18, 4)}，不夠付下一筆歸集`,
+      ? `・手續費 ${fee} 只剩 ${units(BigInt(g.have), 18, 4)}，下一筆歸集要 ${units(need, 18, 4)}`
+      : `・手續費 ${fee} 只剩 ${units(BigInt(g.have), 18, 4)}，不夠付下一筆歸集`,
     `・${count(g.waiting)} 個玩家儲值地址的錢還沒移到出款錢包（玩家餘額不受影響）`,
     `歸集錢包 ${addressLink(net, g.address)}`,
-    '補 BNB 後會自動繼續歸集。',
+    `補 ${fee} 後會自動繼續歸集。`,
   ].join('\n');
 }
 
-/** Balances as returned by moneyReport (formatUnits strings, BNB first): 「USDT 1,000.00、BNB 0.1234」. */
-export function balancesLine(b: Record<string, string>): string {
+/** Balances as returned by moneyReport (formatUnits strings), tokens first, then the network's coin
+ *  for fees (`native`): 「USDT 1,000.00、BNB 0.1234」. */
+export function balancesLine(b: Record<string, string>, native: string): string {
   if (b.error !== undefined) return '餘額暫時查不到';
-  const tokens = Object.entries(b).filter(([k]) => k !== 'BNB').map(([k, v]) => `${esc(k)} ${decimal(v, 2)}`);
-  return [...tokens, ...(b.BNB !== undefined ? [`BNB ${decimal(b.BNB, 4)}`] : [])].join('、');
+  const tokens = Object.entries(b).filter(([k]) => k !== native).map(([k, v]) => `${esc(k)} ${decimal(v, 2)}`);
+  return [...tokens, ...(b[native] !== undefined ? [`${esc(native)} ${decimal(b[native], 4)}`] : [])].join('、');
+}
+
+/** One wallet's balances on one network. */
+export interface NetBalances {
+  net: Net;
+  balances: Record<string, string>;
+}
+
+/** 「・出款錢包 0x…：USDT 1,000.00、BNB 0.1000」; with several networks the address once, then a line per
+ *  network (each linked to that network's explorer). */
+function walletLines(label: string, address: string, list: NetBalances[]): string[] {
+  if (list.length === 1) return [`・${label} ${addressLink(list[0].net, address)}：${balancesLine(list[0].balances, list[0].net.nativeSymbol)}`];
+  return [
+    `・${label} ${esc(shortAddress(address))}（每個網路都是這個地址）`,
+    ...list.map(({ net, balances: b }) => `　<a href="${esc(`${net.explorer}/address/${address}`)}">${esc(net.shortName)}</a>：${balancesLine(b, net.nativeSymbol)}`),
+  ];
 }
 
 // ---------- reports ----------
@@ -267,7 +306,8 @@ export interface DailyNumbers {
   review: number;
   /** What wallet and Google accounts hold now. */
   playerCents: number;
-  hot: { address: string; balances: Record<string, string> } | null;
+  /** The withdrawal wallet on every network (main first). */
+  hot: { address: string; networks: NetBalances[] } | null;
 }
 
 export function dailyText(net: Net, now: number, d: DailyNumbers): string {
@@ -281,28 +321,37 @@ export function dailyText(net: Net, now: number, d: DailyNumbers): string {
     '<b>現在</b>',
     `・待出款 ${amount(d.owedCents)}${d.review ? `（等你核准 ${count(d.review)} 筆）` : ''}`,
     `・玩家餘額合計 ${amount(d.playerCents)}`,
-    ...(d.hot ? [`・出款錢包 ${addressLink(net, d.hot.address)}：${balancesLine(d.hot.balances)}`] : []),
+    ...(d.hot && d.hot.networks.length ? walletLines('出款錢包', d.hot.address, d.hot.networks) : []),
   ].join('\n');
 }
 
-export type MoneyReport = Awaited<ReturnType<typeof moneyReport>>;
+export type MoneyReport = AdminMoneyResponse;
 
 const cents = (usdt: number) => Math.round(usdt * 100);
 
-/** /status: the numbers of GET /api/admin/money, short. */
+/** /status: the numbers of GET /api/admin/money, short; the wallets on every network (a heading per
+ *  network when there are several). */
 export function statusText(net: Net, now: number, r: MoneyReport): string {
   const review = r.waiting.filter((w) => w.status === 'review').length;
-  const hot = r.wallets.hot;
-  const dep = r.wallets.deposit;
+  const several = r.networks.length > 1;
+  const wallets = r.networks.flatMap(({ chain, wallets: { hot, deposit: dep } }) => {
+    const n = netOfChain(chain);
+    return [
+      ...(several ? [`<b>${esc(n.shortName)}</b>`] : []),
+      ...(hot ? [`・出款錢包 ${addressLink(n, hot.address)}：${balancesLine(hot.balances, n.nativeSymbol)}`] : []),
+      ...(!hot || hot.address.toLowerCase() !== dep.address.toLowerCase()
+        ? [`・儲值地址 ${addressLink(n, dep.address)}：${balancesLine(dep.balances, n.nativeSymbol)}`]
+        : []),
+    ];
+  });
   return [
     title(net, '現況'),
     `・玩家儲值合計 ${amount(cents(r.totals.deposited))}`,
     `・已出款合計 ${amount(cents(r.totals.withdrawn))}`,
     `・待出款 ${amount(cents(r.totals.owed))}（等你核准 ${review}、排隊 ${r.waiting.length - review}、出款中 ${r.inflight.length}）`,
     `・玩家餘額合計 ${amount(cents(r.totals.walletBalances))}`,
-    ...(hot ? [`・出款錢包 ${addressLink(net, hot.address)}：${balancesLine(hot.balances)}`] : []),
-    ...(!hot || hot.address.toLowerCase() !== dep.address.toLowerCase() ? [`・儲值地址 ${addressLink(net, dep.address)}：${balancesLine(dep.balances)}`] : []),
     ...(r.unmatchedDeposits.length ? [`・不明來源的儲值 ${r.unmatchedDeposits.length} 筆`] : []),
+    ...wallets,
     `（${taipeiTime(now)}）`,
   ].join('\n');
 }

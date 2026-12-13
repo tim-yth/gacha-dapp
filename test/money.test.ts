@@ -1,11 +1,8 @@
 // On-chain money end to end against a fake chain: deposits (reported and scanned, to the shared
 // address and to personal ones), withdrawals (limits, review, paying, refunds, retries, the
 // address book, the rollover), Google accounts, the cron lease, and the ledger.
-import { keccak256, toHex } from 'viem';
-import type { Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { ChainClient, TransferLog, TxReceipt } from '../server/money/chain';
 import type { GoogleJwk } from '../server/google';
 import { moneySettings } from '../server/money/config';
 import { depositAddressFor } from '../shared/deposit-address';
@@ -13,6 +10,7 @@ import { runMoneyJobs } from '../server/money/jobs';
 import { createHarness, expectLedgerConsistent, row } from './helpers';
 import type { Harness } from './helpers';
 import { TestClient } from './helpers';
+import { FakeChain } from './fake-chain';
 
 const DEP = '0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B' as const;
 const USDT = '0x1111111111111111111111111111111111111111' as const;
@@ -29,114 +27,6 @@ const bob = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca87
 const carol = privateKeyToAccount('0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6');
 /** A wallet with no history (daily limits and request windows start empty). */
 const fresh = () => privateKeyToAccount(generatePrivateKey());
-
-interface SignedTx { token: `0x${string}`; to: `0x${string}`; value: bigint; nonce: number; hash: Hex }
-
-class FakeChain implements ChainClient {
-  head = 1_000;
-  /** Each blockNumber() call moves the chain on by one block (time passes). */
-  autoAdvance = false;
-  receipts = new Map<string, TxReceipt>();
-  logs: TransferLog[] = [];
-  balances = new Map<string, bigint>();
-  native = new Map<string, bigint>();
-  minedNonce = 0;
-  signed = new Map<string, SignedTx>();
-  broadcasts: Hex[] = [];
-  /** Throw on the next n broadcasts (node down). */
-  failBroadcasts = 0;
-  /** Mine broadcasts right away; false = they sit in the mempool. */
-  mine = true;
-  /** Make the next mined withdrawal revert. */
-  revertNext = false;
-  hot: `0x${string}` | null = HOT;
-  private seq = 0;
-
-  key(token: string, owner: string) {
-    return `${token.toLowerCase()}:${owner.toLowerCase()}`;
-  }
-  give(token: `0x${string}`, owner: `0x${string}`, value: bigint) {
-    this.balances.set(this.key(token, owner), (this.balances.get(this.key(token, owner)) ?? 0n) + value);
-  }
-  advance(n: number) {
-    this.head += n;
-  }
-  /** A player's transfer, mined in the next block. */
-  transfer(token: `0x${string}`, from: `0x${string}`, to: `0x${string}`, value: bigint, status: 'success' | 'reverted' = 'success'): Hex {
-    const txHash = keccak256(toHex(`tx-${++this.seq}`));
-    const blockNumber = ++this.head;
-    const log: TransferLog = { token, from, to, value, txHash, logIndex: 0, blockNumber };
-    this.receipts.set(txHash, { status, blockNumber, transfers: status === 'success' ? [log] : [] });
-    if (status === 'success') this.logs.push(log);
-    return txHash;
-  }
-
-  async blockNumber() {
-    if (this.autoAdvance) this.head++;
-    return this.head;
-  }
-  async receipt(h: Hex) {
-    return this.receipts.get(h) ?? null;
-  }
-  async transfersTo(token: `0x${string}`, to: `0x${string}`, fromBlock: number, toBlock: number) {
-    return this.transfersToAny(token, [to], fromBlock, toBlock);
-  }
-  /** Calls to transfersToAny (how many addresses each). */
-  anyCalls: number[] = [];
-  async transfersToAny(token: `0x${string}`, to: `0x${string}`[], fromBlock: number, toBlock: number) {
-    this.anyCalls.push(to.length);
-    const want = new Set(to.map((a) => a.toLowerCase()));
-    return this.logs.filter((l) => l.token.toLowerCase() === token.toLowerCase() && want.has(l.to.toLowerCase()) && l.blockNumber >= fromBlock && l.blockNumber <= toBlock);
-  }
-  async tokenBalance(token: `0x${string}`, owner: `0x${string}`) {
-    return this.balances.get(this.key(token, owner)) ?? 0n;
-  }
-  async nativeBalance(owner: `0x${string}`) {
-    return this.native.get(owner.toLowerCase()) ?? 10n ** 17n;
-  }
-  hotAddress() {
-    return this.hot;
-  }
-  async nonce() {
-    return this.minedNonce;
-  }
-  async signTransfer(token: `0x${string}`, to: `0x${string}`, value: bigint, nonce: number) {
-    const hash = keccak256(toHex(`w-${token}-${to}-${value}-${nonce}`));
-    const raw = toHex(`raw:${hash}`) as Hex;
-    this.signed.set(raw, { token, to, value, nonce, hash });
-    return { raw, hash };
-  }
-  async broadcast(raw: Hex) {
-    if (this.failBroadcasts > 0) {
-      this.failBroadcasts--;
-      throw new Error('node unavailable');
-    }
-    this.broadcasts.push(raw);
-    if (this.mine) this.mineTx(raw);
-  }
-  mineTx(raw: Hex) {
-    const tx = this.signed.get(raw)!;
-    if (this.receipts.has(tx.hash) || tx.nonce !== this.minedNonce) return; // already mined / nonce gone
-    this.minedNonce++;
-    const blockNumber = ++this.head;
-    if (this.revertNext) {
-      this.revertNext = false;
-      this.receipts.set(tx.hash, { status: 'reverted', blockNumber, transfers: [] });
-      return;
-    }
-    const from = this.hot!;
-    if ((this.balances.get(this.key(tx.token, from)) ?? 0n) < tx.value) throw new Error('fake chain: hot wallet overdrawn');
-    this.give(tx.token, from, -tx.value);
-    this.give(tx.token, tx.to, tx.value);
-    const log: TransferLog = { token: tx.token, from, to: tx.to, value: tx.value, txHash: tx.hash, logIndex: 0, blockNumber };
-    this.receipts.set(tx.hash, { status: 'success', blockNumber, transfers: [log] });
-    this.logs.push(log);
-  }
-  /** Tokens that left the hot wallet. */
-  paidTo(owner: string) {
-    return this.logs.filter((l) => l.from === HOT && l.to.toLowerCase() === owner.toLowerCase()).reduce((s, l) => s + l.value, 0n);
-  }
-}
 
 let h: Harness;
 let chain: FakeChain;
@@ -230,6 +120,23 @@ describe('money config', () => {
       personalAddresses: true,
       withdrawAddressDelayMinutes: 10,
       rollover: 0,
+      networks: [
+        {
+          chainId: 97,
+          key: 'bsc',
+          family: 'evm',
+          chainName: 'BNB Smart Chain 測試網',
+          shortName: 'BNB Chain',
+          explorer: 'https://testnet.bscscan.com',
+          nativeSymbol: 'BNB',
+          nativeFaucetUrl: 'https://www.bnbchain.org/en/testnet-faucet',
+          depositAddress: DEP,
+          tokens: [{ symbol: 'USDT', address: USDT, decimals: 18 }, { symbol: 'USDC', address: USDC, decimals: 18 }],
+          confirmations: 3,
+          testTokens: true,
+          personalAddresses: true,
+        },
+      ],
     });
   });
 

@@ -1,9 +1,13 @@
 // 儲值／提領 shared pieces: the money data of the signed-in account (wallet or Google; GET /api/wallet/money),
+// the networks money runs on (choice remembered per sheet, logos, the 「網路」 picker),
 // the deposit flow (wallet → sent → confirmed) that keeps tracking after the sheet closes,
 // status wording, explorer links and the "sign in first" panel.
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
-import type { MoneyConfigDTO, MoneyResponse, MoneyTokenDTO, WithdrawalDTO, WithdrawalStatus } from '../../shared/api-types';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { ComponentType, ReactNode } from 'react';
+import { BaseCircle, BnbSmartChainCircle, EthereumCircle, PolygonCircle } from 'react-web3-icons/chain';
+import type {
+  MoneyConfigDTO, MoneyNetworkDTO, MoneyNetworkState, MoneyResponse, MoneyTokenDTO, WithdrawAddressDTO, WithdrawalDTO, WithdrawalStatus,
+} from '../../shared/api-types';
 import { accountStore, useAccount } from '../api/account';
 import { ApiFailure } from '../api/client';
 import { getMoney, reportDeposit } from '../api/endpoints';
@@ -11,6 +15,8 @@ import { ActivityIndicator, Button } from '../ui/Button';
 import { Badge } from '../ui/display';
 import { Icon } from '../ui/icons';
 import type { IconName } from '../ui/icons';
+import { List, Row, Section } from '../ui/List';
+import { Sheet } from '../ui/Sheet';
 import { showAlert, showBanner } from '../ui/feedback';
 import { bumpData, useResource } from '../lib/data';
 import { fmtMoney, intlLocale } from '../lib/format';
@@ -20,9 +26,6 @@ import { GoogleButton } from './GoogleButton';
 import { ensureChain, findProviderFor, isUserRejection, sendTokenTransfer, WalletIssue } from './wallets';
 import './money.css';
 import { t } from '../lib/i18n';
-
-/** Official page that gives out test BNB (the network fee on the test network). */
-export const TEST_BNB_URL = 'https://www.bnbchain.org/en/testnet-faucet';
 
 export function shortAddress(a: string): string {
   return a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
@@ -42,16 +45,164 @@ export async function copyText(text: string, title = t('地址已複製')): Prom
   showBanner({ title, subtitle: shortAddress(text), icon: 'copy' });
 }
 
-/** 「USDT」 or 「USDT、USDC」 */
-export function tokenNames(money: MoneyConfigDTO): string {
-  return money.tokens.map((t) => t.symbol).join(t('、'));
+/** 「USDT」 or 「USDT、USDC」 (one network's coins). */
+export function tokenNames(network: { tokens: MoneyTokenDTO[] }): string {
+  return network.tokens.map((t) => t.symbol).join(t('、'));
 }
 
-/** The chosen token (falls back to the first one when the list changed). */
-export function useTokenChoice(money: MoneyConfigDTO | null): [MoneyTokenDTO | null, (symbol: string) => void] {
+/** Every coin accepted on any network, each once: 「USDT、USDC」. */
+export function allTokenNames(money: MoneyConfigDTO): string {
+  return [...new Set(moneyNetworks(money).flatMap((n) => n.tokens.map((t) => t.symbol)))].join(t('、'));
+}
+
+/** The chosen token of a network (falls back to the first one when the list changed, e.g. another network). */
+export function useTokenChoice(network: { tokens: MoneyTokenDTO[] } | null): [MoneyTokenDTO | null, (symbol: string) => void] {
   const [symbol, setSymbol] = useState<string | null>(null);
-  const token = money ? (money.tokens.find((t) => t.symbol === symbol) ?? money.tokens[0] ?? null) : null;
+  const token = network ? (network.tokens.find((t) => t.symbol === symbol) ?? network.tokens[0] ?? null) : null;
   return [token, setSymbol];
+}
+
+// ---------- networks ----------
+
+/** Every network money runs on, the main one first (a config from before the list: the main network alone). */
+export function moneyNetworks(money: MoneyConfigDTO): MoneyNetworkDTO[] {
+  if (money.networks?.length) return money.networks;
+  return [{
+    chainId: money.chainId, key: 'bsc', family: 'evm', chainName: money.chainName, shortName: money.chainName, explorer: money.explorer,
+    nativeSymbol: 'BNB', nativeFaucetUrl: null, depositAddress: money.depositAddress, tokens: money.tokens, confirmations: money.confirmations,
+    testTokens: money.testTokens, personalAddresses: money.personalAddresses,
+  }];
+}
+
+/** The network with this chainId; the main network when it isn't (or no longer) set up. */
+export function networkOf(money: MoneyConfigDTO, chainId: number | null | undefined): MoneyNetworkDTO {
+  const list = moneyNetworks(money);
+  return list.find((n) => n.chainId === chainId) ?? list[0];
+}
+
+/** Which network a history item is on, for its subtitle: 「 · Polygon」 when there is more than one network, else nothing. */
+export function networkSuffix(money: MoneyConfigDTO, chainId: number | null | undefined): string {
+  return moneyNetworks(money).length > 1 ? ` · ${networkOf(money, chainId).shortName}` : '';
+}
+
+/** This account's own deposit address and saved withdrawal addresses on one network. */
+export function networkState(data: MoneyResponse | undefined, money: MoneyConfigDTO, chainId: number): MoneyNetworkState | null {
+  if (!data) return null;
+  const s = data.networks?.find((n) => n.chainId === chainId);
+  if (s) return s;
+  // An answer from before there were more networks: its top-level fields are the main network's.
+  return chainId === moneyNetworks(money)[0].chainId ? { chainId, depositAddress: data.depositAddress, withdrawAddresses: data.withdrawAddresses } : null;
+}
+
+/** The money data with a network's new address book (after adding or removing an address). */
+export function withAddresses(d: MoneyResponse, money: MoneyConfigDTO, chainId: number, addresses: WithdrawAddressDTO[]): MoneyResponse {
+  const main = chainId === moneyNetworks(money)[0].chainId;
+  return {
+    ...d,
+    withdrawAddresses: main ? addresses : d.withdrawAddresses,
+    networks: (d.networks ?? []).map((n) => (n.chainId === chainId ? { ...n, withdrawAddresses: addresses } : n)),
+  };
+}
+
+const NETWORK_KEY = { deposit: 'starbox.network.deposit', withdraw: 'starbox.network.withdraw' } as const;
+
+function savedNetwork(purpose: keyof typeof NETWORK_KEY): number | null {
+  try {
+    const n = Number(localStorage.getItem(NETWORK_KEY[purpose]));
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The network chosen in the deposit or withdrawal sheet (remembered; the main network until one is picked). */
+export function useNetworkChoice(money: MoneyConfigDTO | null, purpose: keyof typeof NETWORK_KEY, open: boolean): [MoneyNetworkDTO | null, (chainId: number) => void] {
+  const [chainId, setChainId] = useState<number | null>(() => savedNetwork(purpose));
+  // Another copy of the sheet may have changed it meanwhile.
+  useEffect(() => {
+    if (open) setChainId(savedNetwork(purpose));
+  }, [open, purpose]);
+  const choose = useCallback(
+    (id: number) => {
+      setChainId(id);
+      try {
+        localStorage.setItem(NETWORK_KEY[purpose], String(id));
+      } catch {
+        /* private mode: kept for this visit */
+      }
+    },
+    [purpose],
+  );
+  return [money ? networkOf(money, chainId) : null, choose];
+}
+
+type LogoProps = { size?: number | string; 'aria-hidden'?: boolean };
+const LOGOS: Record<string, ComponentType<LogoProps>> = {
+  bsc: BnbSmartChainCircle,
+  polygon: PolygonCircle,
+  base: BaseCircle,
+  ethereum: EthereumCircle,
+};
+
+/** The network's round logo (a globe for one without a logo). */
+export function NetworkLogo({ network, size = 30 }: { network: MoneyNetworkDTO; size?: number }) {
+  const Logo = LOGOS[network.key];
+  return (
+    <span className="money-net-logo" style={{ width: size, height: size }}>
+      {Logo ? <Logo size={size} aria-hidden /> : <Icon name="globe" size={Math.round(size * 0.62)} weight={2} />}
+    </span>
+  );
+}
+
+/**
+ * The 「網路」 section: the chosen network (logo, name, its coins); tapping it lists every network to
+ * pick from. Shown only when there is more than one network.
+ */
+export function NetworkPicker({ money, network, onChange, disabled, footer }: {
+  money: MoneyConfigDTO;
+  network: MoneyNetworkDTO;
+  onChange: (chainId: number) => void;
+  disabled?: boolean;
+  footer?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const list = moneyNetworks(money);
+  if (list.length < 2) return null;
+  return (
+    <>
+      <Section header={t('網路')} footer={footer}>
+        <Row
+          leading={<NetworkLogo network={network} />}
+          title={network.chainName}
+          subtitle={tokenNames(network)}
+          chevron={!disabled}
+          disabled={disabled}
+          onClick={disabled ? undefined : () => setOpen(true)}
+          ariaLabel={t('網路：{chainName}，點一下更換', { chainName: network.chainName })}
+        />
+      </Section>
+      <Sheet open={open} onClose={() => setOpen(false)} detents={['fit', 'large']} title={t('選擇網路')}>
+        <List>
+          <Section footer={t('不管用哪個網路，都是同一個 USDT 餘額，1:1 計算。')}>
+            {list.map((n) => (
+              <Row
+                key={n.chainId}
+                leading={<NetworkLogo network={n} />}
+                title={n.chainName}
+                subtitle={tokenNames(n)}
+                trailing={n.chainId === network.chainId ? <Icon name="checkmark" size={18} weight={2.6} className="money-pick" /> : null}
+                onClick={() => {
+                  haptic('selection');
+                  if (n.chainId !== network.chainId) onChange(n.chainId);
+                  setOpen(false);
+                }}
+              />
+            ))}
+          </Section>
+        </List>
+      </Sheet>
+    </>
+  );
 }
 
 // ---------- withdrawal wording ----------
@@ -87,7 +238,7 @@ async function loadMoney(signal: AbortSignal): Promise<MoneyResponse> {
     if (e instanceof ApiFailure && e.code === 'FORBIDDEN') {
       return {
         ok: true, allowed: false, balance: accountStore.getSnapshot().account?.balance ?? 0, deposits: [], pending: [], withdrawals: [],
-        depositAddress: null, withdrawAddresses: [], wagerDue: 0,
+        depositAddress: null, withdrawAddresses: [], wagerDue: 0, networks: [],
       };
     }
     throw e;
@@ -169,12 +320,14 @@ export type DepositStep = 'idle' | 'wallet' | 'confirm' | 'sent' | 'done' | 'hel
 export interface DepositFlow {
   step: DepositStep;
   accountId: string | null;
+  /** The network the deposit is sent on. */
+  chainId: number | null;
   hash: string | null;
   symbol: string;
   amount: number;
 }
 
-const IDLE: DepositFlow = { step: 'idle', accountId: null, hash: null, symbol: '', amount: 0 };
+const IDLE: DepositFlow = { step: 'idle', accountId: null, chainId: null, hash: null, symbol: '', amount: 0 };
 let flow: DepositFlow = IDLE;
 const flowListeners = new Set<() => void>();
 
@@ -221,7 +374,8 @@ export function abandonDeposit(): void {
 export interface DepositRequest {
   /** The signed-in wallet. */
   address: string;
-  money: MoneyConfigDTO;
+  /** The network to send on (the wallet is switched to it first). */
+  network: MoneyNetworkDTO;
   token: MoneyTokenDTO;
   amount: number;
   /** Where the coins go: the account's own deposit address when there is one, else the shared one. */
@@ -234,12 +388,13 @@ export async function startDeposit(req: DepositRequest): Promise<void> {
   if (accountId === null || (flow.accountId === accountId && depositAsking(flow.step))) return;
   const run = ++depositRun;
   const mine = () => run === depositRun;
-  const base = { accountId, hash: null, symbol: req.token.symbol, amount: req.amount };
+  const chainId = req.network.chainId;
+  const base = { accountId, chainId, hash: null, symbol: req.token.symbol, amount: req.amount };
   setFlow({ ...base, step: 'wallet' });
   try {
     const w = await findProviderFor(req.address);
-    await ensureChain(w.provider, req.money.chainId);
-    const hash = await sendTokenTransfer(w.provider, req.address, req.token, req.to, req.amount, () => {
+    await ensureChain(w.provider, chainId);
+    const hash = await sendTokenTransfer(w.provider, chainId, req.address, req.token, req.to, req.amount, () => {
       if (mine()) setFlow({ ...base, step: 'confirm' });
     });
     const sent: DepositFlow = { ...base, hash, step: 'sent' };
@@ -249,7 +404,7 @@ export async function startDeposit(req: DepositRequest): Promise<void> {
       void trackDeposit(sent);
     } else {
       // Sent after the player had already started another deposit: just tell the server.
-      void reportDeposit(hash).catch(() => {});
+      void reportDeposit(hash, chainId).catch(() => {});
     }
   } catch (e) {
     if (!mine()) return; // the player moved on; a late "declined" is not news
@@ -269,10 +424,12 @@ const total = (list: { amount: number }[]) => Math.round(list.reduce((s, d) => s
 
 function outcomeFromMoney(m: MoneyResponse, f: DepositFlow): Outcome {
   const hash = f.hash ?? '';
-  const pending = m.pending.find((p) => sameHash(p.txHash, hash));
+  // The same transaction id on another network is another transaction.
+  const here = (x: { txHash: string; chainId?: number }) => sameHash(x.txHash, hash) && (f.chainId === null || x.chainId === undefined || x.chainId === f.chainId);
+  const pending = m.pending.find(here);
   if (pending?.status === 'pending') return null;
   if (pending?.status === 'failed') return { step: 'failed', symbol: f.symbol, amount: f.amount };
-  const rows = m.deposits.filter((d) => sameHash(d.txHash, hash));
+  const rows = m.deposits.filter(here);
   const credited = rows.filter((d) => d.status === 'credited');
   if (credited.length) return { step: 'done', symbol: credited[0].token, amount: total(credited) };
   if (rows.length) return { step: 'held', symbol: rows[0].token, amount: total(rows) };
@@ -288,7 +445,7 @@ async function trackDeposit(f: DepositFlow): Promise<void> {
     let outcome: Outcome = null;
     if (report === 'todo') {
       try {
-        const r = await reportDeposit(f.hash ?? '');
+        const r = await reportDeposit(f.hash ?? '', f.chainId ?? undefined);
         report = 'done';
         if (r.status === 'failed') outcome = { step: 'failed', symbol: f.symbol, amount: f.amount };
         else if (r.status === 'done' && r.credited.length) outcome = { step: 'done', symbol: r.credited[0].token, amount: total(r.credited) };
@@ -346,7 +503,8 @@ function alertOk(title: string, message: string) {
 export interface WalletErrorContext {
   /** The signed-in wallet. */
   address: string;
-  money: MoneyConfigDTO;
+  /** The network the wallet was asked to use. */
+  network: MoneyNetworkDTO;
   symbol: string;
   /** No wallet here holds the address: show how to open Voxa Bet inside it. */
   onNoWallet: () => void;
@@ -362,7 +520,8 @@ export async function showWalletError(e: unknown, ctx: WalletErrorContext): Prom
   }
   const problem = e instanceof WalletIssue ? e.problem : /insufficient funds/i.test(String((e as Error | null)?.message ?? '')) ? 'no-fee' : null;
   haptic('error');
-  const chain = ctx.money.chainName;
+  const net = ctx.network;
+  const chain = net.chainName;
   switch (problem) {
     case 'no-wallet':
       ctx.onNoWallet();
@@ -378,7 +537,7 @@ export async function showWalletError(e: unknown, ctx: WalletErrorContext): Prom
       return;
     case 'low-balance': {
       const have = e instanceof WalletIssue ? (e.have ?? 0) : 0;
-      const tip = ctx.money.testTokens ? t('可以先用下方的「領取測試 {symbol}」領一些。', { symbol: ctx.symbol }) : t('請調整金額，或先把 {symbol} 轉進這個錢包。', { symbol: ctx.symbol });
+      const tip = net.testTokens ? t('可以先用下方的「領取測試 {symbol}」領一些。', { symbol: ctx.symbol }) : t('請調整金額，或先把 {symbol} 轉進這個錢包。', { symbol: ctx.symbol });
       await alertOk(t('錢包裡的 {symbol} 不夠', { symbol: ctx.symbol }), t('你的錢包目前有 {have} {symbol}。{tip}', { have: fmtMoney(have), symbol: ctx.symbol, tip }));
       return;
     }
@@ -390,20 +549,22 @@ export async function showWalletError(e: unknown, ctx: WalletErrorContext): Prom
       return;
     }
     case 'no-fee': {
-      const test = ctx.money.testTokens;
+      // The fee is paid in the network's own coin (BNB, POL, ETH); test networks give it out free.
+      const coin = net.nativeSymbol;
+      const faucet = net.testTokens ? net.nativeFaucetUrl : null;
       const go = await showAlert({
-        title: t('需要一點 BNB 付手續費'),
-        message: test
-          ? t('每次轉帳都要付一點手續費。測試網用的 BNB 可以到 BNB Chain 官方網站免費領取，領到後再試一次。')
-          : t('每次轉帳都要付一點手續費。請先在錢包裡準備少量 BNB，再試一次。'),
-        actions: test
+        title: t('需要一點 {coin} 付手續費', { coin }),
+        message: faucet
+          ? t('每次轉帳都要付一點手續費。{chainName}用的 {coin} 可以免費領取，領到後再試一次。', { chainName: chain, coin })
+          : t('每次轉帳都要付一點手續費。請先在錢包裡準備少量 {coin}，再試一次。', { coin }),
+        actions: faucet
           ? [
               { label: t('好'), value: false, tone: 'cancel' },
               { label: t('免費領取'), value: true, tone: 'primary' },
             ]
           : [{ label: t('好'), value: false, tone: 'primary' }],
       });
-      if (go) openExternal(TEST_BNB_URL);
+      if (go && faucet) openExternal(faucet);
       return;
     }
   }
@@ -435,7 +596,7 @@ export function MoneyHero({ icon, color, title, text, badge, children }: { icon:
 /** What to show instead of the form: sign in first, not allowed, loading, can't connect. */
 export function MoneyNotice({ state, purpose, onSignIn }: { state: MoneyState; purpose: 'deposit' | 'withdraw'; onSignIn: () => void }) {
   const verb = purpose === 'deposit' ? t('儲值') : t('提領');
-  const names = state.money ? tokenNames(state.money) : 'USDT';
+  const names = state.money ? allTokenNames(state.money) : 'USDT';
   switch (state.gate) {
     case 'guest':
       return (

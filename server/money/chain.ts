@@ -1,6 +1,6 @@
 // What the money code needs from the chain, behind an interface so tests can use a
 // fake chain. The real one talks JSON-RPC through viem.
-import { createPublicClient, encodeFunctionData, erc20Abi, getAddress, http, keccak256, parseEventLogs } from 'viem';
+import { createPublicClient, encodeFunctionData, erc20Abi, getAddress, http, keccak256, parseAbi, parseEventLogs } from 'viem';
 import type { Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import type { MoneySettings } from './config';
@@ -24,6 +24,12 @@ export interface TxReceipt {
 }
 
 export interface ChainClient {
+  /** The chain id the node reports (server/money/verify.ts). */
+  chainId(): Promise<number>;
+  /** decimals() of a token contract. */
+  tokenDecimals(token: `0x${string}`): Promise<number>;
+  /** StarBoxDepositFactory.addressOf(salt): the deposit address the factory would deploy. */
+  factoryAddressOf(factory: `0x${string}`, salt: Hex): Promise<`0x${string}`>;
   blockNumber(): Promise<number>;
   /** null while the transaction is unknown or not mined yet. */
   receipt(txHash: Hex): Promise<TxReceipt | null>;
@@ -43,7 +49,9 @@ export interface ChainClient {
   broadcast(raw: Hex): Promise<void>;
 }
 
-/** ERC-20 transfer gas is ~50k on BSC; the limit leaves room for tokens with hooks. */
+const addressOfAbi = parseAbi(['function addressOf(bytes32 salt) view returns (address)']);
+
+/** ERC-20 transfer gas is ~50k on BSC (~65k on chains with cold-storage pricing); the limit leaves room for tokens with hooks. */
 const TRANSFER_GAS = 100_000n;
 
 export function viemChain(s: MoneySettings, hotKey?: string): ChainClient {
@@ -52,7 +60,7 @@ export function viemChain(s: MoneySettings, hotKey?: string): ChainClient {
   const chain = {
     id: s.chainId,
     name: s.chainName,
-    nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 },
+    nativeCurrency: { name: s.nativeSymbol, symbol: s.nativeSymbol, decimals: 18 },
     rpcUrls: { default: { http: [s.rpcUrl] } },
   } as const;
 
@@ -67,6 +75,15 @@ export function viemChain(s: MoneySettings, hotKey?: string): ChainClient {
   });
 
   return {
+    async chainId() {
+      return client.getChainId();
+    },
+    async tokenDecimals(token) {
+      return Number(await client.readContract({ address: token, abi: erc20Abi, functionName: 'decimals' }));
+    },
+    async factoryAddressOf(factory, salt) {
+      return getAddress(await client.readContract({ address: factory, abi: addressOfAbi, functionName: 'addressOf', args: [salt] }));
+    },
     async blockNumber() {
       return Number(await client.getBlockNumber({ cacheTime: 0 }));
     },

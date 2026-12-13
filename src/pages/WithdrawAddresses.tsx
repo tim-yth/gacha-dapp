@@ -1,8 +1,9 @@
-// 提領 address book: where a withdrawal goes. A wallet account's own wallet is always first and usable
-// at once; saved addresses become usable config.money.withdrawAddressDelayMinutes after they were
-// added (so someone who got into the account can't add their own address and take the money at once).
+// 提領 address book of one network: where a withdrawal goes. A wallet account's own wallet is always
+// first and usable at once (on every network); saved addresses become usable
+// config.money.withdrawAddressDelayMinutes after they were added (so someone who got into the account
+// can't add their own address and take the money at once).
 import { useState } from 'react';
-import type { MoneyConfigDTO, WithdrawAddressDTO } from '../../shared/api-types';
+import type { MoneyConfigDTO, MoneyNetworkDTO, WithdrawAddressDTO } from '../../shared/api-types';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/icons';
@@ -34,9 +35,10 @@ export function addressName(a: WithdrawAddressDTO): string {
   return a.own ? t('我的錢包') : (a.label ?? shortAddress(a.address));
 }
 
-/** The 「提領到」 section: pick a usable address, see when new ones open, add or remove. */
-export function AddressPicker({ money, list, selected, now, busy, onSelect, onAdd, onRemove }: {
+/** The 「提領到」 section (the chosen network's addresses): pick a usable address, see when new ones open, add or remove. */
+export function AddressPicker({ money, network, list, selected, now, busy, onSelect, onAdd, onRemove }: {
   money: MoneyConfigDTO;
+  network: MoneyNetworkDTO;
   list: WithdrawAddressDTO[];
   selected: string | null;
   now: number;
@@ -65,7 +67,7 @@ export function AddressPicker({ money, list, selected, now, busy, onSelect, onAd
       footer={
         list.length === 0
           ? t('先新增你自己的錢包或交易所的收款地址。為了保護你的資產，新地址要等 {delay}後才能使用。', { delay })
-          : t('新增的地址要等 {delay}後才能使用。只能填 {chainName}上的地址。', { delay, chainName: money.chainName })
+          : t('新增的地址要等 {delay}後才能使用。只能填 {chainName}上的地址。', { delay, chainName: network.chainName })
       }
     >
       {sorted.map((a) => {
@@ -75,7 +77,7 @@ export function AddressPicker({ money, list, selected, now, busy, onSelect, onAd
         const sub = open
           ? a.own || a.label
             ? shortAddress(a.address)
-            : money.chainName
+            : network.chainName
           : t('{time} 後可以使用', { time: fmtCountdown(a.activeAt - now) });
         return (
           <Row
@@ -107,10 +109,11 @@ export function AddressPicker({ money, list, selected, now, busy, onSelect, onAd
   );
 }
 
-/** Address + optional name; confirms how long the wait is and that only this network works. */
-export function AddAddressSheet({ open, money, onClose, onSubmit }: {
+/** Address + optional name on the chosen network; confirms how long the wait is and that only this network works. */
+export function AddAddressSheet({ open, money, network, onClose, onSubmit }: {
   open: boolean;
   money: MoneyConfigDTO;
+  network: MoneyNetworkDTO;
   onClose: () => void;
   /** Resolves true when it was saved. */
   onSubmit: (address: string, label: string) => Promise<boolean>;
@@ -138,7 +141,7 @@ export function AddAddressSheet({ open, money, onClose, onSubmit }: {
       message: (
         <>
           <div className="money-alert-addr t-mono">{groupedAddress(clean)}</div>
-          {t('只能填 {chainName}上的地址，填錯網路會收不到錢。為了保護你的資產，新地址要等 {delay}後才能使用。', { chainName: money.chainName, delay })}
+          {t('只能填 {chainName}上的地址，填錯網路會收不到錢。為了保護你的資產，新地址要等 {delay}後才能使用。', { chainName: network.chainName, delay })}
         </>
       ),
       actions: [
@@ -178,7 +181,7 @@ export function AddAddressSheet({ open, money, onClose, onSubmit }: {
               ? <span style={{ color: 'var(--loss)' }}>{t('地址的格式不對，請確認是 0x 開頭、共 42 個字元。')}</span>
               : typo === clean
                 ? <span style={{ color: 'var(--loss)' }}>{t('這個地址有打錯的地方。請從錢包或交易所直接複製貼上，不要手動輸入。')}</span>
-                : t('貼上你自己的錢包或交易所的 {chainName} 收款地址（0x 開頭）。', { chainName: money.chainName })
+                : t('貼上你自己的錢包或交易所的 {chainName} 收款地址（0x 開頭）。', { chainName: network.chainName })
           }
         >
           <div className="money-pad">

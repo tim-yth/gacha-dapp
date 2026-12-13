@@ -49,7 +49,13 @@ export function useResource<T>(key: string | null, fetcher: (signal: AbortSignal
   const { account, status } = useAccount();
   const ver = useDataVersion();
   const fullKey = key && account ? `${account.id}|${key}` : null;
-  const [data, setData] = useState<T | undefined>(() => (fullKey ? (cache.get(fullKey) as T | undefined) : undefined));
+  // The data remembers whose it is: right after switching accounts (or keys) the previous one's
+  // must not show (e.g. another account's deposit address) while the new one loads.
+  const [held, setHeld] = useState<{ key: string | null; value: T | undefined }>(() => ({
+    key: fullKey,
+    value: fullKey ? (cache.get(fullKey) as T | undefined) : undefined,
+  }));
+  const data = held.key === fullKey ? held.value : fullKey ? (cache.get(fullKey) as T | undefined) : undefined;
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [tick, setTick] = useState(0);
@@ -58,18 +64,18 @@ export function useResource<T>(key: string | null, fetcher: (signal: AbortSignal
 
   useEffect(() => {
     if (!fullKey) {
-      setData(undefined);
+      setHeld({ key: null, value: undefined });
       return;
     }
     const cached = cache.get(fullKey) as T | undefined;
-    if (cached !== undefined) setData(cached);
+    if (cached !== undefined) setHeld({ key: fullKey, value: cached });
     const ctl = new AbortController();
     setLoading(true);
     fetcherRef
       .current(ctl.signal)
       .then((d) => {
         cache.set(fullKey, d);
-        setData(d);
+        setHeld({ key: fullKey, value: d });
         setError(null);
       })
       .catch((e) => {
@@ -85,10 +91,10 @@ export function useResource<T>(key: string | null, fetcher: (signal: AbortSignal
   const reload = useCallback(() => setTick((x) => x + 1), []);
   const mutate = useCallback(
     (fn: (d: T | undefined) => T | undefined) => {
-      setData((d) => {
-        const next = fn(d);
+      setHeld((h) => {
+        const next = fn(h.key === fullKey ? h.value : fullKey ? (cache.get(fullKey) as T | undefined) : undefined);
         if (fullKey) cache.set(fullKey, next);
-        return next;
+        return { key: fullKey, value: next };
       });
     },
     [fullKey],

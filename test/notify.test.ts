@@ -1,13 +1,14 @@
 // Telegram notifications and one-tap approval, against a fake chain and a fake Telegram:
 // review withdrawals told once with buttons (and retried when Telegram fails), approve/reject
 // from the owner's taps, wrong secrets and strangers ignored, the cross-site guard, /status and
-// /pending, throttled hot-wallet alerts, failed / stuck / unmatched reports, the daily summary.
+// /pending, throttled hot-wallet alerts, failed / stuck / unmatched reports, the daily summary;
+// with a second network (Polygon Amoy): its own explorer, fee coin, alerts and /status section.
 import { keccak256, toHex } from 'viem';
 import type { Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ChainClient, TransferLog, TxReceipt } from '../server/money/chain';
-import { amount, decimal, taipeiTime, units } from '../server/notify/format';
+import { amount, dailyText, decimal, taipeiTime, units } from '../server/notify/format';
 import { runNotifyJobs } from '../server/notify/jobs';
 import type { Keyboard, TelegramClient } from '../server/notify/telegram';
 import { telegramClient, TelegramError } from '../server/notify/telegram';
@@ -48,6 +49,17 @@ class FakeChain implements ChainClient {
     const log: TransferLog = { token, from, to, value, txHash, logIndex: 0, blockNumber };
     this.receipts.set(txHash, { status: 'success', blockNumber, transfers: [log] });
     return txHash;
+  }
+  /** The network this fake is (the money code checks the node, the token decimals and the factory first). */
+  id = 97;
+  async chainId() {
+    return this.id;
+  }
+  async tokenDecimals() {
+    return 18;
+  }
+  async factoryAddressOf(): Promise<`0x${string}`> {
+    throw new Error('no deposit factory in these tests');
   }
   async blockNumber() {
     return this.head;
@@ -521,5 +533,165 @@ describe('withdrawal addresses', () => {
     h.clock.now += MIN;
     await notify();
     expect(tg.since(mark, '玩家新增了提領地址')).toEqual([]);
+  });
+});
+
+describe('several networks', () => {
+  const AMOY_USDT = '0x4444444444444444444444444444444444444444' as const;
+  const DEST = '0x8888888888888888888888888888888888888888' as const;
+  const AMOY = 'https://amoy.polygonscan.com';
+  const BSC = 'https://testnet.bscscan.com';
+
+  /** A chain whose node can go down. */
+  class FlakyChain extends FakeChain {
+    down = false;
+    async tokenBalance(token: `0x${string}`, owner: `0x${string}`) {
+      if (this.down) throw new Error('amoy node down');
+      return super.tokenBalance(token, owner);
+    }
+    async nativeBalance(owner: `0x${string}`) {
+      if (this.down) throw new Error('amoy node down');
+      return super.nativeBalance(owner);
+    }
+  }
+
+  let h2: Harness;
+  let bsc: FakeChain;
+  let amoy: FlakyChain;
+  let tg2: FakeTelegram;
+  let accountId: string;
+  const ENV2 = { ...ENV, MONEY_CHAINS: JSON.stringify([{ chainId: 80002, tokens: [{ symbol: 'USDT', address: AMOY_USDT, decimals: 6 }] }]) };
+  const chainFor = (s: { chainId: number }) => (s.chainId === 80002 ? amoy : bsc);
+  const notify2 = () =>
+    runNotifyJobs({ ...h2.env, HOT_WALLET_KEY: 'unused-by-fake' }, { now: () => h2.clock.now, chain: chainFor, telegram: () => tg2 });
+  const hook2 = (update: unknown) => h2.client().post('/api/telegram/webhook', update, { 'x-telegram-bot-api-secret-token': SECRET });
+  const state = async (key: string) => (await row(h2.db, `SELECT at FROM notify_state WHERE key = ?`, key))?.at ?? null;
+
+  beforeAll(async () => {
+    bsc = new FakeChain();
+    amoy = new FlakyChain();
+    tg2 = new FakeTelegram();
+    h2 = await createHarness({ env: ENV2, deps: { chain: chainFor, telegram: () => tg2 } });
+    bsc.setBalance(USDT, HOT, 1_000n * U);
+    amoy.setBalance(AMOY_USDT, HOT, 20_000_000n); // 20 USDT (6 decimals)
+    amoy.native.set(HOT.toLowerCase(), 10n ** 16n); // 0.01 POL: under 4 × 0.02, the fee needed to keep paying
+    accountId = (await h2.client().boot()).id;
+  });
+  afterAll(async () => {
+    await h2.dispose();
+  });
+  afterEach(() => {
+    expect(tg2.badHtml).toEqual([]);
+  });
+
+  it('a review withdrawal on Polygon names Polygon and links there; the hot wallet is checked on Polygon with POL for fees', async () => {
+    const now = h2.clock.now;
+    await h2.db
+      .prepare(
+        `INSERT INTO withdrawals (id, account_id, chain_id, token, token_address, to_address, amount_cents, amount_raw, status, reason, created_at, updated_at)
+         VALUES ('wamoy1', ?, 80002, 'USDT', ?, ?, 6000, '60000000', 'review', '超過自動出款金額', ?, ?)`,
+      )
+      .bind(accountId, AMOY_USDT, DEST, now, now)
+      .run();
+    expect(await notify2()).toMatchObject({ ran: true });
+    const review = tg2.since(0, '提領等你核准');
+    expect(review).toHaveLength(1);
+    for (const part of ['<b>60.00 USDT</b>', '網路：Polygon', `<a href="${AMOY}/address/${DEST}">${short(DEST)}</a>`]) expect(review[0].text).toContain(part);
+    expect(review[0].text).not.toContain(BSC);
+
+    const short_ = tg2.since(0, '出款錢包不夠付');
+    expect(short_).toHaveLength(1); // BNB Chain has enough
+    for (const part of [
+      '網路：Polygon',
+      '・USDT：錢包有 20.00，等出款的要 60.00（差 40.00 USDT）',
+      '・手續費 POL 只剩 0.0100（低於 0.0200 會停止出款）',
+      `出款錢包 <a href="${AMOY}/address/${HOT}">`,
+    ]) expect(short_[0].text).toContain(part);
+    expect(short_[0].text).not.toContain('BNB');
+    // Polygon's alerts are remembered apart from BNB Chain's (whose keys stay 'low:BNB', 'low:USDT').
+    expect(await state('low:POL:80002')).toBe(h2.clock.now);
+    expect(await state('low:USDT:80002')).toBe(h2.clock.now);
+    expect(await state('low:BNB')).toBeNull();
+    expect(await state('low:USDT')).toBeNull();
+
+    // Approved with a tap: the edited message still names Polygon.
+    await hook2(tap('approve:wamoy1', review[0].id));
+    expect((await row(h2.db, `SELECT status FROM withdrawals WHERE id = 'wamoy1'`)).status).toBe('queued');
+    expect(tg2.edits.at(-1)!.text).toContain('網路：Polygon');
+    expect(tg2.edits.at(-1)!.text.endsWith('<b>已核准，下一分鐘出款</b>')).toBe(true);
+  });
+
+  it('unknown deposits and new withdrawal addresses on Polygon link to Polygon; /status shows every network', async () => {
+    const now = h2.clock.now;
+    const tx = keccak256(toHex('amoy-stranger'));
+    await h2.db
+      .prepare(
+        `INSERT INTO deposits (id, account_id, chain_id, token, token_address, from_address, tx_hash, log_index, block_number, amount_raw,
+           amount_cents, status, created_at) VALUES ('d-amoy', NULL, 80002, 'USDT', ?, ?, ?, 0, 1, '25000000', 2500, 'unmatched', ?)`,
+      )
+      .bind(AMOY_USDT, '0x5555555555555555555555555555555555555555', tx, now)
+      .run();
+    await h2.db
+      .prepare(
+        `INSERT INTO withdraw_addresses (account_id, chain_id, address, label, created_at, active_at) VALUES (?, 80002, ?, NULL, ?, ?)`,
+      )
+      .bind(accountId, DEST, now, now + 10 * MIN)
+      .run();
+    const mark = tg2.sent.length;
+    await notify2();
+    const [unknown] = tg2.since(mark, '收到不明來源的儲值');
+    expect(unknown.text).toContain('網路：Polygon');
+    expect(unknown.text).toContain(`<a href="${AMOY}/tx/${tx}">查看交易</a>`);
+    const [added] = tg2.since(mark, '玩家新增了提領地址');
+    expect(added.text).toContain(`地址 <a href="${AMOY}/address/${DEST}">`);
+    expect(added.text).toContain('網路：Polygon');
+
+    const before = tg2.sent.length;
+    await hook2(command('/status'));
+    const [status] = tg2.since(before);
+    expect(status.text).toContain('<b>BNB Chain</b>\n・出款錢包');
+    expect(status.text).toContain(`・出款錢包 <a href="${BSC}/address/${HOT}">${short(HOT)}</a>：USDT 1,000.00、BNB 0.1000`);
+    expect(status.text).toContain(`<b>Polygon</b>\n・出款錢包 <a href="${AMOY}/address/${HOT}">${short(HOT)}</a>：USDT 20.00、POL 0.0100`);
+  });
+
+  it('a network whose node is down does not hold up the others', async () => {
+    amoy.down = true;
+    bsc.native.set(HOT.toLowerCase(), 10n ** 15n); // 0.001 BNB
+    h2.clock.now += 7 * HOUR;
+    const mark = tg2.sent.length;
+    const run = await notify2();
+    expect(run.error).toContain('80002');
+    expect(run.error).toContain('amoy node down');
+    const alerts = tg2.since(mark, '出款錢包不夠付');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].text).toContain('網路：BNB Chain');
+    expect(alerts[0].text).toContain('・手續費 BNB 只剩 0.0010（低於 0.0005 會停止出款）');
+    expect(alerts[0].text).toContain(`<a href="${BSC}/address/${HOT}">`);
+    expect(await state('low:BNB')).toBe(h2.clock.now);
+
+    const before = tg2.sent.length;
+    await hook2(command('/status'));
+    const [status] = tg2.since(before);
+    expect(status.text).toContain('：USDT 1,000.00、BNB 0.0010');
+    expect(status.text).toContain(`<b>Polygon</b>\n・出款錢包 <a href="${AMOY}/address/${HOT}">${short(HOT)}</a>：餘額暫時查不到`);
+    amoy.down = false;
+    bsc.native.delete(HOT.toLowerCase());
+  });
+
+  it('the daily summary lists the withdrawal wallet on every network', () => {
+    const net = (chainId: number, shortName: string, explorer: string, nativeSymbol: string) => ({ chainId, shortName, explorer, nativeSymbol, testnet: true });
+    const text = dailyText(net(97, 'BNB Chain', BSC, 'BNB'), Date.UTC(2026, 11, 13, 1), {
+      deposits: 1, depositCents: 1_000, paid: 0, paidCents: 0, failed: 0, unmatched: 0, owedCents: 0, review: 0, playerCents: 1_000,
+      hot: {
+        address: HOT,
+        networks: [
+          { net: net(97, 'BNB Chain', BSC, 'BNB'), balances: { BNB: '0.1', USDT: '1000' } },
+          { net: net(80002, 'Polygon', AMOY, 'POL'), balances: { POL: '0.5', USDT: '20' } },
+        ],
+      },
+    });
+    expect(text).toContain(`・出款錢包 ${short(HOT)}（每個網路都是這個地址）`);
+    expect(text).toContain(`　<a href="${BSC}/address/${HOT}">BNB Chain</a>：USDT 1,000.00、BNB 0.1000`);
+    expect(text).toContain(`　<a href="${AMOY}/address/${HOT}">Polygon</a>：USDT 20.00、POL 0.5000`);
   });
 });

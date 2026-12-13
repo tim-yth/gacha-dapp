@@ -72,7 +72,38 @@ export interface MoneyTokenDTO {
   decimals: number;
 }
 
+/** How a network's addresses and transactions look ('evm': 0x… addresses, the only kind so far). */
+export type MoneyFamily = 'evm';
+
+/** One network that deposits and withdrawals can use. Every token on every network counts 1:1 toward the one USDT balance. */
+export interface MoneyNetworkDTO {
+  chainId: number;
+  /** Stable short id, e.g. 'bsc', 'polygon', 'base', 'ethereum'. */
+  key: string;
+  family: MoneyFamily;
+  /** e.g. 「BNB Smart Chain 測試網」 (in the player's language). */
+  chainName: string;
+  /** For pickers, e.g. 「BNB Chain」「Polygon」. */
+  shortName: string;
+  /** Block explorer (append /tx/<hash> or /address/<address>). */
+  explorer: string;
+  /** The coin network fees are paid in: BNB, POL, ETH. */
+  nativeSymbol: string;
+  /** Where test coins for the fee are given out (test networks), else null. */
+  nativeFaucetUrl: string | null;
+  /** Shared deposit address (a transfer from your signed-in wallet); null = only personal addresses on this network. */
+  depositAddress: string | null;
+  tokens: MoneyTokenDTO[];
+  /** Blocks to wait before a deposit counts. */
+  confirmations: number;
+  /** Test network: each token has a public faucet() that mints test coins to the caller (needs a little of nativeSymbol for the fee). */
+  testTokens: boolean;
+  /** Every account has its own deposit address here (MoneyResponse.networks[].depositAddress). */
+  personalAddresses: boolean;
+}
+
 export interface MoneyConfigDTO {
+  /** chainId … personalAddresses below describe the main network (networks[0]); networks lists them all. */
   chainId: number;
   chainName: string;
   /** Block explorer, e.g. https://testnet.bscscan.com (append /tx/<hash>). */
@@ -95,6 +126,8 @@ export interface MoneyConfigDTO {
   withdrawAddressDelayMinutes: number;
   /** Deposits must be staked this many times before they can be withdrawn (0 = no requirement). */
   rollover: number;
+  /** Every network, the main one first. The limits above (min, auto, daily, delay, rollover) count across all of them. */
+  networks: MoneyNetworkDTO[];
 }
 
 export interface StatsDTO {
@@ -330,6 +363,8 @@ export interface FaucetResponse { ok: true; balance: number; nextClaimAt: number
 
 export interface DepositDTO {
   id: string;
+  /** The network it arrived on (config.money.networks). */
+  chainId: number;
   token: string;
   amount: number;
   txHash: string;
@@ -340,6 +375,7 @@ export interface DepositDTO {
 
 /** A deposit transaction the app reported, still being checked. */
 export interface PendingDepositDTO {
+  chainId: number;
   txHash: string;
   status: 'pending' | 'failed';
   createdAt: number;
@@ -350,6 +386,8 @@ export type WithdrawalStatus = 'review' | 'queued' | 'signed' | 'sent' | 'done' 
 
 export interface WithdrawalDTO {
   id: string;
+  /** The network it is paid on. */
+  chainId: number;
   token: string;
   amount: number;
   /** Where it is paid: the account's own wallet or a saved withdrawal address. */
@@ -369,12 +407,21 @@ export interface MoneyResponse {
   deposits: DepositDTO[];
   pending: PendingDepositDTO[];
   withdrawals: WithdrawalDTO[];
-  /** This account's own deposit address (config.money.personalAddresses), else null. */
+  /** This account's own deposit address on the main network (config.money.personalAddresses), else null. */
   depositAddress: string | null;
-  /** Saved withdrawal addresses (a wallet account's own wallet is always first and usable at once). */
+  /** Saved withdrawal addresses on the main network (a wallet account's own wallet is always first and usable at once). */
   withdrawAddresses: WithdrawAddressDTO[];
   /** Still to stake before the balance can be withdrawn (deposits are played through config.money.rollover times). */
   wagerDue: number;
+  /** The same two for every network (config.money.networks order). Deposits, pending and withdrawals above cover every network. */
+  networks: MoneyNetworkState[];
+}
+
+export interface MoneyNetworkState {
+  chainId: number;
+  /** This account's own deposit address on this network (networks[].personalAddresses), else null. */
+  depositAddress: string | null;
+  withdrawAddresses: WithdrawAddressDTO[];
 }
 
 export interface WithdrawAddressDTO {
@@ -387,14 +434,14 @@ export interface WithdrawAddressDTO {
   own: boolean;
 }
 
-/** POST /api/wallet/withdraw-addresses → { ok, addresses } */
-export interface AddWithdrawAddressRequest { address: string; label?: string }
+/** POST /api/wallet/withdraw-addresses → { ok, addresses } (the address book of that network). chainId defaults to the main network. */
+export interface AddWithdrawAddressRequest { address: string; label?: string; chainId?: number }
 /** POST /api/wallet/withdraw-addresses/remove → { ok, addresses } */
-export interface RemoveWithdrawAddressRequest { address: string }
-export interface WithdrawAddressesResponse { ok: true; addresses: WithdrawAddressDTO[] }
+export interface RemoveWithdrawAddressRequest { address: string; chainId?: number }
+export interface WithdrawAddressesResponse { ok: true; chainId: number; addresses: WithdrawAddressDTO[] }
 
-/** POST /api/wallet/deposits — right after the wallet broadcast the transfer. */
-export interface DepositReportRequest { txHash: string }
+/** POST /api/wallet/deposits — right after the wallet broadcast the transfer (on chainId, default the main network). */
+export interface DepositReportRequest { txHash: string; chainId?: number }
 export interface DepositReportResponse {
   ok: true;
   /** pending: not confirmed yet (ask GET /api/wallet/money again in a few seconds). */
@@ -406,6 +453,8 @@ export interface DepositReportResponse {
 
 /** POST /api/wallet/withdrawals */
 export interface WithdrawRequest {
+  /** The network to be paid on (default the main network); token is one of that network's symbols. */
+  chainId?: number;
   token: string;
   amount: number;
   /** A usable saved withdrawal address; default the account's own wallet (wallet accounts). */

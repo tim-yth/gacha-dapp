@@ -328,10 +328,16 @@ describe('sweeping deposit addresses', () => {
   });
 
   it('formats the low-fee message', () => {
-    const text = sweeperGasText({ chainId: 97, testnet: true, explorer: 'https://testnet.bscscan.com' } as never, {
+    const net = { chainId: 97, shortName: 'BNB Chain', explorer: 'https://testnet.bscscan.com', nativeSymbol: 'BNB', testnet: true };
+    const text = sweeperGasText(net, {
       address: SWEEPER, have: '1000', need: '0', waiting: 3,
     });
     expect(text).toContain('不夠付下一筆歸集');
     expect(text).toContain('3 個玩家儲值地址');
+    expect(text).toContain('網路：BNB Chain');
+    expect(text).toContain('補 BNB 後會自動繼續歸集。');
+    expect(sweeperGasText({ ...net, chainId: 80002, shortName: 'Polygon', explorer: 'https://amoy.polygonscan.com', nativeSymbol: 'POL' }, {
+      address: SWEEPER, have: '1000', need: '5000000000000000', waiting: 1,
+    })).toContain('・手續費 POL 只剩 0.0000，下一筆歸集要 0.0050');
   });
 });

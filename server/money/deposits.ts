@@ -17,6 +17,7 @@ import { newId, usdt } from '../util';
 import type { ChainClient, TransferLog } from './chain';
 import type { MoneySettings } from './config';
 import { moneyAllowed, rawToCents, tokenByAddress } from './config';
+import { verifyNetwork } from './verify';
 
 /** What the money code runs with (an API request or the cron worker). */
 export interface MoneyCtx {
@@ -37,6 +38,7 @@ const PERSONAL_BATCH = 200;
 export interface DepositRow {
   id: string;
   account_id: string | null;
+  chain_id: number;
   token: string;
   amount_cents: number;
   tx_hash: string;
@@ -45,7 +47,7 @@ export interface DepositRow {
 }
 
 export function depositDto(r: DepositRow): DepositDTO {
-  return { id: r.id, token: r.token, amount: usdt(r.amount_cents), txHash: r.tx_hash, status: r.status, createdAt: r.created_at };
+  return { id: r.id, chainId: r.chain_id, token: r.token, amount: usdt(r.amount_cents), txHash: r.tx_hash, status: r.status, createdAt: r.created_at };
 }
 
 export function isTxHash(x: unknown): x is Hex {
@@ -98,6 +100,7 @@ export async function recordTransfer(m: MoneyCtx, t: TransferLog): Promise<Depos
   const row: DepositRow = {
     id: newId(now),
     account_id: account?.id ?? null,
+    chain_id: s.chainId,
     token: token.symbol,
     amount_cents: Math.max(0, cents),
     tx_hash: t.txHash.toLowerCase(),
@@ -146,6 +149,7 @@ export async function checkReport(m: MoneyCtx, txHash: Hex, createdAt: number): 
   } else if (r.status === 'reverted') {
     status = 'failed';
   } else if ((await m.chain.blockNumber()) - r.blockNumber + 1 >= s.confirmations) {
+    await verifyNetwork(m);
     for (const t of r.transfers) await recordTransfer(m, t);
     status = 'done';
   }
@@ -179,7 +183,7 @@ export async function reportDeposit(m: MoneyCtx, accountId: string, txHash: Hex)
         });
   const { results } = await m.db
     .prepare(
-      `SELECT id, account_id, token, amount_cents, tx_hash, status, created_at FROM deposits
+      `SELECT id, account_id, chain_id, token, amount_cents, tx_hash, status, created_at FROM deposits
        WHERE chain_id = ? AND tx_hash = ? AND account_id = ? AND status = 'credited' ORDER BY log_index`,
     )
     .bind(s.chainId, hash, accountId)
@@ -187,7 +191,7 @@ export async function reportDeposit(m: MoneyCtx, accountId: string, txHash: Hex)
   return { status, credited: results.map(depositDto) };
 }
 
-/** Re-check reported deposits that are still pending (one account from the API, or everyone from the cron). */
+/** Re-check reported deposits on this network that are still pending (one account from the API, or everyone from the cron). */
 export async function checkPendingReports(m: MoneyCtx, accountId?: string, limit = 5): Promise<void> {
   const { results } = await m.db
     .prepare(
@@ -222,6 +226,7 @@ export async function initPersonalCursors(m: MoneyCtx): Promise<void> {
 /** Scan confirmed blocks for transfers to the shared deposit address and to every personal one (cron).
  *  Each has its own cursor per token; one failing doesn't stop the other (the first error is rethrown). */
 export async function scanDeposits(m: MoneyCtx): Promise<number> {
+  await verifyNetwork(m);
   const safe = (await m.chain.blockNumber()) - m.settings.confirmations + 1;
   let recorded = 0;
   let error: unknown = null;
@@ -295,24 +300,38 @@ async function scanPersonal(m: MoneyCtx, safe: number): Promise<number> {
   return recorded;
 }
 
+/** The account's deposits and reported transactions still being checked, on every network. */
 export async function listDeposits(m: MoneyCtx, accountId: string): Promise<{ deposits: DepositDTO[]; pending: PendingDepositDTO[] }> {
   const [deposits, pending] = await m.db.batch([
     m.db
-      .prepare(`SELECT id, account_id, token, amount_cents, tx_hash, status, created_at FROM deposits WHERE account_id = ? ORDER BY created_at DESC LIMIT 20`)
+      .prepare(
+        `SELECT id, account_id, chain_id, token, amount_cents, tx_hash, status, created_at FROM deposits WHERE account_id = ?
+         ORDER BY created_at DESC LIMIT 20`,
+      )
       .bind(accountId),
     m.db
       .prepare(
-        `SELECT tx_hash, status, created_at FROM deposit_reports WHERE account_id = ? AND chain_id = ? AND status IN ('pending', 'failed')
+        `SELECT chain_id, tx_hash, status, created_at FROM deposit_reports WHERE account_id = ? AND status IN ('pending', 'failed')
          AND created_at > ? ORDER BY created_at DESC LIMIT 10`,
       )
-      .bind(accountId, m.settings.chainId, m.now() - 24 * 3_600_000),
+      .bind(accountId, m.now() - 24 * 3_600_000),
   ]);
   return {
     deposits: (deposits.results as DepositRow[]).map(depositDto),
-    pending: (pending.results as { tx_hash: string; status: 'pending' | 'failed'; created_at: number }[]).map((r) => ({
+    pending: (pending.results as { chain_id: number; tx_hash: string; status: 'pending' | 'failed'; created_at: number }[]).map((r) => ({
+      chainId: r.chain_id,
       txHash: r.tx_hash,
       status: r.status,
       createdAt: r.created_at,
     })),
   };
+}
+
+/** Networks on which this account has reported transactions still being checked. */
+export async function pendingReportChains(db: D1Database, accountId: string): Promise<number[]> {
+  const { results } = await db
+    .prepare(`SELECT DISTINCT chain_id FROM deposit_reports WHERE account_id = ? AND status = 'pending'`)
+    .bind(accountId)
+    .all<{ chain_id: number }>();
+  return results.map((r) => r.chain_id);
 }

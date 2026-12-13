@@ -24,6 +24,11 @@ const READ_RPC: Record<number, string> = {
   56: 'https://bsc-rpc.publicnode.com',
   97: 'https://bsc-testnet-rpc.publicnode.com',
   1: 'https://ethereum-rpc.publicnode.com',
+  11155111: 'https://ethereum-sepolia-rpc.publicnode.com',
+  137: 'https://polygon-bor-rpc.publicnode.com',
+  80002: 'https://polygon-amoy-bor-rpc.publicnode.com',
+  8453: 'https://base-rpc.publicnode.com',
+  84532: 'https://base-sepolia-rpc.publicnode.com',
 };
 
 /** What Voxa Bet asks the wallet for: sign in, send transfers, switch to / add the network. */
@@ -125,9 +130,11 @@ async function dropSession(up: UniversalProvider): Promise<void> {
 
 function chainIds(): number[] {
   const c = accountStore.getSnapshot().config;
-  // Voxa Bet's network first, then BNB Smart Chain and Ethereum: wallets without the test network
-  // (e.g. Trust Wallet) refuse a connection that offers no chain they know, but signing in works on any.
-  const ids = [c?.network.chainId ?? appChainId(), c?.money?.chainId, 56, 1];
+  // Voxa Bet's network first, then the networks deposits can be sent on (the wallet is switched to the
+  // chosen one), then BNB Smart Chain and Ethereum: wallets without the test network (e.g. Trust
+  // Wallet) refuse a connection that offers no chain they know, but signing in works on any.
+  const money = (c?.money?.networks ?? []).map((n) => n.chainId);
+  const ids = [c?.network.chainId ?? appChainId(), c?.money?.chainId, ...money, 56, 1];
   return [...new Set(ids.filter((n): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0))];
 }
 

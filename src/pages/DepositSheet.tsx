@@ -1,16 +1,17 @@
 // 儲值 sheet.
 // - Test network: free test credits (claim + countdown).
-// - On-chain money (config.money): the account's own deposit address (QR Code; wallet and Google
-//   accounts) when config.money.personalAddresses; wallet accounts can also 「從錢包儲值」 — pick the
-//   coin and amount, the signed-in wallet sends it (to the own address, else the shared one), and the
-//   sheet follows it until it is credited (see money.tsx); recent deposits; on the test network, test
-//   coins straight to the wallet.
+// - On-chain money (config.money): pick the network (「網路」, when there is more than one; the choice is
+//   remembered); everything below follows it. The account's own deposit address on that network (QR Code;
+//   wallet and Google accounts) when it has personal addresses; wallet accounts can also 「從錢包儲值」 —
+//   pick the coin and amount, the signed-in wallet switches to the network and sends it (to the own
+//   address, else the shared one), and the sheet follows it until it is credited (see money.tsx); recent
+//   deposits on every network; on a test network, test coins straight to the wallet.
 // - Guests (or accounts not allowed yet) get a short explanation and sign-in buttons instead.
 // - No wallet here holds the signed-in address (e.g. signed in with WalletConnect, then disconnected
 //   in the wallet): connect it again through WalletConnect, or open Voxa Bet inside the wallet app.
 // - Phones with WalletConnect: while the wallet app is asked, 「打開 MetaMask」 brings it to the front.
 import { useEffect, useState } from 'react';
-import type { MoneyConfigDTO, MoneyResponse, MoneyTokenDTO } from '../../shared/api-types';
+import type { MoneyConfigDTO, MoneyNetworkDTO, MoneyResponse, MoneyTokenDTO } from '../../shared/api-types';
 import { Sheet } from '../ui/Sheet';
 import { ActivityIndicator, Button } from '../ui/Button';
 import { Icon } from '../ui/icons';
@@ -31,8 +32,8 @@ import {
 } from './wallets';
 import type { Known, WalletAppPrompt } from './wallets';
 import {
-  abandonDeposit, copyText, depositAsking, explorerTxUrl, MoneyHero, MoneyNotice, openExternal, resetDepositFlow, shortAddress,
-  showWalletError, startDeposit, TEST_BNB_URL, tokenNames, useDepositFlow, useMoney, usePoll, useTokenChoice,
+  abandonDeposit, copyText, depositAsking, explorerTxUrl, moneyNetworks, MoneyHero, MoneyNotice, networkOf, NetworkPicker, networkState, networkSuffix,
+  openExternal, resetDepositFlow, shortAddress, showWalletError, startDeposit, tokenNames, useDepositFlow, useMoney, useNetworkChoice, usePoll, useTokenChoice,
 } from './money';
 import type { DepositFlow } from './money';
 import { PersonalAddress } from './DepositAddress';
@@ -43,7 +44,10 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
   const state = useMoney(open);
   const money = state.money;
   const flow = useDepositFlow();
-  const [token, setToken] = useTokenChoice(money);
+  const [chosen, setNetwork] = useNetworkChoice(money, 'deposit', open);
+  // A deposit on its way stays on the network it was sent on.
+  const network = money && flow.step !== 'idle' && flow.chainId !== null ? networkOf(money, flow.chainId) : chosen;
+  const [token, setToken] = useTokenChoice(network);
   const [amount, setAmount] = useState<number | null>(null);
   const [walletOpen, setWalletOpen] = useState(false);
   const [noWallet, setNoWallet] = useState(false);
@@ -87,10 +91,13 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
   const min = money?.minDeposit ?? 0;
   const value = Math.max(min, amount ?? Math.max(min, 10));
   const address = account?.kind === 'wallet' ? account.address : null;
-  const signedIn = state.gate === 'ready' && !!money && !!token;
-  /** This account's own deposit address (anything sent there is credited to it). */
-  const personal = signedIn && money.personalAddresses ? (state.data?.depositAddress ?? null) : null;
-  const ready = signedIn && !!address;
+  const signedIn = state.gate === 'ready' && !!money && !!network && !!token;
+  const mine = signedIn ? networkState(state.data, money, network.chainId) : null;
+  /** This account's own deposit address on the chosen network (anything sent there is credited to it). */
+  const personal = signedIn && network.personalAddresses ? (mine?.depositAddress ?? null) : null;
+  /** Where the wallet sends a deposit: the own address, else the shared one. */
+  const to = personal ?? network?.depositAddress ?? null;
+  const ready = signedIn && !!address && !!to;
   // Wallet accounts with an own address choose: transfer to the address, or send from the wallet here.
   const walletMode = ready && (!personal || mode === 'wallet' || flow.step !== 'idle');
   // The list asks the server again while a deposit from earlier is still being checked.
@@ -98,12 +105,12 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
   usePoll(open && ready && checking && flow.step !== 'sent', 5000, state.reload);
 
   const walletError = (e: unknown, symbol: string, fallback?: string) =>
-    showWalletError(e, { address: address ?? '', money: money!, symbol, onNoWallet: () => setNoWallet(true), fallback });
+    showWalletError(e, { address: address ?? '', network: network!, symbol, onNoWallet: () => setNoWallet(true), fallback });
 
   const deposit = async () => {
     if (!ready) return;
     try {
-      await startDeposit({ address: address!, money: money!, token: token!, amount: value, to: personal ?? money!.depositAddress });
+      await startDeposit({ address: address!, network: network!, token: token!, amount: value, to: to! });
     } catch (e) {
       await walletError(e, token!.symbol);
     }
@@ -114,8 +121,8 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
     setMinting(true);
     try {
       const w = await findProviderFor(address!);
-      await ensureChain(w.provider, money!.chainId);
-      const hash = await mintTestTokens(w.provider, address!, token!.address);
+      await ensureChain(w.provider, network!.chainId);
+      const hash = await mintTestTokens(w.provider, network!.chainId, address!, token!.address);
       showBanner({ title: t('已送出，測試 {symbol} 馬上就到', { symbol: token!.symbol }), subtitle: t('到了會再通知你'), icon: 'drop', iconColor: 'var(--sys-teal)' });
       const result = await waitForReceipt(w.provider, hash, 90_000);
       if (result === 'success') {
@@ -136,11 +143,12 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
   };
 
   const showForm = walletMode && !noWallet;
+  const locked = flow.step !== 'idle';
   const footer = showForm ? (
     <DepositFooter
       flow={flow}
       label={t('儲值 {value} {symbol}', { value: fmtMoney(value), symbol: token!.symbol })}
-      explorer={money!.explorer}
+      explorer={networkOf(money!, flow.chainId ?? network!.chainId).explorer}
       prompt={prompt}
       onDeposit={() => void deposit()}
       onClose={onClose}
@@ -152,6 +160,15 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
       {t('返回')}
     </Button>
   ) : undefined;
+
+  // Under the network: what the choice means for this way of depositing.
+  const sameOn = personal && money && state.data ? sameAddressNetworks(money, state.data, personal) : [];
+  const pickerNote = walletMode
+    ? t('錢包會先切換到這個網路，再送出轉帳。')
+    : sameOn.length > 1
+      ? t('你的儲值地址在 {networks} 上都一樣。轉帳時，交易所或錢包裡選的網路要和這裡相同。', { networks: sameOn.join(t('、')) })
+      : undefined;
+  const picker = money && network ? <NetworkPicker money={money} network={network} onChange={setNetwork} disabled={locked} footer={pickerNote} /> : null;
 
   return (
     <>
@@ -176,7 +193,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
             onConnected={() => setNoWallet(false)}
             onError={(e) => walletError(e, token?.symbol ?? 'USDT', t('沒有連上錢包，請再試一次。'))}
           />
-        ) : signedIn && (personal || address) ? (
+        ) : signedIn && (personal || ready) ? (
           <>
             {personal && address ? (
               <div className="money-mode">
@@ -188,7 +205,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
                     { value: 'wallet', label: t('從錢包儲值') },
                   ]}
                   label={t('儲值方式')}
-                  disabled={flow.step !== 'idle'}
+                  disabled={locked}
                 />
               </div>
             ) : null}
@@ -196,30 +213,31 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
               <MoneyHero
                 icon="arrow.down"
                 color="var(--tint)"
-                badge={money.testTokens ? t('測試網') : undefined}
+                badge={network.testTokens ? t('測試網') : undefined}
                 title={t('從錢包儲值')}
-                text={t('把錢包裡的 {tokenNames} 存進 Voxa Bet，網路確認後就會加到餘額。{v}', { tokenNames: tokenNames(money), v: money.tokens.length > 1 ? t('每一種都以 1:1 算成 USDT。') : '' })}
+                text={t('把錢包裡的 {tokenNames} 存進 Voxa Bet，網路確認後就會加到餘額。{v}', { tokenNames: tokenNames(network), v: network.tokens.length > 1 ? t('每一種都以 1:1 算成 USDT。') : '' })}
               />
             ) : (
               <MoneyHero
                 icon="arrow.down"
                 color="var(--tint)"
-                badge={money.testTokens ? t('測試網') : undefined}
+                badge={network.testTokens ? t('測試網') : undefined}
                 title={t('你的專屬儲值地址')}
-                text={t('從交易所或任何錢包，把 {tokenNames} 轉到這個地址，確認後就會自動加到你的餘額。', { tokenNames: tokenNames(money) })}
+                text={t('從交易所或任何錢包，把 {tokenNames} 轉到這個地址，確認後就會自動加到你的餘額。', { tokenNames: tokenNames(network) })}
               />
             )}
             <List>
+              {picker}
               {showForm ? (
-                <DepositFields money={money} token={token!} value={value} min={min} locked={flow.step !== 'idle'} to={personal ?? money.depositAddress} personal={!!personal} onToken={setToken} onAmount={setAmount} />
+                <DepositFields network={network} token={token!} value={value} min={min} locked={locked} to={to!} personal={!!personal} onToken={setToken} onAmount={setAmount} />
               ) : personal ? (
-                <PersonalAddress money={money} address={personal} />
+                <PersonalAddress money={money} network={network} address={personal} />
               ) : null}
-              {state.data ? <DepositHistory data={state.data} flow={flow} explorer={money.explorer} /> : null}
+              {state.data ? <DepositHistory data={state.data} flow={flow} money={money} /> : null}
               <TestNetwork
-                money={money}
+                network={network}
                 token={ready ? token : null}
-                guide={!address && money.testTokens}
+                guide={!address && network.testTokens}
                 faucet={faucet}
                 claimBusy={busy}
                 waiting={waiting}
@@ -234,28 +252,40 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
         ) : (
           <>
             {signedIn ? (
-              <MoneyHero icon="wallet" color="var(--sys-gray)" title={t('目前只能從錢包儲值')} text={t('請改用錢包登入後再儲值。')}>
-                <Button tone="gray" icon="wallet" onClick={() => setWalletOpen(true)}>
-                  {t('用錢包登入')}
-                </Button>
-              </MoneyHero>
+              moneyNetworks(money).some((n) => n.personalAddresses) ? (
+                // Google account on a network without own addresses: another network has them.
+                <MoneyHero icon="wallet" color="var(--sys-gray)" title={t('這個網路只能從錢包儲值')} text={t('請換一個網路，或改用錢包登入後再儲值。')}>
+                  <Button tone="gray" icon="wallet" onClick={() => setWalletOpen(true)}>
+                    {t('用錢包登入')}
+                  </Button>
+                </MoneyHero>
+              ) : (
+                <MoneyHero icon="wallet" color="var(--sys-gray)" title={t('目前只能從錢包儲值')} text={t('請改用錢包登入後再儲值。')}>
+                  <Button tone="gray" icon="wallet" onClick={() => setWalletOpen(true)}>
+                    {t('用錢包登入')}
+                  </Button>
+                </MoneyHero>
+              )
             ) : (
               <MoneyNotice state={state} purpose="deposit" onSignIn={() => setWalletOpen(true)} />
             )}
             <List>
-              <TestNetwork
-                money={money}
-                token={null}
-                guide={false}
-                faucet={faucet}
-                claimBusy={busy}
-                waiting={waiting}
-                countdown={readyAt ? fmtCountdown(readyAt - now) : ''}
-                minting={false}
-                prompt={null}
-                onClaim={() => void claim(false)}
-                onMint={() => void mint()}
-              />
+              {signedIn ? picker : null}
+              {network ? (
+                <TestNetwork
+                  network={network}
+                  token={null}
+                  guide={false}
+                  faucet={faucet}
+                  claimBusy={busy}
+                  waiting={waiting}
+                  countdown={readyAt ? fmtCountdown(readyAt - now) : ''}
+                  minting={false}
+                  prompt={null}
+                  onClaim={() => void claim(false)}
+                  onMint={() => void mint()}
+                />
+              ) : null}
             </List>
           </>
         )}
@@ -309,9 +339,17 @@ function FreeCredits({ faucet, busy, waiting, countdown, onClaim, onClose }: {
   );
 }
 
+/** Short names of the networks where this account's deposit address is `address` too (main network first). */
+function sameAddressNetworks(money: MoneyConfigDTO, data: MoneyResponse, address: string): string[] {
+  const a = address.toLowerCase();
+  return moneyNetworks(money)
+    .filter((n) => n.personalAddresses && networkState(data, money, n.chainId)?.depositAddress?.toLowerCase() === a)
+    .map((n) => n.shortName);
+}
+
 /** Coin, amount and where the money goes. */
-function DepositFields({ money, token, value, min, locked, to, personal, onToken, onAmount }: {
-  money: MoneyConfigDTO;
+function DepositFields({ network, token, value, min, locked, to, personal, onToken, onAmount }: {
+  network: MoneyNetworkDTO;
   token: MoneyTokenDTO;
   value: number;
   min: number;
@@ -325,10 +363,10 @@ function DepositFields({ money, token, value, min, locked, to, personal, onToken
 }) {
   return (
     <>
-      {money.tokens.length > 1 ? (
+      {network.tokens.length > 1 ? (
         <Section header={t('幣別')}>
           <div className="money-pad">
-            <Segmented value={token.symbol} onChange={onToken} options={money.tokens.map((t) => ({ value: t.symbol, label: t.symbol }))} label={t('幣別')} disabled={locked} />
+            <Segmented value={token.symbol} onChange={onToken} options={network.tokens.map((t) => ({ value: t.symbol, label: t.symbol }))} label={t('幣別')} disabled={locked} />
           </div>
         </Section>
       ) : null}
@@ -343,32 +381,34 @@ function DepositFields({ money, token, value, min, locked, to, personal, onToken
       >
         <Row
           title={<span className="t-num">{shortAddress(to)}</span>}
-          subtitle={money.chainName}
+          subtitle={network.chainName}
           trailing={<Icon name="copy" size={18} className="money-ext" />}
           onClick={() => void copyText(to)}
-          ariaLabel={t('存入地址 {depositAddress}（{chainName}），點一下複製', { depositAddress: to, chainName: money.chainName })}
+          ariaLabel={t('存入地址 {depositAddress}（{chainName}），點一下複製', { depositAddress: to, chainName: network.chainName })}
         />
       </Section>
     </>
   );
 }
 
-/** Deposits being checked, failed ones and credited ones, newest first; each opens the transaction page. */
-function DepositHistory({ data, flow, explorer }: { data: MoneyResponse; flow: DepositFlow; explorer: string }) {
+/** Deposits being checked, failed ones and credited ones on every network, newest first; each opens the transaction page on its network. */
+function DepositHistory({ data, flow, money }: { data: MoneyResponse; flow: DepositFlow; money: MoneyConfigDTO }) {
   const amountOf = (hash: string) =>
     flow.hash && flow.hash.toLowerCase() === hash.toLowerCase() && flow.amount > 0 ? `${fmtMoney(flow.amount)} ${flow.symbol}` : t('一筆儲值');
   const items = [
     ...data.pending.map((p) =>
       p.status === 'pending'
-        ? { key: `p-${p.txHash}`, at: p.createdAt, hash: p.txHash, title: amountOf(p.txHash), sub: t('等待網路確認 · {createdAt}', { createdAt: fmtTime(p.createdAt) }), icon: 'clock' as const, color: 'var(--tint)', busy: true }
-        : { key: `p-${p.txHash}`, at: p.createdAt, hash: p.txHash, title: amountOf(p.txHash), sub: t('沒有成功，錢還在錢包裡 · {createdAt}', { createdAt: fmtTime(p.createdAt) }), icon: 'exclamationmark.triangle' as const, color: 'var(--loss)', busy: false },
+        ? { key: `p-${p.chainId}-${p.txHash}`, at: p.createdAt, chainId: p.chainId, hash: p.txHash, title: amountOf(p.txHash), sub: t('等待網路確認 · {createdAt}', { createdAt: fmtTime(p.createdAt) }), icon: 'clock' as const, color: 'var(--tint)', busy: true }
+        : { key: `p-${p.chainId}-${p.txHash}`, at: p.createdAt, chainId: p.chainId, hash: p.txHash, title: amountOf(p.txHash), sub: t('沒有成功，錢還在錢包裡 · {createdAt}', { createdAt: fmtTime(p.createdAt) }), icon: 'exclamationmark.triangle' as const, color: 'var(--loss)', busy: false },
     ),
     ...data.deposits.map((d) =>
       d.status === 'credited'
-        ? { key: d.id, at: d.createdAt, hash: d.txHash, title: t('＋{amount} {token}', { amount: fmtMoney(d.amount), token: d.token }), sub: t('已入帳 · {createdAt}', { createdAt: fmtTime(d.createdAt) }), icon: 'arrow.down' as const, color: 'var(--win)', busy: false }
-        : { key: d.id, at: d.createdAt, hash: d.txHash, title: `${fmtMoney(d.amount)} ${d.token}`, sub: t('需要人工確認 · {createdAt}', { createdAt: fmtTime(d.createdAt) }), icon: 'clock' as const, color: 'var(--warning)', busy: false },
+        ? { key: d.id, at: d.createdAt, chainId: d.chainId, hash: d.txHash, title: t('＋{amount} {token}', { amount: fmtMoney(d.amount), token: d.token }), sub: t('已入帳 · {createdAt}', { createdAt: fmtTime(d.createdAt) }), icon: 'arrow.down' as const, color: 'var(--win)', busy: false }
+        : { key: d.id, at: d.createdAt, chainId: d.chainId, hash: d.txHash, title: `${fmtMoney(d.amount)} ${d.token}`, sub: t('需要人工確認 · {createdAt}', { createdAt: fmtTime(d.createdAt) }), icon: 'clock' as const, color: 'var(--warning)', busy: false },
     ),
-  ].sort((a, b) => b.at - a.at);
+  ]
+    .map((it) => ({ ...it, sub: it.sub + networkSuffix(money, it.chainId) }))
+    .sort((a, b) => b.at - a.at);
   if (items.length === 0) return null;
   return (
     <Section header={t('最近儲值')}>
@@ -381,7 +421,7 @@ function DepositHistory({ data, flow, explorer }: { data: MoneyResponse; flow: D
           subtitle={it.sub}
           wrap
           trailing={it.busy ? <ActivityIndicator size={16} /> : <Icon name="arrow.up.right" size={16} weight={2} className="money-ext" />}
-          onClick={() => openExternal(explorerTxUrl(explorer, it.hash))}
+          onClick={() => openExternal(explorerTxUrl(networkOf(money, it.chainId).explorer, it.hash))}
           ariaLabel={t('{title}，{sub}，查看交易', { title: it.title, sub: it.sub })}
         />
       ))}
@@ -389,22 +429,25 @@ function DepositHistory({ data, flow, explorer }: { data: MoneyResponse; flow: D
   );
 }
 
-function TestBnbRow() {
+/** Test networks: where to get the network's own coin for the fee (BNB, POL, ETH) for free. */
+function TestFeeRow({ network }: { network: MoneyNetworkDTO }) {
+  const url = network.nativeFaucetUrl;
+  if (!url) return null;
   return (
     <Row
       icon="globe"
       iconColor="var(--sys-orange)"
-      title={t('免費領測試用 BNB')}
+      title={t('免費領測試用 {coin}', { coin: network.nativeSymbol })}
       subtitle={t('付手續費用')}
       trailing={<Icon name="arrow.up.right" size={16} weight={2} className="money-ext" />}
-      onClick={() => openExternal(TEST_BNB_URL)}
+      onClick={() => openExternal(url)}
     />
   );
 }
 
 /** Test network: free test credits (to the balance) and test coins (to the wallet, for trying a deposit). */
-function TestNetwork({ money, token, guide, faucet, claimBusy, waiting, countdown, minting, prompt, onClaim, onMint }: {
-  money: MoneyConfigDTO;
+function TestNetwork({ network, token, guide, faucet, claimBusy, waiting, countdown, minting, prompt, onClaim, onMint }: {
+  network: MoneyNetworkDTO;
   /** Set when the wallet may deposit. */
   token: MoneyTokenDTO | null;
   /** Signed in without a wallet (Google): explain how to get test coins into their own wallet first. */
@@ -419,16 +462,18 @@ function TestNetwork({ money, token, guide, faucet, claimBusy, waiting, countdow
   onClaim: () => void;
   onMint: () => void;
 }) {
-  const coins = money.testTokens ? token : null;
+  const coins = network.testTokens ? token : null;
   if (!faucet && !coins && !guide) return null;
   return (
     <Section
       header={t('測試網')}
       footer={
         coins
-          ? t('測試網的錢沒有實際價值，只能用來試玩。把測試 {symbol} 領到錢包要付一點手續費（測試用 BNB），可以到 BNB Chain 官方網站免費領取。', { symbol: coins.symbol })
+          ? network.nativeFaucetUrl
+            ? t('測試網的錢沒有實際價值，只能用來試玩。把測試 {symbol} 領到錢包要付一點手續費（測試用 {coin}），可以從下方的連結免費領取。', { symbol: coins.symbol, coin: network.nativeSymbol })
+            : t('測試網的錢沒有實際價值，只能用來試玩。')
           : guide
-            ? t('測試網的錢沒有實際價值，只能用來試玩。想試試轉帳儲值：先在你自己的錢包（例如 MetaMask）領測試 {names}，再轉到上面的地址。用錢包登入 Voxa Bet，就能在這裡直接領取。', { names: tokenNames(money) })
+            ? t('測試網的錢沒有實際價值，只能用來試玩。想試試轉帳儲值：先在你自己的錢包（例如 MetaMask）領測試 {names}，再轉到上面的地址。用錢包登入 Voxa Bet，就能在這裡直接領取。', { names: tokenNames(network) })
             : t('測試網的錢沒有實際價值，只能用來試玩。')
       }
     >
@@ -470,10 +515,10 @@ function TestNetwork({ money, token, guide, faucet, claimBusy, waiting, countdow
               onClick={prompt.open}
             />
           ) : null}
-          <TestBnbRow />
+          <TestFeeRow network={network} />
         </>
       ) : guide ? (
-        <TestBnbRow />
+        <TestFeeRow network={network} />
       ) : null}
     </Section>
   );

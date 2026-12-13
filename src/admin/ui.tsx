@@ -149,6 +149,11 @@ export function Chip({ tone, children }: { tone?: Tone; children: ReactNode }) {
   );
 }
 
+/** Which network a row is on (「Polygon」): a plain label, not a status. */
+export function NetTag({ children }: { children: ReactNode }) {
+  return <span className="adm-tag">{children}</span>;
+}
+
 export function Note({ tone, children }: { tone?: 'warn' | 'bad'; children: ReactNode }) {
   return (
     <div className="adm-note" data-tone={tone}>

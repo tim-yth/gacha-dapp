@@ -17,7 +17,7 @@
 2. 金額 ≤ `MONEY_AUTO_WITHDRAW_MAX`，而且 24 小時內自動出款累計 ≤ `MONEY_DAILY_WITHDRAW_MAX`：排進自動出款；超過的進「review」，等你核准。
 3. 排程（`gacha-dapp-money` Worker，每分鐘）一次只出一筆：先簽好交易、把簽好的交易和順序號（nonce）存進資料庫，才送出；送出失敗只會重送同一筆，**不會付兩次**。
 4. 上鏈失敗（reverted）、被拒絕、被取消、或交易確定永遠上不了鏈（出款錢包的順序號已被別的交易用掉，且超過 3 分鐘仍沒有收據）：退回餘額（帳本 `withdraw_refund`）。
-5. 出款錢包的幣或手續費（BNB，至少 0.0005）不夠：那筆會停在佇列、寫明原因，補足後自動繼續。
+5. 出款錢包的幣或手續費（BNB 至少 0.0005；其他網路見 `config.ts` 的 `minGasWei`）不夠：那筆會停在佇列、寫明原因，補足後自動繼續。
 
 **安全**
 - 出款錢包的私鑰只存在排程 Worker 的加密設定（`HOT_WALLET_KEY`），網站本身沒有。
@@ -93,6 +93,29 @@ npx vite-node scripts/sweep-once.ts -- --account <帳號 id> --fund 5
 npx wrangler d1 execute gacha-dapp-db --remote --command "SELECT id, status, reason, tx_hash, attempts FROM sweeps ORDER BY created_at DESC LIMIT 10"
 ```
 
+## 多個網路（Polygon、Base、Ethereum；2026-12-13）
+
+程式在 `server/money/config.ts`（`MONEY_CHAINS` 網路表、`networkSettings`）、`server/app.ts`（請求帶 `chainId`）；部署腳本 `scripts/deploy-network.mjs`、部署結果 `contracts/networks/<chainId>.json`；測試在 `test/multichain.test.ts`（假鏈，三個網路）。
+
+- **餘額還是一個 USDT 餘額**：每個網路的每種幣都 1:1 入帳。限額（最低金額、自動出款單筆與 24 小時上限、新地址等候、rollover、名單）是**所有網路合計**。
+- **主網路**＝`CHAIN_ID`（目前 BSC 測試網 97），設定照舊；其他網路寫在 `MONEY_CHAINS`（JSON）：
+  ```
+  MONEY_CHAINS = '[{"chainId":80002,"tokens":[{"symbol":"USDT","address":"0x…","decimals":18}],"depositFactory":"0x…","depositForwarder":"0x…","confirmations":30}]'
+  ```
+  每個網路可另填 `rpcUrl`、`depositAddress`（預設同 `DEPOSIT_ADDRESS`）。網路名稱、區塊瀏覽器、手續費幣（BNB／POL／ETH）、最低手續費、測試幣水龍頭在 `config.ts` 的 `MONEY_CHAINS` 表。`MONEY_CHAINS` 寫錯（不支援的網路、主網和 MODE 不一致、重複、只填 factory 沒填 forwarder、幣清單壞掉）**整個金流會關掉**並記 log，不會悄悄少一個網路。
+- **每人專屬地址在每個網路都一樣**：factory 是歸集錢包在每個網路的**第一筆交易**部署的，所以 factory／forwarder 地址都和 BSC 測試網相同（`0x4D5B…4be3`／`0x9B37…dF90`），玩家地址也就相同（和交易所一樣，一個 0x 地址收所有 EVM 網路）。`deploy-network.mjs` 會檢查歸集錢包在那個網路還沒送過任何交易，送過就拒絕部署。**所以歸集錢包在新網路上不可以先做別的事。**
+- **提領地址簿分網路**（交易所在不同網路的收款地址可能不同）；自己登入的錢包在每個網路都能直接提。「我們自己的地址」檢查跨所有網路（任何網路的專屬地址、factory、幣合約都不能當提領地址）。
+- **排程**：每個網路各自一個 lease（主網路沿用 `money-cron`／`sweep-cron`，其他是 `money-cron:<chainId>`／`sweep-cron:<chainId>`），同時跑，一個網路的節點慢不會拖住其他網路。入帳游標（`chain_cursors`）、出款 nonce、歸集都以網路為單位。
+- **出款錢包、歸集錢包在每個 EVM 網路都是同一把金鑰、同一個地址**，但每個網路要各自放手續費（BNB／POL／ETH）。手續費不夠時那個網路的出款或歸集會停、寫原因，補足後自動繼續。
+- **上鏈前先核對網路**（`server/money/verify.ts`）：入帳、新的出款、補發專屬地址之前，先確認節點回報的 chain id、每種幣鏈上的 `decimals()`、factory 算出的專屬地址都和設定一致（USDT 在 BSC 是 18 位、在 Polygon／Ethereum／Base 多半是 6 位，抄錯會讓一筆小錢入帳成天文數字）。不一致時那個網路**不入帳、不出新款**，排程 log 會寫「network check: …」，其他網路照常。排隊中的提領若金額和現在設定的小數位數對不上，會改成等你核准。
+- **拿掉一個網路**：`MONEY_CHAINS` 拿掉後，那個網路上**已送出**的提領仍會用內建網路表跟到完成（失敗就退回餘額），排隊中的改成等你核准（只能拒絕＝退回餘額）。正式網上每個額外網路都要寫自己的 `depositAddress`（合約錢包在別的網路不是我們的）。
+- **API**：`/api/config` 的 `money.networks`（主網路在第一個）；`GET /api/wallet/money` 的 `networks[]`（每個網路的專屬地址、提領地址簿）；儲值回報、新增／移除提領地址、提領都可以帶 `chainId`，沒帶＝主網路（舊版 App 照常能用）。儲值、待確認、提領紀錄都帶 `chainId`。
+
+**加一個測試網**（每個網路做一次）
+1. 營運錢包 `0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B` 要先有那個網路的手續費幣（水龍頭：faucets.dev、Polygon 官方水龍頭、Google Cloud Web3 Sepolia）。
+2. `SOLC_PATH=/tmp/solc-build/node_modules/solc node scripts/deploy-network.mjs --chain 80002`（`--check` 只看餘額與 nonce）：從營運錢包撥手續費給歸集錢包 → 歸集錢包第一筆交易部署 factory → 營運錢包部署測試 USDT／USDC 並鑄 10 萬給自己 → 檢查 → 印出 `MONEY_CHAINS` 的一筆。
+3. 把那一筆加進兩個 toml 的 `MONEY_CHAINS`，`npx wrangler deploy -c wrangler.money.toml`、`npm run deploy`。不用新的 migration、不用新的 secret。
+
 ## 設定（`wrangler.toml` 與 `wrangler.money.toml` 要一致）
 
 | 變數 | 說明 |
@@ -111,6 +134,7 @@ npx wrangler d1 execute gacha-dapp-db --remote --command "SELECT id, status, rea
 | `DEPOSIT_ROLLOVER` | 儲值要下注滿幾倍才能提領（預設 1；0＝不限制） |
 | `HOT_WALLET_ADDRESS` | 出款錢包地址（只給管理報表顯示餘額用） |
 | `HOT_WALLET_KEY` | **只放在排程 Worker 的 secret**：`npx wrangler secret put HOT_WALLET_KEY -c wrangler.money.toml` |
+| `MONEY_CHAINS` | 主網路以外的網路（見上面「多個網路」）；空白＝只有主網路 |
 
 ## 測試網上線步驟
 

@@ -6,7 +6,7 @@ import {
   addrUrl, fmtAgo, fmtDateTime, fmtInt, fmtMult, fmtSigned, fmtU, fmtUntil, gameName, LEDGER_KIND, txUrl, WITHDRAWAL_STATUS,
 } from '../format';
 import { navigate } from '../router';
-import { Card, ChevronIcon, Chip, ExtLink, GameIcon, Loading, PageHead, Tile, useNow, useWide } from '../ui';
+import { Card, ChevronIcon, Chip, ExtLink, GameIcon, Loading, NetTag, PageHead, Tile, useNow, useWide } from '../ui';
 import { PauseChip } from './Players';
 
 function limitText(v: number | null): string {
@@ -188,6 +188,8 @@ export default function PlayerDetail({ id }: { id: string }) {
     );
   }
   const pl = d.player;
+  // Name each row's network only when there is more than one to tell apart.
+  const severalNetworks = Object.keys(d.chains).length > 1;
   return (
     <div>
       <PageHead title={pl.name} polled={p} back={back} />
@@ -255,20 +257,23 @@ export default function PlayerDetail({ id }: { id: string }) {
             {d.deposits.length || d.withdrawals.length ? (
               <Rows>
                 {[
-                  ...d.deposits.map((x) => ({ k: `d${x.id}`, at: x.createdAt, title: `儲值 ${fmtU(x.amount)} ${x.token}`, sub: x.status === 'credited' ? '已入帳' : '對不上帳號', tx: x.txHash })),
-                  ...d.withdrawals.map((x) => ({ k: `w${x.id}`, at: x.createdAt, title: `提領 ${fmtU(x.amount)} ${x.token}`, sub: WITHDRAWAL_STATUS[x.status] ?? x.status, tx: x.txHash })),
+                  ...d.deposits.map((x) => ({ k: `d${x.id}`, at: x.createdAt, chainId: x.chainId, title: `儲值 ${fmtU(x.amount)} ${x.token}`, sub: x.status === 'credited' ? '已入帳' : '對不上帳號', tx: x.txHash })),
+                  ...d.withdrawals.map((x) => ({ k: `w${x.id}`, at: x.createdAt, chainId: x.chainId, title: `提領 ${fmtU(x.amount)} ${x.token}`, sub: WITHDRAWAL_STATUS[x.status] ?? x.status, tx: x.txHash })),
                 ]
                   .sort((a, b) => b.at - a.at)
                   .map((x) => (
                     <div key={x.k} className="adm-row">
                       <div className="adm-row-main">
-                        <div className="adm-row-title">{x.title}</div>
+                        <div className="adm-row-title">
+                          {x.title}
+                          {severalNetworks ? <NetTag>{d.chains[x.chainId]?.shortName ?? `網路 ${x.chainId}`}</NetTag> : null}
+                        </div>
                         <div className="adm-row-sub">
                           {fmtDateTime(x.at)} · {x.sub}
                         </div>
                       </div>
                       {x.tx ? (
-                        <ExtLink href={txUrl(d.explorer, x.tx)}>
+                        <ExtLink href={txUrl(d.chains[x.chainId]?.explorer, x.tx)}>
                           <span className="small">查看交易</span>
                         </ExtLink>
                       ) : null}

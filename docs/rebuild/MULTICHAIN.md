@@ -2,6 +2,12 @@
 
 > 新對話說「繼續 Voxa Bet 多鏈」就從這份開始。另一個對話可能同時在改這個 repo（彈珠自動掉球、按鈕文字截斷、Coinbase 登入、之後的其他功能），**每次改檔前先讀檔、推 GitHub 前先 `git fetch` 並 rebase，不要覆蓋別人的改動**。
 
+## 進度（2026-12-13 晚上）
+- **EVM 多鏈程式已完成**（分支 `multichain`，工作副本 `~/.local/share/gacha-dapp-wt/multichain`；說明在 `docs/money/README.md`「多個網路」）：`MONEY_CHAINS` 設定、每個網路各自的入帳掃描／出款／歸集／lease、請求帶 `chainId`（沒帶＝BSC）、提領地址簿分網路、我們自己的地址跨網路檢查、新網路自動補發專屬地址、停用網路的提領只能拒絕；前台儲值／提領「網路」選單；後台資金頁與 Telegram 依網路分開；migration 0013（deposit_addresses 依地址查的索引）。測試 `test/multichain.test.ts`，全套 375 項通過。
+- **部署腳本** `scripts/deploy-network.mjs --chain 80002|84532|11155111`：歸集錢包在每個網路的第一筆交易部署 factory，所以 factory／forwarder／每個玩家的儲值地址都和 BSC 相同；`--check` 已確認三條鏈歸集錢包 nonce 都是 0。
+- **卡在**：營運錢包 0x5200…F61B 在 Sepolia／Amoy／Base Sepolia 都還是 0，要使用者去水龍頭領（faucets.dev）。領到後：跑部署腳本 → 把印出的 MONEY_CHAINS 填進兩個 toml → 推 main → 遠端 migration 0013（先備份）→ 部署排程 Worker 與網站 → 用 testnet-player.key 在新網路真的儲值／提領一次。
+- **TRON（下一步）**：同一把營運金鑰在 TRON 的地址是 `THSoXdcCzw5JpR75BBmu3rvNMmmyQ9XE8f`（歸集錢包 `TPDwTBH5CVM44ALJcCVFBHxHqdWEXDxXWe`）；Nile 官方測試 USDT `TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf`（6 位小數），水龍頭 https://nileex.io/join/getJoinPage。注意：TVM 的 CREATE2 用 0x41 前綴，`StarBoxDepositFactory.addressOf` 寫死 0xff，TRON 要另一個版本的合約＋`depositAddressFor` 的 TRON 版；TRON 上合約地址由交易編號決定，factory 地址和 EVM 不同。TRON 主網 USDT 的 transfer 回傳值有已知怪癖，flush 的檢查要在 Nile 實測。
+
 ## 目標
 在現有 BSC 測試網之外，加入 **Polygon、Base、Ethereum、TRON、Solana** 的 USDT／USDC 儲值與提領（全部先做**測試網**，用測試幣）：
 - EVM 三條（同一套做法）：Polygon Amoy（80002）、Base Sepolia（84532）、Ethereum Sepolia（11155111）。

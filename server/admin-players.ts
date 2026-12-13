@@ -1,6 +1,6 @@
 // Operator dashboard: players, one player's file, and the live round feed (GET /api/admin/*).
 import type {
-  AdminLimits, AdminPlayerDetailResponse, AdminPlayerRow, AdminPlayerSort, AdminPlayersResponse, AdminPlayRow, AdminPlaysResponse,
+  AdminChain, AdminLimits, AdminPlayerDetailResponse, AdminPlayerRow, AdminPlayerSort, AdminPlayersResponse, AdminPlayRow, AdminPlaysResponse,
   AdminWithdrawalRow,
 } from '../shared/admin-types';
 import { ADMIN_PLAYER_SORTS, BIG_WIN } from '../shared/admin-types';
@@ -11,6 +11,7 @@ import type { C } from './env';
 import { fail } from './errors';
 import { stateOf } from './limits';
 import { moneySettings } from './money/config';
+import { adminChain, knownChain } from './money/report';
 import { timePrefix, usdt } from './util';
 
 const PAGE = 50;
@@ -204,6 +205,7 @@ function limitsOf(row: LimitsRow | null, now: number): AdminLimits | null {
 interface WithdrawalSql {
   id: string;
   account_id: string;
+  chain_id: number;
   token: string;
   amount_cents: number;
   to_address: string;
@@ -217,6 +219,7 @@ export function withdrawalRow(w: WithdrawalSql): AdminWithdrawalRow {
   return {
     id: w.id,
     accountId: w.account_id,
+    chainId: w.chain_id,
     token: w.token,
     amount: usdt(w.amount_cents),
     toAddress: w.to_address,
@@ -252,11 +255,11 @@ export async function adminPlayer(c: C): Promise<AdminPlayerDetailResponse> {
       .prepare(`SELECT id, kind, amount_cents, balance_after_cents, ref, created_at FROM ledger WHERE account_id = ? ORDER BY rowid DESC LIMIT 50`)
       .bind(id),
     db
-      .prepare(`SELECT id, token, amount_cents, from_address, tx_hash, status, created_at FROM deposits WHERE account_id = ? ORDER BY created_at DESC LIMIT 20`)
+      .prepare(`SELECT id, chain_id, token, amount_cents, from_address, tx_hash, status, created_at FROM deposits WHERE account_id = ? ORDER BY created_at DESC LIMIT 20`)
       .bind(id),
     db
       .prepare(
-        `SELECT id, account_id, token, amount_cents, to_address, status, reason, tx_hash, created_at FROM withdrawals
+        `SELECT id, account_id, chain_id, token, amount_cents, to_address, status, reason, tx_hash, created_at FROM withdrawals
          WHERE account_id = ? ORDER BY created_at DESC LIMIT 20`,
       )
       .bind(id),
@@ -282,6 +285,17 @@ export async function adminPlayer(c: C): Promise<AdminPlayerDetailResponse> {
   const byStatus = new Map((cards.results as { status: string; n: number; cents: number }[]).map((r) => [r.status, r]));
   const t = totals.results[0] as { deposited: number; withdrawn: number; pending: number };
   const r = recent.results[0] as { wagerDay: number; lossDay: number; wagerWeek: number; lossWeek: number };
+  type DepositSql = { id: string; chain_id: number; token: string; amount_cents: number; from_address: string; tx_hash: string; status: string; created_at: number };
+  const depositRows = deposits.results as DepositSql[];
+  const withdrawalRows = withdrawals.results as WithdrawalSql[];
+  // Every network set up now, plus the ones these rows are on (a network taken out again still links right).
+  const settings = moneySettings(c.env);
+  const chains: Record<number, AdminChain> = {};
+  for (const s of settings?.networks ?? []) chains[s.chainId] = adminChain(s);
+  for (const id of [...depositRows, ...withdrawalRows].map((x) => x.chain_id)) {
+    const known = chains[id] ?? knownChain(settings, id);
+    if (known) chains[id] = known;
+  }
   return {
     ok: true,
     player: playerRow(a, now),
@@ -299,10 +313,18 @@ export async function adminPlayer(c: C): Promise<AdminPlayerDetailResponse> {
     ledger: (ledger.results as { id: string; kind: string; amount_cents: number; balance_after_cents: number; ref: string | null; created_at: number }[]).map(
       (l) => ({ id: l.id, kind: l.kind, amount: usdt(l.amount_cents), balanceAfter: usdt(l.balance_after_cents), ref: l.ref, createdAt: l.created_at }),
     ),
-    deposits: (deposits.results as { id: string; token: string; amount_cents: number; from_address: string; tx_hash: string; status: string; created_at: number }[]).map(
-      (d) => ({ id: d.id, token: d.token, amount: usdt(d.amount_cents), from: d.from_address, txHash: d.tx_hash, status: d.status, createdAt: d.created_at }),
-    ),
-    withdrawals: (withdrawals.results as WithdrawalSql[]).map(withdrawalRow),
-    explorer: moneySettings(c.env)?.explorer ?? null,
+    deposits: depositRows.map((d) => ({
+      id: d.id,
+      chainId: d.chain_id,
+      token: d.token,
+      amount: usdt(d.amount_cents),
+      from: d.from_address,
+      txHash: d.tx_hash,
+      status: d.status,
+      createdAt: d.created_at,
+    })),
+    withdrawals: withdrawalRows.map(withdrawalRow),
+    explorer: settings?.explorer ?? null,
+    chains,
   };
 }

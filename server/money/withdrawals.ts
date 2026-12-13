@@ -15,6 +15,7 @@ import { centsToRaw, moneyAllowed, tokenByAddress, tokenBySymbol } from './confi
 import type { AccountRef } from './addresses';
 import { withdrawTarget } from './addresses';
 import type { MoneyCtx } from './deposits';
+import { verifyNetwork } from './verify';
 
 export interface WithdrawalRow {
   id: string;
@@ -45,13 +46,12 @@ const REBROADCAST_MS = 60_000;
 const STUCK_MS = 15 * 60_000;
 /** A nonce the hot wallet has moved past for this long means this transaction is dead. */
 const NONCE_GONE_MS = 3 * 60_000;
-/** Keep at least this much BNB in the hot wallet for fees (0.0005 BNB). */
-const MIN_GAS_WEI = 500_000_000_000_000n;
 const POLL_MS = 2_000;
 
 export function withdrawalDto(w: WithdrawalRow): WithdrawalDTO {
   return {
     id: w.id,
+    chainId: w.chain_id,
     token: w.token,
     amount: usdt(w.amount_cents),
     toAddress: w.to_address,
@@ -186,11 +186,21 @@ export async function listWithdrawals(m: MoneyCtx, accountId: string): Promise<W
 
 // ---------- operator ----------
 
+/** A withdrawal on a network that is no longer set up can never be paid (approving it would leave it
+ *  queued forever); the operator rejects it instead, which refunds the player. */
+export function networkGone(m: MoneyCtx, w: Pick<WithdrawalRow, 'chain_id'>): boolean {
+  return !m.settings.networks.some((n) => n.chainId === w.chain_id);
+}
+
 export async function approveWithdrawal(m: MoneyCtx, id: string): Promise<boolean> {
   const now = m.now();
+  const chains = m.settings.networks.map((n) => n.chainId);
   const r = await m.db
-    .prepare(`UPDATE withdrawals SET status = 'queued', approved_at = ?, reason = NULL, updated_at = ? WHERE id = ? AND status = 'review'`)
-    .bind(now, now, id)
+    .prepare(
+      `UPDATE withdrawals SET status = 'queued', approved_at = ?, reason = NULL, updated_at = ?
+       WHERE id = ? AND status = 'review' AND chain_id IN (${chains.map(() => '?').join(', ')})`,
+    )
+    .bind(now, now, id, ...chains)
     .run();
   return r.meta.changes === 1;
 }
@@ -242,7 +252,7 @@ async function settleInFlight(m: MoneyCtx, w: WithdrawalRow, hot: `0x${string}`)
   return false;
 }
 
-/** Pay queued withdrawals one at a time until `deadline` (ms). Returns how many were finished. */
+/** Pay this network's queued withdrawals one at a time until `deadline` (ms). Returns how many were finished. */
 export async function processWithdrawals(m: MoneyCtx, deadline: number, sleep: (ms: number) => Promise<void>): Promise<number> {
   const hot = m.chain.hotAddress();
   if (!hot) return 0;
@@ -270,6 +280,17 @@ export async function processWithdrawals(m: MoneyCtx, deadline: number, sleep: (
       await m.db.prepare(`UPDATE withdrawals SET status = 'review', reason = ?, updated_at = ? WHERE id = ? AND status = 'queued'`).bind('這個幣已經不在出款清單', m.now(), w.id).run();
       continue;
     }
+    // Nothing new is paid on a network whose settings don't match the chain (verify.ts).
+    await verifyNetwork(m);
+    // The amount was turned into base units when it was requested; if the token's decimals were
+    // changed in the settings since, that number is wrong and a person has to look.
+    if (BigInt(w.amount_raw) !== centsToRaw(w.amount_cents, token.decimals)) {
+      await m.db
+        .prepare(`UPDATE withdrawals SET status = 'review', reason = ?, updated_at = ? WHERE id = ? AND status = 'queued'`)
+        .bind('金額和這個幣的小數位數對不上，請人工確認', m.now(), w.id)
+        .run();
+      continue;
+    }
     if (w.approved_at === null) {
       // The limits again, now that every request before this one is counted.
       const over =
@@ -286,8 +307,9 @@ export async function processWithdrawals(m: MoneyCtx, deadline: number, sleep: (
       await setReason(m, w.id, '出款錢包的幣不夠，補足後會自動繼續');
       break;
     }
-    if ((await m.chain.nativeBalance(hot)) < MIN_GAS_WEI) {
-      await setReason(m, w.id, '出款錢包的手續費（BNB）不夠，補足後會自動繼續');
+    // Keep enough of the network's own coin (BNB, POL, ETH) for the fee.
+    if ((await m.chain.nativeBalance(hot)) < s.minGasWei) {
+      await setReason(m, w.id, `出款錢包的手續費（${s.nativeSymbol}）不夠，補足後會自動繼續`);
       break;
     }
     const nonce = await m.chain.nonce(hot);

@@ -1,6 +1,6 @@
 // 總覽: how the site is doing in a time range, what is owed right now, and the pause switch.
 import { useState } from 'react';
-import type { AdminBucket, AdminOverviewResponse, AdminRange, AdminSeriesResponse } from '../../../shared/admin-types';
+import type { AdminBucket, AdminHotWallet, AdminOverviewResponse, AdminRange, AdminSeriesResponse } from '../../../shared/admin-types';
 import { Button, Segmented, showAlert, showBanner, Switch } from '../../ui';
 import { adminPost, errorText, usePolled } from '../api';
 import ColumnChart from '../charts/ColumnChart';
@@ -14,6 +14,14 @@ const RANGES: { value: AdminRange; label: string }[] = [
   { value: 'all', label: '全部' },
 ];
 const RANGE_TEXT: Record<AdminRange, string> = { '24h': '最近 24 小時', '7d': '最近 7 天', '30d': '最近 30 天', all: '開站以來' };
+
+/** Under the withdrawal wallet's total: which coins it adds up and whether a network is missing from it. */
+function hotNote(hot: AdminHotWallet): string {
+  if (hot.usd === null) return '暫時讀不到鏈上餘額';
+  const unread = hot.networks.filter((n) => n.usd === null).map((n) => n.shortName);
+  if (unread.length) return `${unread.join('、')} 暫時讀不到，沒算進去`;
+  return hot.networks.length > 1 ? `USDT＋USDC，${hot.networks.length} 個網路合計` : 'USDT＋USDC';
+}
 
 function safetyTone(ratio: number): { tone: 'good' | 'warn' | 'bad'; text: string; color: string } {
   if (ratio < 1) return { tone: 'bad', text: '不夠付', color: 'var(--status-critical)' };
@@ -55,9 +63,22 @@ function Safety({ o }: { o: AdminOverviewResponse }) {
       <dl className="adm-kv">
         <dt>出款錢包餘額</dt>
         <dd className="num">{hot ? (hot.usd !== null ? `${fmtU(hot.usd)} U` : '暫時讀不到') : '還沒設定出款錢包'}</dd>
+        {hot && hot.networks.length > 1
+          ? hot.networks.map((n) => (
+              <div key={n.chainId} style={{ display: 'contents' }}>
+                <dt style={{ paddingLeft: 14 }}>{n.shortName}</dt>
+                <dd className="num t2">{n.usd !== null ? `${fmtU(n.usd)} U` : '暫時讀不到'}</dd>
+              </div>
+            ))
+          : null}
         <dt>玩家可以領走的錢</dt>
         <dd className="num">{fmtU(owed)} U</dd>
       </dl>
+      {hot && hot.usd !== null && hot.networks.some((n) => n.usd === null) ? (
+        <p className="caption" style={{ marginTop: 10, color: 'light-dark(#a15c00, #ffc45a)' }}>
+          {hot.networks.filter((n) => n.usd === null).map((n) => n.shortName).join('、')} 暫時讀不到，倍數只算了讀得到的網路，實際會比這個高。
+        </p>
+      ) : null}
       <p className="caption t2" style={{ marginTop: 10 }}>
         玩家可以領走的錢＝錢包帳號的餘額＋待出款＋他們還沒賣回的卡。低於 1 倍代表大家同時提領時錢不夠。訪客不能提領，不算在內。
       </p>
@@ -262,7 +283,7 @@ export default function Overview() {
               label="出款錢包餘額"
               value={d.money ? (d.money.hot?.usd !== null && d.money.hot ? fmtCompact(d.money.hot.usd) : '—') : '未開放'}
               unit={d.money?.hot?.usd != null ? 'U' : undefined}
-              note={d.money ? (d.money.hot ? (d.money.hot.error ? '暫時讀不到鏈上餘額' : 'USDT＋USDC') : '還沒設定出款錢包') : '儲值提領尚未開放'}
+              note={d.money ? (d.money.hot ? hotNote(d.money.hot) : '還沒設定出款錢包') : '儲值提領尚未開放'}
             />
           </div>
           <div className="adm-two">

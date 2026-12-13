@@ -1,10 +1,19 @@
 // Database reads shared by the cron notifications and the Telegram webhook.
 import type { MoneySettings } from '../money/config';
+import { knownChain } from '../money/report';
 import type { WithdrawalRow } from '../money/withdrawals';
 import type { Net, PlayerTotals } from './format';
+import { netOfChain } from './format';
 
 export function netOf(s: MoneySettings): Net {
-  return { explorer: s.explorer, testnet: s.testTokens };
+  return { chainId: s.chainId, shortName: s.shortName, explorer: s.explorer, nativeSymbol: s.nativeSymbol, testnet: s.testTokens };
+}
+
+/** The network of a row (its chain_id): one set up now, else a known one that was taken out again,
+ *  else the main network. */
+export function netById(main: MoneySettings, chainId: number): Net {
+  const c = knownChain(main, chainId);
+  return c ? netOfChain(c) : netOf(main);
 }
 
 export async function loadWithdrawal(db: D1Database, id: string): Promise<WithdrawalRow | null> {

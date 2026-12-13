@@ -25,12 +25,12 @@ import { confirmAdult, limitsDto, pauseSelf, setLimits } from './limits';
 import { listPlays, playDetail } from './plays';
 import { enforce } from './ratelimit';
 import { viemChain } from './money/chain';
-import { moneyAllowed, moneySettings } from './money/config';
+import { moneyAllowed, moneySettings, networkSettings } from './money/config';
 import type { MoneyCtx } from './money/deposits';
 import { addWithdrawAddress, ensureDepositAddress, listWithdrawAddresses, personalAddressesOn, removeWithdrawAddress } from './money/addresses';
-import { checkPendingReports, isTxHash, listDeposits, reportDeposit } from './money/deposits';
+import { checkPendingReports, isTxHash, listDeposits, pendingReportChains, reportDeposit } from './money/deposits';
 import { moneyReport } from './money/report';
-import { approveWithdrawal, cancelWithdrawal, listWithdrawals, rejectWithdrawal, requestWithdrawal, wagerDueCents } from './money/withdrawals';
+import { approveWithdrawal, cancelWithdrawal, listWithdrawals, networkGone, rejectWithdrawal, requestWithdrawal, wagerDueCents } from './money/withdrawals';
 import { telegramClient } from './notify/telegram';
 import { telegramWebhook } from './notify/webhook';
 import { usdt } from './util';
@@ -95,11 +95,20 @@ function parseStep(raw: unknown): number | undefined {
   return raw;
 }
 
-/** Money context for this request (403 when deposits and withdrawals are turned off). The website never holds the hot wallet key. */
-function moneyCtx(c: C): MoneyCtx {
-  const settings = moneySettings(c.env);
-  if (!settings) fail(403, 'FORBIDDEN', MSG.moneyOff);
+/** Money context for this request on the main network, or on `chainId` when given (403 when deposits and
+ *  withdrawals are turned off, 400 for a network that isn't set up). The website never holds the hot wallet key. */
+function moneyCtx(c: C, chainId?: unknown): MoneyCtx {
+  const main = moneySettings(c.env);
+  if (!main) fail(403, 'FORBIDDEN', MSG.moneyOff);
+  const settings = chainId === undefined || chainId === null ? main : typeof chainId === 'number' ? networkSettings(main, chainId) : null;
+  if (!settings) fail(400, 'BAD_INPUT', '這個網路目前不能儲值或提領。');
   return { db: c.env.DB, settings, chain: c.var.deps.chain(settings), now: c.var.deps.now };
+}
+
+/** The same request context on another network. */
+function onNetwork(c: C, m: MoneyCtx, chainId: number): MoneyCtx {
+  const settings = networkSettings(m.settings, chainId)!;
+  return settings === m.settings ? m : { ...m, settings, chain: c.var.deps.chain(settings) };
 }
 
 async function balanceCents(db: D1Database, accountId: string): Promise<number> {
@@ -304,25 +313,41 @@ export function createApp(overrides: Partial<Deps> = {}) {
     const m = moneyCtx(c);
     await enforce(c.env.DB, 'money-read', account.id, LIMITS.moneyReads, m.now(), MSG.rateLimited);
     const allowed = moneyAllowed(m.settings, account);
-    // A chain hiccup must not break the list; the cron checks again.
-    if (allowed) await checkPendingReports(m, account.id).catch((e) => console.error('[money] pending', e));
-    const depositAddress = allowed && personalAddressesOn(m) ? await ensureDepositAddress(m, account.id) : null;
-    const [{ deposits, pending }, withdrawals, cents, withdrawAddresses, due] = await Promise.all([
+    const nets = m.settings.networks.map((n) => onNetwork(c, m, n.chainId));
+    if (allowed) {
+      // A chain hiccup must not break the list; the cron checks again.
+      const chains = await pendingReportChains(c.env.DB, account.id);
+      await Promise.all(
+        nets.filter((n) => chains.includes(n.settings.chainId)).map((n) => checkPendingReports(n, account.id).catch((e) => console.error('[money] pending', e))),
+      );
+    }
+    const networks = await Promise.all(
+      nets.map(async (n) => ({
+        chainId: n.settings.chainId,
+        depositAddress: allowed && personalAddressesOn(n) ? await ensureDepositAddress(n, account.id) : null,
+        withdrawAddresses: await listWithdrawAddresses(n, account),
+      })),
+    );
+    const [{ deposits, pending }, withdrawals, cents, due] = await Promise.all([
       listDeposits(m, account.id),
       listWithdrawals(m, account.id),
       balanceCents(c.env.DB, account.id),
-      listWithdrawAddresses(m, account),
       wagerDueCents(m, account.id),
     ]);
-    return c.json({ ok: true, allowed, balance: usdt(cents), deposits, pending, withdrawals, depositAddress, withdrawAddresses, wagerDue: usdt(due) });
+    // depositAddress and withdrawAddresses: the main network's, for clients from before there were more networks.
+    const main = networks[0];
+    return c.json({
+      ok: true, allowed, balance: usdt(cents), deposits, pending, withdrawals,
+      depositAddress: main.depositAddress, withdrawAddresses: main.withdrawAddresses, wagerDue: usdt(due), networks,
+    });
   });
 
   app.post('/wallet/deposits', async (c) => {
     enforceGeo(c);
     const account = await requireAccount(c);
-    const m = moneyCtx(c);
-    if (!moneyAllowed(m.settings, account)) fail(403, 'FORBIDDEN', MSG.moneyAccount);
     const body = await readBody(c);
+    const m = moneyCtx(c, body.chainId);
+    if (!moneyAllowed(m.settings, account)) fail(403, 'FORBIDDEN', MSG.moneyAccount);
     if (!isTxHash(body.txHash)) fail(400, 'BAD_INPUT', '這筆轉帳的編號不正確。');
     await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
     const r = await reportDeposit(m, account.id, body.txHash);
@@ -331,31 +356,31 @@ export function createApp(overrides: Partial<Deps> = {}) {
 
   app.post('/wallet/withdraw-addresses', async (c) => {
     const account = await requireAccount(c);
-    const m = moneyCtx(c);
-    if (!moneyAllowed(m.settings, account)) fail(403, 'FORBIDDEN', MSG.moneyAccount);
     const body = await readBody(c);
+    const m = moneyCtx(c, body.chainId);
+    if (!moneyAllowed(m.settings, account)) fail(403, 'FORBIDDEN', MSG.moneyAccount);
     await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
     const added = await addWithdrawAddress(m, account, body.address, body.label, c.env.HOT_WALLET_ADDRESS);
     // The owner is told in Telegram by the cron (notify/jobs.ts).
-    if (added) await playerAudit(c, account.id, 'withdraw_address_add', { address: added });
-    return c.json({ ok: true, addresses: await listWithdrawAddresses(m, account) });
+    if (added) await playerAudit(c, account.id, 'withdraw_address_add', { address: added, chainId: m.settings.chainId });
+    return c.json({ ok: true, chainId: m.settings.chainId, addresses: await listWithdrawAddresses(m, account) });
   });
 
   app.post('/wallet/withdraw-addresses/remove', async (c) => {
     const account = await requireAccount(c);
-    const m = moneyCtx(c);
     const body = await readBody(c);
+    const m = moneyCtx(c, body.chainId);
     await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
     const removed = await removeWithdrawAddress(m, account, body.address);
-    await playerAudit(c, account.id, 'withdraw_address_remove', { address: removed });
-    return c.json({ ok: true, addresses: await listWithdrawAddresses(m, account) });
+    await playerAudit(c, account.id, 'withdraw_address_remove', { address: removed, chainId: m.settings.chainId });
+    return c.json({ ok: true, chainId: m.settings.chainId, addresses: await listWithdrawAddresses(m, account) });
   });
 
   app.post('/wallet/withdrawals', async (c) => {
     enforceGeo(c);
     const account = await requireAccount(c);
-    const m = moneyCtx(c);
     const body = await readBody(c);
+    const m = moneyCtx(c, body.chainId);
     await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
     const r = await requestWithdrawal(m, account, body.token, body.amount, body.toAddress, c.env.HOT_WALLET_ADDRESS);
     return c.json({ ok: true, withdrawal: r.withdrawal, balance: usdt(r.balanceCents) });
@@ -374,13 +399,16 @@ export function createApp(overrides: Partial<Deps> = {}) {
 
   app.get('/admin/money', async (c) => {
     await requireAdmin(c);
-    return c.json(await moneyReport(moneyCtx(c), c.env.HOT_WALLET_ADDRESS));
+    return c.json(await moneyReport(moneyCtx(c), c.env.HOT_WALLET_ADDRESS, (s) => c.var.deps.chain(s)));
   });
 
   app.post('/admin/withdrawals/:id/approve', async (c) => {
     await requireAdmin(c);
     const id = idParam(c);
-    const ok = await approveWithdrawal(moneyCtx(c), id);
+    const m = moneyCtx(c);
+    const w = await m.db.prepare(`SELECT chain_id FROM withdrawals WHERE id = ?`).bind(id).first<{ chain_id: number }>();
+    if (w && networkGone(m, w)) fail(409, 'BAD_INPUT', '這筆提領的網路已經停用，不能出款；請按拒絕，錢會退回玩家餘額。');
+    const ok = await approveWithdrawal(m, id);
     if (!ok) fail(409, 'BAD_INPUT', '這筆提領不在等待確認的狀態。');
     await adminAudit(c, 'withdrawal_approve', { withdrawal: id });
     return c.json({ ok: true });

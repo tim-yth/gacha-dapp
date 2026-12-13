@@ -57,10 +57,10 @@ export interface SweepAmount {
   raw: string;
 }
 
-/** What the sweeper's low_gas state holds (sweep_state, read by server/notify/jobs.ts). */
+/** What the sweeper's low_gas state holds (sweep_state, one per network; read by server/notify/jobs.ts). */
 export interface SweeperLowGas {
   address: `0x${string}`;
-  /** BNB the sweeper has and needs for the next sweep, in wei (decimal strings; need '0' = unknown). */
+  /** Native coin (BNB, POL, ETH) the sweeper has and needs for the next sweep, in wei (decimal strings; need '0' = unknown). */
   have: string;
   need: string;
   /** Deposit addresses waiting to be swept. */
@@ -184,17 +184,26 @@ async function nextBatch(c: SweepCtx, factory: `0x${string}`, forwarder: `0x${st
   return batch.items.length ? batch : null;
 }
 
+/** sweep_state key of a network's low-gas note (the main network keeps the key it had before there were more). */
+function lowGasKey(s: MoneySettings): string {
+  return s.main ? 'low_gas' : `low_gas:${s.chainId}`;
+}
+
 /** Note (for the owner's Telegram message) that the sweeper can't pay the fee. */
 async function setLowGas(c: SweepCtx, v: SweeperLowGas): Promise<void> {
   await c.db
-    .prepare(`INSERT INTO sweep_state (key, value, at) VALUES ('low_gas', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
-    .bind(JSON.stringify(v), c.now())
+    .prepare(`INSERT INTO sweep_state (key, value, at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+    .bind(lowGasKey(c.settings), JSON.stringify(v), c.now())
     .run();
 }
 
-/** The sweeper stopped for lack of BNB (null = it is fine). */
-export async function sweeperLowGas(db: D1Database): Promise<(SweeperLowGas & { at: number }) | null> {
-  const r = await db.prepare(`SELECT value, at FROM sweep_state WHERE key = 'low_gas'`).first<{ value: string; at: number }>();
+async function clearLowGas(c: SweepCtx): Promise<void> {
+  await c.db.prepare(`DELETE FROM sweep_state WHERE key = ?`).bind(lowGasKey(c.settings)).run();
+}
+
+/** The sweeper stopped on this network for lack of its native coin for fees (null = it is fine). */
+export async function sweeperLowGas(db: D1Database, s: MoneySettings): Promise<(SweeperLowGas & { at: number }) | null> {
+  const r = await db.prepare(`SELECT value, at FROM sweep_state WHERE key = ?`).bind(lowGasKey(s)).first<{ value: string; at: number }>();
   return r ? { ...(JSON.parse(r.value) as SweeperLowGas), at: r.at } : null;
 }
 
@@ -333,7 +342,7 @@ async function signBatch(c: SweepCtx, factory: `0x${string}`, sweeper: `0x${stri
         nonce, signed.raw, signed.hash, need.toString(), now, now,
       ),
     ...inParts(c.db, (marks) => `UPDATE deposits SET sweep_id = ? WHERE id IN (${marks}) AND sweep_id IS NULL AND swept_at IS NULL`, [id], batch.depositIds),
-    c.db.prepare(`DELETE FROM sweep_state WHERE key = 'low_gas'`),
+    c.db.prepare(`DELETE FROM sweep_state WHERE key = ?`).bind(lowGasKey(c.settings)),
   ]);
   return id;
 }
@@ -341,11 +350,11 @@ async function signBatch(c: SweepCtx, factory: `0x${string}`, sweeper: `0x${stri
 export interface SweepResult {
   /** Sweeps confirmed in this run. */
   swept: number;
-  /** The sweeper stopped: not enough BNB for the fee. */
+  /** The sweeper stopped: not enough of the native coin for the fee. */
   lowGas?: boolean;
 }
 
-/** Follow the sweep in flight, then sweep batch after batch until `deadline` (ms). */
+/** On this network: follow the sweep in flight, then sweep batch after batch until `deadline` (ms). */
 export async function processSweeps(c: SweepCtx, deadline: number, sleep: (ms: number) => Promise<void>): Promise<SweepResult> {
   const s = c.settings;
   const sweeper = c.chain.sweeperAddress();
@@ -366,7 +375,7 @@ export async function processSweeps(c: SweepCtx, deadline: number, sleep: (ms: n
   while (c.now() < deadline) {
     const batch = await nextBatch(c, s.depositFactory, s.depositForwarder);
     if (!batch) {
-      await c.db.prepare(`DELETE FROM sweep_state WHERE key = 'low_gas'`).run();
+      await clearLowGas(c);
       break;
     }
     const id = await signBatch(c, s.depositFactory, sweeper, batch);
@@ -384,24 +393,28 @@ export async function processSweeps(c: SweepCtx, deadline: number, sleep: (ms: n
 
 // ---------- cron (worker/money-cron.ts) ----------
 
-const LEASE = 'sweep-cron';
+/** One lease per network (the main network keeps the name it had before there were more), so a slow
+ *  network never holds up the others and two runs never sweep the same network at once. */
+function leaseOf(s: MoneySettings): string {
+  return s.main ? 'sweep-cron' : `sweep-cron:${s.chainId}`;
+}
 /** A run stops starting new work after this long (the lease lasts a bit longer). */
 const RUN_MS = 25_000;
 const LEASE_MS = 90_000;
 
-async function acquire(db: D1Database, holder: string, now: number): Promise<boolean> {
+async function acquire(db: D1Database, lease: string, holder: string, now: number): Promise<boolean> {
   const r = await db
     .prepare(
       `INSERT INTO leases (name, holder, until) VALUES (?, ?, ?)
        ON CONFLICT(name) DO UPDATE SET holder = excluded.holder, until = excluded.until WHERE leases.until < ?`,
     )
-    .bind(LEASE, holder, now + LEASE_MS, now)
+    .bind(lease, holder, now + LEASE_MS, now)
     .run();
   return r.meta.changes === 1;
 }
 
-async function release(db: D1Database, holder: string): Promise<void> {
-  await db.prepare(`UPDATE leases SET until = 0 WHERE name = ? AND holder = ?`).bind(LEASE, holder).run();
+async function release(db: D1Database, lease: string, holder: string): Promise<void> {
+  await db.prepare(`UPDATE leases SET until = 0 WHERE name = ? AND holder = ?`).bind(lease, holder).run();
 }
 
 export interface SweepRun extends SweepResult {
@@ -416,19 +429,39 @@ export interface SweepDeps {
   sweepChain(settings: MoneySettings, sweepKey?: string): SweepChain;
 }
 
-/** One cron run of the sweeper: needs MONEY=on, DEPOSIT_FACTORY, DEPOSIT_FORWARDER and the secret SWEEP_KEY. */
-export async function runSweepJobs(env: Env & { SWEEP_KEY?: string }, deps: SweepDeps): Promise<SweepRun> {
-  const settings = moneySettings(env);
-  if (!settings?.depositFactory || !settings.depositForwarder || !env.SWEEP_KEY?.trim()) return { ran: false, swept: 0 };
+/** One network's cron run, under that network's lease. Never throws: a failure is in `error`. */
+async function runNetwork(env: Env, settings: MoneySettings, sweepKey: string, deps: SweepDeps): Promise<SweepRun> {
   const holder = crypto.randomUUID();
+  const lease = leaseOf(settings);
   const start = deps.now();
-  if (!(await acquire(env.DB, holder, start))) return { ran: false, swept: 0 };
   try {
-    const c: SweepCtx = { db: env.DB, settings, chain: deps.sweepChain(settings, env.SWEEP_KEY), now: deps.now };
+    if (!(await acquire(env.DB, lease, holder, start))) return { ran: false, swept: 0 };
+  } catch (e) {
+    return { ran: false, swept: 0, error: `${settings.chainId}: ${errorText(e)}` };
+  }
+  try {
+    const c: SweepCtx = { db: env.DB, settings, chain: deps.sweepChain(settings, sweepKey), now: deps.now };
     return { ran: true, ...(await processSweeps(c, start + RUN_MS, deps.sleep)) };
   } catch (e) {
-    return { ran: true, swept: 0, error: errorText(e) };
+    return { ran: true, swept: 0, error: `${settings.chainId}: ${errorText(e)}` };
   } finally {
-    await release(env.DB, holder);
+    await release(env.DB, lease, holder).catch(() => {});
   }
+}
+
+/** One cron run of the sweeper on every network that has a deposit factory and forwarder, side by side
+ *  (needs MONEY=on and the secret SWEEP_KEY; on EVM networks the same sweeper key is the factory owner everywhere). */
+export async function runSweepJobs(env: Env & { SWEEP_KEY?: string }, deps: SweepDeps): Promise<SweepRun> {
+  const settings = moneySettings(env);
+  const key = env.SWEEP_KEY?.trim();
+  const networks = settings?.networks.filter((n) => n.depositFactory && n.depositForwarder) ?? [];
+  if (!key || networks.length === 0) return { ran: false, swept: 0 };
+  const runs = await Promise.all(networks.map((n) => runNetwork(env, n, key, deps)));
+  const errors = runs.map((r) => r.error).filter(Boolean);
+  return {
+    ran: runs.some((r) => r.ran),
+    swept: runs.reduce((a, r) => a + r.swept, 0),
+    ...(runs.some((r) => r.lowGas) ? { lowGas: true } : {}),
+    ...(errors.length ? { error: errors.join(' · ') } : {}),
+  };
 }

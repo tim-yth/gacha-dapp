@@ -2,7 +2,7 @@
 // Time ranges use the time prefix of plays.id / accounts.id (server/util.ts timePrefix),
 // so a range is an index range scan instead of a full table read.
 import type {
-  AdminBucket, AdminGameRow, AdminGamesResponse, AdminHotWallet, AdminOverviewResponse, AdminRange, AdminRtpFlag,
+  AdminBucket, AdminGameRow, AdminGamesResponse, AdminHotWallet, AdminHotWalletNetwork, AdminOverviewResponse, AdminRange, AdminRtpFlag,
   AdminSeriesPoint, AdminSeriesResponse,
 } from '../shared/admin-types';
 import { ADMIN_RANGES } from '../shared/admin-types';
@@ -13,7 +13,8 @@ import { isTestnet } from './config';
 import type { C } from './env';
 import { fail } from './errors';
 import { moneySettings } from './money/config';
-import { balances } from './money/report';
+import type { MoneySettings } from './money/config';
+import { balancesWithin } from './money/report';
 import { timePrefix, usdt } from './util';
 
 const HOUR = 3_600_000;
@@ -23,7 +24,6 @@ export const TZ_OFFSET_MS = 8 * HOUR;
 const RANGE_MS: Record<AdminRange, number | null> = { '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, all: null };
 /** A game needs this many settled rounds in the range before its RTP is judged. */
 export const MIN_ROUNDS_FOR_RTP = 1000;
-const CHAIN_READ_MS = 6_000;
 
 export function parseRange(raw: string | undefined, fallback: AdminRange = '24h'): AdminRange {
   if (raw === undefined || raw === '') return fallback;
@@ -65,37 +65,35 @@ export function rtpCheck(
   return { rtp, se, flag: off ? (diff > 0 ? 'high' : 'low') : 'ok' };
 }
 
-async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+const cut2 = (n: number) => Math.floor(n * 100 + 1e-6) / 100;
+
+/** The withdrawal wallet on one network (a network that can't be read in time has usd null and an error). */
+async function hotWalletOn(c: C, s: MoneySettings, address: `0x${string}`): Promise<AdminHotWalletNetwork> {
+  let tokens: Record<string, string>;
   try {
-    return await Promise.race([p, new Promise<T>((_, reject) => (timer = setTimeout(() => reject(new Error('timeout')), ms)))]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
+    tokens = await balancesWithin({ db: c.env.DB, settings: s, chain: c.var.deps.chain(s), now: c.var.deps.now }, address);
+  } catch (e) {
+    tokens = { error: e instanceof Error ? e.message.slice(0, 160) : 'unavailable' };
   }
+  const { error: _e, ...rest } = tokens;
+  const error = tokens.error ?? null;
+  const usd = error ? null : cut2(s.tokens.reduce((sum, t) => sum + Number(rest[t.symbol] ?? 0), 0));
+  return { chainId: s.chainId, name: s.chainName, shortName: s.shortName, nativeSymbol: s.nativeSymbol, usd, tokens: rest, error };
 }
 
-/** Balances of the withdrawal wallet (USDT + USDC… as dollars); null when money is off or no address is set. */
+/** Balances of the withdrawal wallet (USDT + USDC… as dollars, every network added up); null when money is off or no address is set. */
 async function hotWallet(c: C): Promise<{ on: boolean; hot: AdminHotWallet | null }> {
   const settings = moneySettings(c.env);
   if (!settings) return { on: false, hot: null };
   const address = c.env.HOT_WALLET_ADDRESS?.trim();
   if (!address) return { on: true, hot: null };
-  const m = { db: c.env.DB, settings, chain: c.var.deps.chain(settings), now: c.var.deps.now };
-  let tokens: Record<string, string>;
-  try {
-    tokens = await withTimeout(balances(m, address as `0x${string}`), CHAIN_READ_MS);
-  } catch {
-    tokens = { error: 'timeout' };
-  }
-  const error = tokens.error ?? null;
-  let usd: number | null = null;
-  if (!error) {
-    usd = 0;
-    for (const t of settings.tokens) usd += Number(tokens[t.symbol] ?? 0);
-    usd = Math.floor(usd * 100) / 100;
-  }
-  const { error: _e, ...rest } = tokens;
-  return { on: true, hot: { address, usd, tokens: rest, error } };
+  const networks = await Promise.all(settings.networks.map((s) => hotWalletOn(c, s, address as `0x${string}`)));
+  const read = networks.filter((n) => n.usd !== null);
+  const failed = networks.filter((n) => n.error !== null);
+  const usd = read.length ? cut2(read.reduce((sum, n) => sum + n.usd!, 0)) : null;
+  const error = failed.length === 0 ? null : networks.length === 1 ? failed[0].error : failed.map((n) => `${n.shortName}: ${n.error}`).join(' · ');
+  const main = networks.find((n) => n.chainId === settings.chainId) ?? networks[0];
+  return { on: true, hot: { address, usd, tokens: main.tokens, error, networks } };
 }
 
 export async function adminOverview(c: C): Promise<AdminOverviewResponse> {

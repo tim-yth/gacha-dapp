@@ -58,6 +58,6 @@ export function configDto(env: Env, paused: boolean, lang: Lang = DEFAULT_LANG):
     buybackHours: LIMITS.buybackMs / 3_600_000,
     faucet: testnet ? { amount: LIMITS.faucetCents / 100, cooldownMinutes: LIMITS.faucetCooldownMs / 60_000 } : null,
     paused,
-    money: money && { ...money, chainName: t(lang, money.chainName) },
+    money: money && { ...money, chainName: t(lang, money.chainName), networks: money.networks.map((n) => ({ ...n, chainName: t(lang, n.chainName) })) },
   };
 }

@@ -11,13 +11,43 @@ export const BIG_WIN = { mult: 50, payout: 100 } as const;
 
 // ---------- GET /api/admin/overview?range= ----------
 
-export interface AdminHotWallet {
-  address: string;
-  /** Sum of the stablecoins (USDT, USDC…) it holds; null when the chain can't be read. */
+/** A deposit/withdrawal network (server/money/config.ts MONEY_CHAINS). */
+export interface AdminChain {
+  id: number;
+  /** 「BNB Smart Chain 測試網」「Polygon Amoy 測試網」. */
+  name: string;
+  /** 「BNB Chain」「Polygon」. */
+  shortName: string;
+  /** Block explorer (append /tx/<hash> or /address/<address>). */
+  explorer: string;
+  /** The coin its fees are paid in: BNB, POL, ETH. */
+  nativeSymbol: string;
+  testnet: boolean;
+}
+
+/** The withdrawal wallet on one network. */
+export interface AdminHotWalletNetwork {
+  chainId: number;
+  name: string;
+  shortName: string;
+  nativeSymbol: string;
+  /** Sum of the stablecoins it holds on this network; null when the network can't be read. */
   usd: number | null;
-  /** Raw balances by symbol (BNB included), as decimal strings. */
+  /** Raw balances by symbol (the native coin included), as decimal strings. */
   tokens: Record<string, string>;
   error: string | null;
+}
+
+export interface AdminHotWallet {
+  address: string;
+  /** Sum of the stablecoins (USDT, USDC…) it holds on every network that could be read; null when none could. */
+  usd: number | null;
+  /** The main network's raw balances by symbol (its native coin included), as decimal strings; every network in `networks`. */
+  tokens: Record<string, string>;
+  /** Set when a network couldn't be read (its stablecoins are then left out of usd). */
+  error: string | null;
+  /** Every network, the main one first (the same address on each). */
+  networks: AdminHotWalletNetwork[];
 }
 
 export interface AdminOverviewResponse {
@@ -179,6 +209,8 @@ export interface AdminLedgerRow {
 
 export interface AdminDepositRow {
   id: string;
+  /** Network it arrived on (AdminPlayerDetailResponse.chains / AdminMoneyResponse.networks). */
+  chainId: number;
   token: string;
   amount: number;
   from: string;
@@ -190,6 +222,8 @@ export interface AdminDepositRow {
 export interface AdminWithdrawalRow {
   id: string;
   accountId: string;
+  /** Network it is paid on. */
+  chainId: number;
   token: string;
   amount: number;
   toAddress: string;
@@ -211,7 +245,10 @@ export interface AdminPlayerDetailResponse {
   ledger: AdminLedgerRow[];
   deposits: AdminDepositRow[];
   withdrawals: AdminWithdrawalRow[];
+  /** Block explorer of the main network (null when deposits and withdrawals are off). */
   explorer: string | null;
+  /** Networks by chain id: every one set up now, plus any other the rows above are on (when known). */
+  chains: Record<number, AdminChain>;
 }
 
 // ---------- GET /api/admin/system ----------
@@ -256,16 +293,44 @@ export interface AdminSystemResponse {
 
 // ---------- GET /api/admin/money (server/money/report.ts) ----------
 
+/** A wallet's on-chain balances by symbol (decimal strings, the native coin included); `error` set when they can't be read. */
+export interface AdminWalletBalances {
+  address: string;
+  balances: Record<string, string>;
+}
+
+export interface AdminMoneyWallets {
+  deposit: AdminWalletBalances;
+  hot: AdminWalletBalances | null;
+}
+
+export interface AdminMoneyNetwork {
+  chain: AdminChain;
+  wallets: AdminMoneyWallets;
+}
+
+export interface AdminUnmatchedDeposit {
+  id: string;
+  chainId: number;
+  token: string;
+  from: string;
+  txHash: string;
+  amount: number;
+  createdAt: number;
+}
+
 export interface AdminMoneyResponse {
   ok: true;
-  chain: { id: number; name: string; explorer: string };
+  /** The main network (kept for older pages; every network in `networks`). */
+  chain: AdminChain;
+  /** Across every network. */
   totals: { deposited: number; withdrawn: number; owed: number; walletBalances: number };
-  wallets: {
-    deposit: { address: string; balances: Record<string, string> };
-    hot: { address: string; balances: Record<string, string> } | null;
-  };
+  /** The main network's wallets (kept for older pages). */
+  wallets: AdminMoneyWallets;
+  /** Every network, the main one first, with its wallets' balances (read side by side; one that can't be read has `error` in its balances). */
+  networks: AdminMoneyNetwork[];
   waiting: AdminWithdrawalRow[];
   inflight: AdminWithdrawalRow[];
   recent: AdminWithdrawalRow[];
-  unmatchedDeposits: { id: string; token: string; from: string; txHash: string; amount: number; createdAt: number }[];
+  unmatchedDeposits: AdminUnmatchedDeposit[];
 }

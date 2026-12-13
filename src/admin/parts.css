@@ -170,6 +170,49 @@ button.adm-row:hover {
     flex-basis: 100%;
   }
 }
+/* Network label on a money row (not a status, so no dot and a squarer shape than .adm-chip). */
+.adm-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: 1px;
+  color: var(--label-2);
+  box-shadow: inset 0 0 0 0.5px var(--separator);
+  background: var(--fill-4);
+}
+.adm-row-title .adm-tag {
+  margin-left: 4px;
+}
+/* One network's two wallets: side by side from tablet width up. */
+.adm-wallets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+@media (min-width: 640px) {
+  .adm-wallets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+  }
+}
+.adm-wallet h3 {
+  font-size: var(--text-subhead);
+  line-height: var(--leading-subhead);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.adm-wallet .adm-wallet-addr {
+  font-size: var(--text-footnote);
+  line-height: var(--leading-footnote);
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
 .adm-kv {
   display: grid;
   grid-template-columns: auto 1fr;

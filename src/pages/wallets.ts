@@ -628,6 +628,48 @@ const ADD_CHAIN: Record<number, AddChainParams> = {
     rpcUrls: ['https://data-seed-prebsc-1-s1.bnbchain.org:8545', 'https://bsc-testnet-rpc.publicnode.com'],
     blockExplorerUrls: ['https://testnet.bscscan.com'],
   },
+  137: {
+    chainId: '0x89',
+    chainName: 'Polygon Mainnet',
+    nativeCurrency: { name: 'POL', symbol: 'POL', decimals: 18 },
+    rpcUrls: ['https://polygon-bor-rpc.publicnode.com'],
+    blockExplorerUrls: ['https://polygonscan.com'],
+  },
+  80002: {
+    chainId: '0x13882',
+    chainName: 'Polygon Amoy Testnet',
+    nativeCurrency: { name: 'POL', symbol: 'POL', decimals: 18 },
+    rpcUrls: ['https://polygon-amoy-bor-rpc.publicnode.com', 'https://rpc-amoy.polygon.technology'],
+    blockExplorerUrls: ['https://amoy.polygonscan.com'],
+  },
+  8453: {
+    chainId: '0x2105',
+    chainName: 'Base',
+    nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+    rpcUrls: ['https://mainnet.base.org', 'https://base-rpc.publicnode.com'],
+    blockExplorerUrls: ['https://basescan.org'],
+  },
+  84532: {
+    chainId: '0x14a34',
+    chainName: 'Base Sepolia',
+    nativeCurrency: { name: 'Sepolia Ether', symbol: 'ETH', decimals: 18 },
+    rpcUrls: ['https://sepolia.base.org', 'https://base-sepolia-rpc.publicnode.com'],
+    blockExplorerUrls: ['https://sepolia.basescan.org'],
+  },
+  1: {
+    chainId: '0x1',
+    chainName: 'Ethereum Mainnet',
+    nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+    rpcUrls: ['https://ethereum-rpc.publicnode.com'],
+    blockExplorerUrls: ['https://etherscan.io'],
+  },
+  11155111: {
+    chainId: '0xaa36a7',
+    chainName: 'Sepolia',
+    nativeCurrency: { name: 'Sepolia Ether', symbol: 'ETH', decimals: 18 },
+    rpcUrls: ['https://ethereum-sepolia-rpc.publicnode.com'],
+    blockExplorerUrls: ['https://sepolia.etherscan.io'],
+  },
 };
 
 export async function chainOf(p: Eip1193): Promise<number | null> {
@@ -709,10 +751,13 @@ export async function feeBalance(p: Eip1193, owner: string): Promise<bigint | nu
   }
 }
 
-async function sendTransaction(p: Eip1193, tx: { from: string; to: string; data: string }): Promise<string> {
+/** Send on `chainId` only: the wallet must still be on it right before sending (a player can switch networks
+ *  in the wallet meanwhile), and the request names it so wallets that check refuse a mismatch. */
+async function sendTransaction(p: Eip1193, chainId: number, tx: { from: string; to: string; data: string }): Promise<string> {
+  if ((await chainOf(p)) !== chainId) throw new WalletIssue('network');
   let hash: unknown;
   try {
-    hash = await p.request({ method: 'eth_sendTransaction', params: [{ ...tx, value: '0x0' }] });
+    hash = await p.request({ method: 'eth_sendTransaction', params: [{ ...tx, value: '0x0', chainId: `0x${chainId.toString(16)}` }] });
   } catch (e) {
     if (busy(e)) throw new WalletIssue('busy');
     throw e;
@@ -731,18 +776,18 @@ export interface TokenRef {
  * (skipped when the wallet can't tell), then asks it to send transfer(to, amount).
  * Resolves with the transaction hash as soon as the wallet has sent it.
  */
-export async function sendTokenTransfer(p: Eip1193, from: string, token: TokenRef, to: string, amount: number, onAsk?: () => void): Promise<string> {
+export async function sendTokenTransfer(p: Eip1193, chainId: number, from: string, token: TokenRef, to: string, amount: number, onAsk?: () => void): Promise<string> {
   const { toRaw, transferData } = await import('./chain-calls');
   const raw = toRaw(amount, token.decimals);
   const [have, fee] = await Promise.all([tokenBalance(p, token.address, from), feeBalance(p, from)]);
   if (have !== null && have < raw) throw new WalletIssue('low-balance', rawToAmount(have, token.decimals));
   if (fee !== null && fee === 0n) throw new WalletIssue('no-fee');
   onAsk?.();
-  return sendTransaction(p, { from, to: token.address, data: transferData(to, raw) });
+  return sendTransaction(p, chainId, { from, to: token.address, data: transferData(to, raw) });
 }
 
 /** Test network: the token's public faucet() mints test coins to `from` (needs a little test BNB for the fee). */
-export async function mintTestTokens(p: Eip1193, from: string, token: string, onAsk?: () => void): Promise<string> {
+export async function mintTestTokens(p: Eip1193, chainId: number, from: string, token: string, onAsk?: () => void): Promise<string> {
   const { faucetData, nextFaucetAtData } = await import('./chain-calls');
   // Claimed within the hour: the transaction would fail (wallets then show no fee and a disabled button), so say so instead.
   try {
@@ -757,7 +802,7 @@ export async function mintTestTokens(p: Eip1193, from: string, token: string, on
   const fee = await feeBalance(p, from);
   if (fee !== null && fee === 0n) throw new WalletIssue('no-fee');
   onAsk?.();
-  return sendTransaction(p, { from, to: token, data: faucetData() });
+  return sendTransaction(p, chainId, { from, to: token, data: faucetData() });
 }
 
 /** Ask the wallet for the transaction's result until `timeoutMs`: 'success' | 'reverted', or null (still waiting). */

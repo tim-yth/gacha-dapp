@@ -1,26 +1,29 @@
 // Telegram messages to the owner, sent by the money cron worker (worker/money-cron.ts) every
 // minute, after the money jobs:
-//   a. a withdrawal waits for review: amount, wallet, why, the player's totals, ✅ 核准 / ❌ 拒絕
-//   b. the hot wallet can't cover the withdrawals waiting to be paid, or its BNB for fees is low
-//      (at most once every 6 h per token / for BNB); the sweeper wallet stopped for lack of BNB
-//      for fees (server/money/sweeps.ts, at most once every 6 h)
+//   a. a withdrawal waits for review: amount, network, wallet, why, the player's totals, ✅ 核准 / ❌ 拒絕
+//   b. on a network, the hot wallet can't cover the withdrawals waiting to be paid there, or its coin
+//      for fees (BNB, POL, ETH) is low (at most once every 6 h per network and token / fee coin); the
+//      sweeper wallet stopped for lack of that coin (server/money/sweeps.ts, at most once every 6 h)
 //   c. a withdrawal failed (it was refunded), or has been paying for 15 minutes without finishing
 //   d. money arrived from an unknown sender (an unmatched deposit of 1.00 or more)
 //   f. a player added a withdrawal address (usable after WITHDRAW_ADDRESS_DELAY_MINUTES)
 //   e. a short daily summary at 09:00 Asia/Taipei (NOTIFY_DAILY=off turns it off)
-// Something is marked as told only after Telegram accepted the message, so a message that
+// Messages about one withdrawal, deposit or address name its network and link to that network's
+// explorer. Something is marked as told only after Telegram accepted the message, so a message that
 // couldn't be sent is tried again on the next run; an own lease keeps two runs from sending
 // the same thing. Failures and deposits from before notifications were first switched on (or
 // older than 3 days) are not reported; the admin report still lists them.
 import { getAddress, isAddress } from 'viem';
 import type { Deps, Env } from '../env';
+import type { ChainClient } from '../money/chain';
 import { centsToRaw, moneySettings } from '../money/config';
+import type { MoneySettings } from '../money/config';
 import type { MoneyCtx } from '../money/deposits';
-import { balances } from '../money/report';
+import { balancesWithin } from '../money/report';
 import { sweeperLowGas } from '../money/sweeps';
 import type { WithdrawalRow } from '../money/withdrawals';
 import { notifySettings } from './config';
-import { netOf, playerTotals } from './data';
+import { netById, netOf, playerTotals } from './data';
 import type { DailyNumbers, Net, NewWithdrawAddress, Shortfall, UnmatchedDeposit } from './format';
 import { dailyText, failedText, reviewButtons, reviewText, shortText, stuckText, sweeperGasText, taipeiDate, taipeiHour, unmatchedText, withdrawAddressText } from './format';
 import type { Keyboard, TelegramClient } from './telegram';
@@ -36,9 +39,9 @@ const STUCK_MS = 15 * 60_000;
 const LOOKBACK_MS = 3 * 24 * 3_600_000;
 /** Smaller unknown deposits are usually dust or address-poisoning spam. */
 const UNMATCHED_MIN_CENTS = 100;
-/** Warn about the fee balance below 0.002 BNB; paying stops below 0.0005 BNB (withdrawals.ts). */
-const LOW_GAS_WEI = 2_000_000_000_000_000n;
-const STOP_GAS_WEI = 500_000_000_000_000n;
+/** Warn about the fee coin below this many times the network's minGasWei (paying stops below minGasWei,
+ *  withdrawals.ts): 0.002 BNB on BNB Chain. */
+const LOW_GAS_TIMES = 4n;
 /** Daily summary from 09:00 to 12:00 Taiwan time (a late start the same morning still sends it). */
 const DAILY_FROM_HOUR = 9;
 const DAILY_UNTIL_HOUR = 12;
@@ -51,9 +54,13 @@ export interface NotifyRun {
 }
 
 interface Run {
+  /** The main network. */
   m: MoneyCtx;
+  /** A network's chain client (built once per run). */
+  chainOf: (s: MoneySettings) => ChainClient;
   tg: TelegramClient;
   owner: string;
+  /** The main network (messages not about one network: the daily summary's title). */
   net: Net;
   hot: `0x${string}` | null;
   /** Reports start here: notifications first switched on, at most 3 days back. */
@@ -90,6 +97,12 @@ function errorText(e: unknown): string {
   return (e instanceof Error ? e.message : String(e)).slice(0, 200);
 }
 
+/** The network of a withdrawal, deposit or address row. */
+const netOfRow = (r: Run, chainId: number) => netById(r.m.settings, chainId);
+
+/** State keys of the main network stay as they were before there were more networks. */
+const onNet = (s: MoneySettings, key: string) => (s.main ? key : `${key}:${s.chainId}`);
+
 /** Send one message to the owner. False when this run's budget is used up or Telegram refused.
  *  Only a refusal of this one message (a 400 about its content) lets the run go on to the next;
  *  anything else (Telegram down, 429, the owner hasn't pressed Start: "chat not found") ends
@@ -121,7 +134,7 @@ async function reviews(r: Run): Promise<void> {
     .bind(MAX_MESSAGES)
     .all<WithdrawalRow>();
   for (const w of results) {
-    const text = reviewText(r.net, w, await playerTotals(db, w.account_id, w.id));
+    const text = reviewText(netOfRow(r, w.chain_id), w, await playerTotals(db, w.account_id, w.id));
     if (!(await deliver(r, text, reviewButtons(w.id)))) {
       if (r.budget <= 0) return;
       continue;
@@ -143,7 +156,7 @@ async function problems(r: Run): Promise<void> {
     .bind(r.from, MAX_MESSAGES)
     .all<WithdrawalRow>();
   for (const w of failed) {
-    if (await deliver(r, failedText(r.net, w))) await setState(db, `failed:${w.id}`, now);
+    if (await deliver(r, failedText(netOfRow(r, w.chain_id), w))) await setState(db, `failed:${w.id}`, now);
     else if (r.budget <= 0) return;
   }
 
@@ -163,56 +176,89 @@ async function problems(r: Run): Promise<void> {
     const seen = (await stateAt(db, `inflight:${w.id}`)) ?? now;
     const since = Math.min(seen, w.sent_at ?? seen);
     if (now - since < STUCK_MS || (await stateAt(db, `stuck:${w.id}`)) !== null) continue;
-    if (await deliver(r, stuckText(r.net, w, Math.floor((now - since) / 60_000)))) await setState(db, `stuck:${w.id}`, now);
+    if (await deliver(r, stuckText(netOfRow(r, w.chain_id), w, Math.floor((now - since) / 60_000)))) await setState(db, `stuck:${w.id}`, now);
     else if (r.budget <= 0) return;
   }
 }
 
-// b. hot wallet short
-async function hotWallet(r: Run): Promise<void> {
-  if (!r.hot) return;
-  const { db, settings: s, chain } = r.m;
+/** Chain reads of one network's check give up after this long. */
+const CHAIN_READ_MS = 8_000;
+
+function withinMs<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p, new Promise<T>((_, reject) => (timer = setTimeout(() => reject(new Error('timeout')), ms)))]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+}
+
+// b. hot wallet short, network by network (one message each)
+type Owed = { chain_id: number; token_address: string; cents: number };
+
+async function hotWalletOn(r: Run, s: MoneySettings, hot: `0x${string}`, owed: Owed[]): Promise<void> {
+  const { db } = r.m;
+  const chain = r.chainOf(s);
   const now = r.m.now();
-  const { results: owed } = await db
-    .prepare(
-      `SELECT token_address, COALESCE(SUM(amount_cents), 0) AS cents FROM withdrawals
-       WHERE chain_id = ? AND status IN ('queued', 'review') GROUP BY token_address`,
-    )
-    .bind(s.chainId)
-    .all<{ token_address: string; cents: number }>();
   const due = async (key: string) => {
     const last = await stateAt(db, key);
     return last === null || now - last >= LOW_EVERY_MS;
   };
   const items: Shortfall[] = [];
   const keys: string[] = [];
-  for (const t of s.tokens) {
-    const cents = owed.filter((o) => o.token_address.toLowerCase() === t.address.toLowerCase()).reduce((a, o) => a + o.cents, 0);
-    if (cents <= 0) continue;
+  const wanted = s.tokens
+    .map((t) => ({ t, cents: owed.filter((o) => o.token_address.toLowerCase() === t.address.toLowerCase()).reduce((a, o) => a + o.cents, 0) }))
+    .filter((x) => x.cents > 0);
+  // All reads first, within a time limit: a dead node must not keep this run past its lease (a second
+  // run would then send the same message again).
+  const [gas, ...haves] = await withinMs(
+    Promise.all([chain.nativeBalance(hot), ...wanted.map((x) => chain.tokenBalance(x.t.address, hot))]),
+    CHAIN_READ_MS,
+  );
+  for (const [i, { t, cents }] of wanted.entries()) {
     const need = centsToRaw(cents, t.decimals);
-    const have = await chain.tokenBalance(t.address, r.hot);
-    if (have >= need || !(await due(`low:${t.symbol}`))) continue;
+    const key = onNet(s, `low:${t.symbol}`);
+    const have = haves[i];
+    if (have >= need || !(await due(key))) continue;
     items.push({ kind: 'token', symbol: t.symbol, decimals: t.decimals, have, need });
-    keys.push(`low:${t.symbol}`);
+    keys.push(key);
   }
-  const gas = await chain.nativeBalance(r.hot);
-  if (gas < LOW_GAS_WEI && (await due('low:BNB'))) {
-    items.push({ kind: 'gas', have: gas, stopAt: STOP_GAS_WEI });
-    keys.push('low:BNB');
+  const gasKey = onNet(s, `low:${s.nativeSymbol}`);
+  if (gas < LOW_GAS_TIMES * s.minGasWei && (await due(gasKey))) {
+    items.push({ kind: 'gas', have: gas, stopAt: s.minGasWei });
+    keys.push(gasKey);
   }
-  if (items.length && (await deliver(r, shortText(r.net, r.hot, items)))) {
+  if (items.length && (await deliver(r, shortText(netOf(s), hot, items)))) {
     for (const k of keys) await setState(db, k, now);
   }
 }
 
-// b. sweeper wallet short of BNB for fees (it noted so in sweep_state; it has no key here)
+async function hotWallet(r: Run): Promise<void> {
+  if (!r.hot) return;
+  const { results: owed } = await r.m.db
+    .prepare(
+      `SELECT chain_id, token_address, COALESCE(SUM(amount_cents), 0) AS cents FROM withdrawals
+       WHERE status IN ('queued', 'review') GROUP BY chain_id, token_address`,
+    )
+    .all<Owed>();
+  // Each network on its own: one network's node being down must not hide another's shortfall.
+  const errors: string[] = [];
+  for (const s of r.m.settings.networks) {
+    if (r.budget <= 0) break;
+    await hotWalletOn(r, s, r.hot, owed.filter((o) => o.chain_id === s.chainId)).catch((e) => errors.push(`${s.chainId} ${errorText(e)}`));
+  }
+  if (errors.length) throw new Error(errors.join(' · '));
+}
+
+// b. sweeper wallet short of its network's coin for fees (it noted so in sweep_state; it has no key here)
 async function sweeperWallet(r: Run): Promise<void> {
-  const low = await sweeperLowGas(r.m.db);
-  if (!low) return;
-  const now = r.m.now();
-  const last = await stateAt(r.m.db, 'low:sweeper');
-  if (last !== null && now - last < LOW_EVERY_MS) return;
-  if (await deliver(r, sweeperGasText(r.net, low))) await setState(r.m.db, 'low:sweeper', now);
+  for (const s of r.m.settings.networks) {
+    const low = await sweeperLowGas(r.m.db, s);
+    if (!low) continue;
+    const now = r.m.now();
+    const key = onNet(s, 'low:sweeper');
+    const last = await stateAt(r.m.db, key);
+    if (last !== null && now - last < LOW_EVERY_MS) continue;
+    if (await deliver(r, sweeperGasText(netOf(s), low))) await setState(r.m.db, key, now);
+  }
 }
 
 // d. money from unknown senders
@@ -220,14 +266,14 @@ async function unmatched(r: Run): Promise<void> {
   const { db } = r.m;
   const { results } = await db
     .prepare(
-      `SELECT id, account_id, token, from_address, tx_hash, amount_cents FROM deposits
+      `SELECT id, account_id, chain_id, token, from_address, tx_hash, amount_cents FROM deposits
        WHERE status = 'unmatched' AND notified_at IS NULL AND created_at >= ? AND amount_cents >= ?
        ORDER BY created_at LIMIT ?`,
     )
     .bind(r.from, UNMATCHED_MIN_CENTS, MAX_MESSAGES)
-    .all<UnmatchedDeposit & { id: string }>();
+    .all<UnmatchedDeposit & { id: string; chain_id: number }>();
   for (const d of results) {
-    if (await deliver(r, unmatchedText(r.net, d))) {
+    if (await deliver(r, unmatchedText(netOfRow(r, d.chain_id), d))) {
       await db.prepare(`UPDATE deposits SET notified_at = ? WHERE id = ?`).bind(r.m.now(), d.id).run();
     } else if (r.budget <= 0) return;
   }
@@ -246,7 +292,7 @@ async function newAddresses(r: Run): Promise<void> {
     .bind(r.from, MAX_MESSAGES)
     .all<NewWithdrawAddress & { account_id: string; chain_id: number }>();
   for (const a of results) {
-    if (await deliver(r, withdrawAddressText(r.net, a))) {
+    if (await deliver(r, withdrawAddressText(netOfRow(r, a.chain_id), a))) {
       await db
         .prepare(`UPDATE withdraw_addresses SET notified_at = ? WHERE account_id = ? AND chain_id = ? AND address = ?`)
         .bind(r.m.now(), a.account_id, a.chain_id, a.address)
@@ -280,7 +326,15 @@ async function daily(r: Run): Promise<void> {
     .bind(day, day, day, day, day, day)
     .first<Omit<DailyNumbers, 'hot'>>();
   if (!n) return;
-  const hot = r.hot ? { address: r.hot, balances: await balances(r.m, r.hot) } : null;
+  const hotAddress = r.hot;
+  const hot = hotAddress
+    ? {
+        address: hotAddress,
+        networks: await Promise.all(
+          r.m.settings.networks.map(async (s) => ({ net: netOf(s), balances: await balancesWithin({ ...r.m, settings: s, chain: r.chainOf(s) }, hotAddress) })),
+        ),
+      }
+    : null;
   if (await deliver(r, dailyText(r.net, now, { ...n, hot }))) await setState(db, key, now);
 }
 
@@ -299,10 +353,17 @@ export async function runNotifyJobs(
   try {
     await db.prepare(`INSERT OR IGNORE INTO notify_state (key, at) VALUES ('since', ?)`).bind(start).run();
     const since = (await stateAt(db, 'since')) ?? start;
-    const chain = deps.chain(settings, env.HOT_WALLET_KEY);
+    const chains = new Map<number, ChainClient>();
+    const chainOf = (s: MoneySettings): ChainClient => {
+      let c = chains.get(s.chainId);
+      if (!c) chains.set(s.chainId, (c = deps.chain(s, env.HOT_WALLET_KEY)));
+      return c;
+    };
+    const chain = chainOf(settings);
     const configured = env.HOT_WALLET_ADDRESS?.trim();
     const r: Run = {
       m: { db, settings, chain, now: deps.now },
+      chainOf,
       tg: deps.telegram(ns.token),
       owner: ns.ownerId,
       net: netOf(settings),

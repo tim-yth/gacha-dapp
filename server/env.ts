@@ -30,6 +30,9 @@ export interface Env {
   CHAIN_RPC_URL?: string;
   /** JSON map of RPC endpoints for checking smart-wallet sign-ins, e.g. {"8453":"https://…"} (default: public nodes, server/signin-check.ts). */
   SIGNIN_RPC_URLS?: string;
+  /** More deposit/withdrawal networks besides CHAIN_ID, JSON (server/money/config.ts):
+   *  [{"chainId":80002,"tokens":[…],"depositFactory":"0x…","depositForwarder":"0x…"}]. */
+  MONEY_CHAINS?: string;
   /** Where players send deposits. */
   DEPOSIT_ADDRESS?: string;
   /** JSON list: [{"symbol":"USDT","address":"0x…","decimals":18}]. */

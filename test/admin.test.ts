@@ -1,5 +1,5 @@
-// Operator dashboard API (/api/admin/overview, series, games, players, plays, system):
-// key checks and lock-out, and the numbers against rounds with known payouts.
+// Operator dashboard API (/api/admin/overview, series, games, players, plays, system, money):
+// key checks and lock-out, the numbers against rounds with known payouts, and money on two networks.
 import { privateKeyToAccount } from 'viem/accounts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rtpCheck } from '../server/admin-stats';
@@ -262,5 +262,124 @@ describe('fund safety with deposits on', () => {
     expect(o.safety.owed).toBe(130);
     expect(o.safety.reserve).toBe(200);
     expect(o.safety.ratio).toBeCloseTo(200 / 130, 10);
+  });
+});
+
+describe('money on several networks', () => {
+  const USDT = '0x1111111111111111111111111111111111111111' as const;
+  const AMOY_USDT = '0x4444444444444444444444444444444444444444' as const;
+  const HOT = '0x3333333333333333333333333333333333333333' as const;
+  const DEP = '0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B' as const;
+  const U = 10n ** 18n;
+  let amoyDown = false;
+  /** Balances of the hot wallet only; `down` makes every read fail like a node that is down. */
+  const fake = (held: Record<string, bigint>, native: bigint, down: () => boolean) =>
+    ({
+      tokenBalance: async (token: string, owner: string) => {
+        if (down()) throw new Error('node down');
+        return owner.toLowerCase() === HOT.toLowerCase() ? (held[token.toLowerCase()] ?? 0n) : 0n;
+      },
+      nativeBalance: async () => {
+        if (down()) throw new Error('node down');
+        return native;
+      },
+    }) as unknown as ChainClient;
+  const bsc = fake({ [USDT.toLowerCase()]: 150n * U }, 10n ** 17n, () => false);
+  const amoy = fake({ [AMOY_USDT.toLowerCase()]: 20_000_000n }, 5n * 10n ** 16n, () => amoyDown);
+  let h: Harness;
+  let playerId: string;
+  const get = async (path: string) => {
+    const r = await h.client().get(path, { 'x-admin-key': h.env.ADMIN_KEY! });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return r.body;
+  };
+
+  beforeAll(async () => {
+    h = await createHarness({
+      env: {
+        MONEY: 'on',
+        CHAIN_ID: '97',
+        DEPOSIT_ADDRESS: DEP,
+        HOT_WALLET_ADDRESS: HOT,
+        MONEY_TOKENS: JSON.stringify([{ symbol: 'USDT', address: USDT, decimals: 18 }]),
+        MONEY_CHAINS: JSON.stringify([{ chainId: 80002, tokens: [{ symbol: 'USDT', address: AMOY_USDT, decimals: 6 }] }]),
+      },
+      deps: { chain: (s) => (s.chainId === 80002 ? amoy : bsc) },
+    });
+    playerId = (await h.client().boot()).id;
+    const now = h.clock.now;
+    const withdrawal = (id: string, chainId: number, token: string, status: string, txHash: string | null) =>
+      h.db
+        .prepare(
+          `INSERT INTO withdrawals (id, account_id, chain_id, token, token_address, to_address, amount_cents, amount_raw, status, nonce, tx_hash, created_at, updated_at)
+           VALUES (?, ?, ?, 'USDT', ?, ?, 1000, '10', ?, ?, ?, ?, ?)`,
+        )
+        .bind(id, playerId, chainId, token, '0x8888888888888888888888888888888888888888', status, txHash ? 1 : null, txHash, now, now)
+        .run();
+    await withdrawal('wbsc', 97, USDT, 'review', null);
+    await withdrawal('wamoy', 80002, AMOY_USDT, 'sent', `0x${'cd'.repeat(32)}`);
+    const deposit = (id: string, chainId: number, token: string, account: string | null, status: string) =>
+      h.db
+        .prepare(
+          `INSERT INTO deposits (id, account_id, chain_id, token, token_address, from_address, tx_hash, log_index, block_number, amount_raw,
+             amount_cents, status, created_at) VALUES (?, ?, ?, 'USDT', ?, '0x5555555555555555555555555555555555555555', ?, 0, 1, '0', 2500, ?, ?)`,
+        )
+        .bind(id, account, chainId, token, `0x${id.padEnd(64, '0').slice(0, 64).replace(/[^0-9a-f]/g, 'e')}`, status, now)
+        .run();
+    await deposit('d1', 97, USDT, playerId, 'credited');
+    await deposit('d2', 80002, AMOY_USDT, null, 'unmatched');
+  });
+  afterAll(async () => {
+    await h.dispose();
+  });
+
+  it('the money report lists every network with its own wallets, coin for fees and explorer; rows carry their network', async () => {
+    const r = await get('/api/admin/money');
+    expect(r.chain).toEqual({ id: 97, name: 'BNB Smart Chain 測試網', shortName: 'BNB Chain', explorer: 'https://testnet.bscscan.com', nativeSymbol: 'BNB', testnet: true });
+    expect(r.networks.map((n: any) => n.chain.id)).toEqual([97, 80002]);
+    expect(r.networks[1].chain).toEqual({
+      id: 80002, name: 'Polygon Amoy 測試網', shortName: 'Polygon', explorer: 'https://amoy.polygonscan.com', nativeSymbol: 'POL', testnet: true,
+    });
+    expect(r.networks[0].wallets.hot).toEqual({ address: HOT, balances: { BNB: '0.1', USDT: '150' } });
+    expect(r.networks[1].wallets.hot).toEqual({ address: HOT, balances: { POL: '0.05', USDT: '20' } });
+    expect(r.networks[1].wallets.deposit.address).toBe(DEP);
+    expect(r.wallets).toEqual(r.networks[0].wallets); // older pages
+    expect(r.totals).toMatchObject({ deposited: 25, owed: 20 }); // across networks
+    expect(r.waiting.map((w: any) => [w.id, w.chainId])).toEqual([['wbsc', 97]]);
+    expect(r.inflight.map((w: any) => [w.id, w.chainId])).toEqual([['wamoy', 80002]]);
+    expect(r.unmatchedDeposits.map((d: any) => [d.id, d.chainId])).toEqual([['d2', 80002]]);
+
+    const o = await get('/api/admin/overview');
+    expect(o.money.hot).toMatchObject({ address: HOT, usd: 170, error: null, tokens: { BNB: '0.1', USDT: '150' } });
+    expect(o.money.hot.networks).toEqual([
+      { chainId: 97, name: 'BNB Smart Chain 測試網', shortName: 'BNB Chain', nativeSymbol: 'BNB', usd: 150, tokens: { BNB: '0.1', USDT: '150' }, error: null },
+      { chainId: 80002, name: 'Polygon Amoy 測試網', shortName: 'Polygon', nativeSymbol: 'POL', usd: 20, tokens: { POL: '0.05', USDT: '20' }, error: null },
+    ]);
+    expect(o.safety.reserve).toBe(170);
+  });
+
+  it('a network that cannot be read leaves the others readable', async () => {
+    amoyDown = true;
+    try {
+      const r = await get('/api/admin/money');
+      expect(r.networks[0].wallets.hot.balances).toEqual({ BNB: '0.1', USDT: '150' });
+      expect(r.networks[1].wallets.hot.balances).toEqual({ error: 'node down' });
+      expect(r.networks[1].wallets.deposit.balances).toEqual({ error: 'node down' });
+      const o = await get('/api/admin/overview');
+      expect(o.money.hot).toMatchObject({ usd: 150, error: 'Polygon: node down' });
+      expect(o.money.hot.networks[1]).toMatchObject({ chainId: 80002, usd: null, error: 'node down' });
+      expect(o.safety.reserve).toBe(150);
+    } finally {
+      amoyDown = false;
+    }
+  });
+
+  it('a player file gives each deposit and withdrawal its network and explorer', async () => {
+    const p = await get(`/api/admin/players/${playerId}`);
+    expect(p.deposits.map((d: any) => [d.id, d.chainId])).toEqual([['d1', 97]]);
+    expect(p.withdrawals.map((w: any) => w.chainId).sort((a: number, b: number) => a - b)).toEqual([97, 80002]);
+    expect(p.explorer).toBe('https://testnet.bscscan.com');
+    expect(p.chains[97]).toMatchObject({ shortName: 'BNB Chain', explorer: 'https://testnet.bscscan.com' });
+    expect(p.chains[80002]).toMatchObject({ shortName: 'Polygon', explorer: 'https://amoy.polygonscan.com', nativeSymbol: 'POL' });
   });
 });
