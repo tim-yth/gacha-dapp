@@ -115,7 +115,7 @@ npx wrangler d1 execute gacha-dapp-db --remote --command "SELECT id, status, rea
 **已開的測試網**（2026-12-13 部署並用 `scripts/network-e2e.ts` 在鏈上實測：轉帳→掃描入帳→歸集→出款 1 USDT 全過）
 | 網路 | chainId | 測試 USDT | 測試 USDC | factory／forwarder | 確認數 |
 |---|---|---|---|---|---|
-| Polygon Amoy | 80002 | `0xF095430Be5E36aB61d5580f18790053CF05e36da` | `0x5D4b50Fe4F1094Edd02b782dC9838De0d15006c5` | 同 BSC | 30 |
+| Polygon Amoy（節點用 Tenderly，publicnode 會對 Cloudflare 限流） | 80002 | `0xF095430Be5E36aB61d5580f18790053CF05e36da` | `0x5D4b50Fe4F1094Edd02b782dC9838De0d15006c5` | 同 BSC | 30 |
 | Base Sepolia | 84532 | 同上 | 同上 | 同 BSC | 20 |
 | Ethereum Sepolia | 11155111 | 同上 | 同上 | 同 BSC | 12 |
 | Optimism Sepolia | 11155420 | 同上 | 同上 | 同 BSC | 20 |
