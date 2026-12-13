@@ -84,7 +84,7 @@ const REBROADCAST_MS = 60_000;
 const STUCK_MS = 15 * 60_000;
 /** A nonce the sweeper has moved past for this long means this transaction is dead. */
 const NONCE_GONE_MS = 3 * 60_000;
-const POLL_MS = 2_000;
+const POLL_MS = 4_000;
 
 function errorText(e: unknown): string {
   return (e instanceof Error ? e.message : String(e)).slice(0, 160);
@@ -451,10 +451,10 @@ async function runNetwork(env: Env, settings: MoneySettings, sweepKey: string, d
 
 /** One cron run of the sweeper on every network that has a deposit factory and forwarder, side by side
  *  (needs MONEY=on and the secret SWEEP_KEY; on EVM networks the same sweeper key is the factory owner everywhere). */
-export async function runSweepJobs(env: Env & { SWEEP_KEY?: string }, deps: SweepDeps): Promise<SweepRun> {
+export async function runSweepJobs(env: Env & { SWEEP_KEY?: string }, deps: SweepDeps, chainId?: number): Promise<SweepRun> {
   const settings = moneySettings(env);
   const key = env.SWEEP_KEY?.trim();
-  const networks = settings?.networks.filter((n) => n.depositFactory && n.depositForwarder) ?? [];
+  const networks = settings?.networks.filter((n) => n.depositFactory && n.depositForwarder && (chainId === undefined || n.chainId === chainId)) ?? [];
   if (!key || networks.length === 0) return { ran: false, swept: 0 };
   const runs = await Promise.all(networks.map((n) => runNetwork(env, n, key, deps)));
   const errors = runs.map((r) => r.error).filter(Boolean);

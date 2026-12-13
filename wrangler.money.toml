@@ -58,3 +58,10 @@ ANCHOR_INTERVAL_MINUTES = "60"
 # TELEGRAM_BOT_TOKEN (website and cron worker), TELEGRAM_WEBHOOK_SECRET (website only).
 NOTIFY = "on"
 TELEGRAM_OWNER_ID = "6093096032"
+
+# This Worker calls itself so each network's money and sweep jobs, the notifications and the anchoring
+# each run in their own invocation (worker/money-cron.ts): a Worker on the free plan may make only 50
+# outside requests per invocation, fewer than seven networks need together.
+[[services]]
+binding = "SELF"
+service = "gacha-dapp-money"

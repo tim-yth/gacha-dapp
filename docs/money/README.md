@@ -124,6 +124,7 @@ npx wrangler d1 execute gacha-dapp-db --remote --command "SELECT id, status, rea
 
 三條鏈的測試幣地址也相同（營運錢包在每條鏈的交易順序一樣）；每種幣都有 `faucet()`（每小時 1,000），營運錢包各鑄了 10 萬。部署結果在 `contracts/networks/<chainId>.json`。手續費幣（2026-12-13 使用者從 faucets.dev 各領 0.3）：Amoy 的 gas 約 60 gwei 最貴，營運錢包剩約 0.1 POL，要多注意。
 **出款 gas 用估的**：代幣轉帳 gas＝節點估計×1.3＋1 萬（最少 10 萬、最多 300 萬）。Sepolia 改過 gas 計價後一筆轉帳要約 14.2 萬，原本寫死 10 萬會失敗（實測抓到）。**gas 價格多給 20%**：Arbitrum 的 `eth_gasPrice` 剛好等於當下 base fee，base fee 一跳交易就被丟掉（實測抓到），出款與歸集都用報價×1.2。
+**排程分開執行**（2026-12-13）：這個 Cloudflare 帳號是 Workers 免費方案，每次執行最多只能對外發 50 個請求；七條鏈擠在同一次會超過（實際發生過，連 BSC 都被擋）。現在 `worker/money-cron.ts` 每分鐘用 service binding `SELF`（`wrangler.money.toml` 的 `[[services]]`）呼叫自己，`money:<chainId>`、`sweep:<chainId>`、`notify`、`anchor` 各自一次執行；跟進在途交易改成每 4 秒查一次。後台資金頁七條鏈約 42 個請求，網路再加就會超過——**正式上線建議升級 Workers Paid（每月 5 美元，上限 1 萬）**。
 **網路核對**：通過後同一份設定 10 分鐘內不再重查（七條鏈每分鐘都跑，省節點請求）；設定一改就重查，失敗不會被記住。
 
 **加一個測試網**（每個網路做一次）

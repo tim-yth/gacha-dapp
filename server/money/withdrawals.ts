@@ -47,7 +47,8 @@ const REBROADCAST_MS = 60_000;
 const STUCK_MS = 15 * 60_000;
 /** A nonce the hot wallet has moved past for this long means this transaction is dead. */
 const NONCE_GONE_MS = 3 * 60_000;
-const POLL_MS = 2_000;
+/** Each poll reads the receipt and the block number: every 4 s keeps a run's node calls well under limits. */
+const POLL_MS = 4_000;
 
 /** `s` (any network's settings) shows the address in its network's own form ("T…" on TRON). */
 export function withdrawalDto(w: WithdrawalRow, s?: MoneySettings): WithdrawalDTO {

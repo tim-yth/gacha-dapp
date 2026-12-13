@@ -80,11 +80,20 @@ async function retiredNetworks(env: MoneyEnv, settings: MoneySettings): Promise<
   return results.map((r) => retiredNetwork(settings, r.chain_id)).filter((n): n is MoneySettings => n !== null);
 }
 
-export async function runMoneyJobs(env: MoneyEnv, deps: MoneyDeps): Promise<MoneyRun> {
+/** Every network the cron must run: the configured ones, then taken-out ones with withdrawals still in flight. */
+export async function cronNetworks(env: MoneyEnv): Promise<MoneySettings[]> {
   const settings = moneySettings(env);
-  if (!settings) return { ran: false, deposits: 0, withdrawals: 0 };
+  if (!settings) return [];
   const retired = await retiredNetworks(env, settings).catch((e) => (console.error('[money] retired networks', e), []));
-  const runs = await Promise.all([...settings.networks, ...retired].map((n) => runNetwork(env, n, deps)));
+  return [...settings.networks, ...retired];
+}
+
+/** All networks side by side, or only `chainId` (the cron worker gives each network its own invocation,
+ *  worker/money-cron.ts, so one network's node calls never count against another's limit). */
+export async function runMoneyJobs(env: MoneyEnv, deps: MoneyDeps, chainId?: number): Promise<MoneyRun> {
+  const networks = (await cronNetworks(env)).filter((n) => chainId === undefined || n.chainId === chainId);
+  if (networks.length === 0) return { ran: false, deposits: 0, withdrawals: 0 };
+  const runs = await Promise.all(networks.map((n) => runNetwork(env, n, deps)));
   const errors = runs.map((r) => r.error).filter(Boolean);
   return {
     ran: runs.some((r) => r.ran),
