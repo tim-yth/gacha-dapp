@@ -125,6 +125,12 @@ button.adm-row:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* the row's main column wraps instead of cutting names and figures off on a phone */
+.adm-row-main > .adm-row-title,
+.adm-row-main > .adm-row-sub {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
 .adm-row-end {
   text-align: right;
   flex: none;

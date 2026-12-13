@@ -1,8 +1,8 @@
 // Home page login card for guests: 用 Google 登入, or tap a wallet's logo to sign in with it (all six logos stay visible).
 // If the wallet is in this browser it connects right away. Otherwise WalletConnect: on a phone the
 // wallet app opens to approve and sign, then the player comes back here signed in; on a computer a
-// QR Code is scanned with the phone's wallet. Wallets without a WalletConnect link (Coinbase on
-// phones) open Voxa Bet inside their app, which then asks to sign in by itself.
+// QR Code is scanned with the phone's wallet. Coinbase opens its own connect window (Smart Wallet with
+// a passkey, or the Coinbase Wallet app); if that can't load, phones open Voxa Bet inside the Coinbase app.
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../ui/icons';
 import { showBanner } from '../ui/feedback';
@@ -10,7 +10,8 @@ import { useAccount } from '../api/account';
 import { bumpData } from '../lib/data';
 import { haptic } from '../lib/haptics';
 import {
-  canUseWalletConnect, isPhone, KNOWN, openInWallet, signInErrorText, signInWithWallet, signInWithWalletConnect, STEP_TEXT, takeLoginRequest, useDetectedWallets,
+  canUseWalletConnect, isPhone, KNOWN, openInWallet, preloadCoinbase, signInErrorText, signInWithCoinbase, signInWithWallet, signInWithWalletConnect, STEP_TEXT,
+  takeLoginRequest, useDetectedWallets, usesCoinbaseWindow,
 } from './wallets';
 import type { AccountDTO } from '../../shared/api-types';
 import type { Detected, Known, SignInStep } from './wallets';
@@ -39,11 +40,12 @@ export function LoginCard() {
     ...detected.filter((d) => !d.known).map((d) => ({ key: d.id, name: d.name, icon: d.icon, detected: d })),
   ];
 
-  const login = async (signInWith: () => Promise<AccountDTO>) => {
+  const login = async (signInWith: () => Promise<AccountDTO | null>) => {
     if (busy.current) return;
     busy.current = true;
     try {
       const signedIn = await signInWith();
+      if (!signedIn) return; // went on inside the wallet app
       haptic('success');
       bumpData();
       showBanner({ title: t('錢包已連接'), subtitle: signedIn.displayName, tone: 'win', icon: 'wallet', iconColor: 'var(--tint)' });
@@ -60,9 +62,16 @@ export function LoginCard() {
     haptic('light');
     const { detected: d, known: k } = tile;
     if (d) void login(() => signInWithWallet(d, setStep));
+    else if (k && usesCoinbaseWindow(k)) void login(() => signInWithCoinbase(k, setStep, '/'));
     else if (k && canUseWalletConnect(k)) void login(() => signInWithWalletConnect(k, setStep));
     else if (k) void openInWallet(k, '/');
   };
+
+  // Coinbase's window must open straight from the tap: have its library ready while the card shows.
+  const coinbaseHere = detected.some((d) => d.known === 'coinbase');
+  useEffect(() => {
+    if (guest && !coinbaseHere) preloadCoinbase();
+  }, [guest, coinbaseHere]);
 
   // Opened from our link inside a wallet app (?login=<id>): ask to sign in right away.
   useEffect(() => {

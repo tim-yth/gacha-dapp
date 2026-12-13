@@ -275,6 +275,20 @@
   padding: 0 4px;
   font-variant-numeric: tabular-nums;
 }
+/* Narrow phones: "Medium" / "High" must fit their segment (English is the longest). */
+@media (max-width: 380px) {
+  .plinko-ctl {
+    gap: 6px;
+  }
+  .plinko-ctl-label {
+    font-size: var(--text-footnote);
+  }
+  .plinko-ctl .seg-item {
+    padding: 0 2px;
+    font-size: var(--text-caption1);
+    letter-spacing: -0.01em;
+  }
+}
 
 /* ---- Reduced motion: no spatial movement, fades only ---- */
 :root[data-motion="reduced"] .plinko-stage[data-result] .plinko-mult {

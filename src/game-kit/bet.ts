@@ -1,43 +1,53 @@
-// Per-game bet amount, remembered in localStorage and shared by every
-// useBet(gameId) caller (GameScreen's amount control and the game itself).
-import { useSyncExternalStore } from 'react';
+// Per-game bet amount for the current visit, shared by every useBet(gameId) caller (GameScreen's
+// amount control and the game itself). Every visit starts at 1.00; the amount the player picks
+// holds while the game stays open, and opening the game again starts over at 1.00.
+import { useState, useSyncExternalStore } from 'react';
 import type { GameId } from '../../shared/catalog';
 import { useAccount } from '../api/account';
 import { cents, fmtMoney } from '../lib/format';
 import { payoutCents } from '../../shared/engine';
 import type { BetState } from './types';
 import { t } from '../lib/i18n';
+import { currentEntry } from '../app/nav';
 
 const DEFAULT_BET = 1;
 const mem = new Map<GameId, number>();
 const listeners = new Set<() => void>();
-const key = (id: GameId) => `starbox:bet:${id}`;
+/** The navigation entry (screen) each game was last opened in. */
+const visits = new Map<GameId, string>();
+
+// Older versions remembered amounts across visits; clear what they left behind.
+try {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k?.startsWith('starbox:bet:')) localStorage.removeItem(k);
+  }
+} catch {
+  /* storage unavailable */
+}
+
+function notify(): void {
+  for (const l of [...listeners]) l();
+}
 
 export function getBet(id: GameId): number {
-  let v = mem.get(id);
-  if (v === undefined) {
-    let stored = NaN;
-    try {
-      stored = Number(localStorage.getItem(key(id)));
-    } catch {
-      /* storage unavailable */
-    }
-    v = Number.isFinite(stored) && stored > 0 ? cents(stored) : DEFAULT_BET;
-    mem.set(id, v);
-  }
-  return v;
+  return mem.get(id) ?? DEFAULT_BET;
 }
 
 export function setBet(id: GameId, value: number): void {
   const v = cents(value);
-  if (!Number.isFinite(v) || v <= 0 || v === mem.get(id)) return;
+  if (!Number.isFinite(v) || v <= 0 || v === getBet(id)) return;
   mem.set(id, v);
-  try {
-    localStorage.setItem(key(id), String(v));
-  } catch {
-    /* ignore */
-  }
-  for (const l of [...listeners]) l();
+  notify();
+}
+
+/** Back to 1.00 when the game is opened as a new screen. A screen rebuilt in place
+ *  (resyncGameScreen, dev double render) keeps its navigation entry and the amount. */
+function enterGame(id: GameId): void {
+  const key = currentEntry().key;
+  if (visits.get(id) === key) return;
+  visits.set(id, key);
+  mem.delete(id);
 }
 
 function subscribe(l: () => void): () => void {
@@ -78,6 +88,9 @@ export function betError(amount: number, min: number, max: number, balance: numb
 /** `maxPayoutMult`: games where the player picks the multiplier (limbo) pass it, so the amount
  *  stays within the single-round payout cap. */
 export function useBet(gameId: GameId, maxPayoutMult?: number): BetState {
+  // Runs on the first render of each screen, before the amount is read (the game renders before
+  // its GameScreen, so both see the same visit).
+  useState(() => enterGame(gameId));
   const amount = useSyncExternalStore(
     subscribe,
     () => getBet(gameId),

@@ -7,6 +7,7 @@ import type { ChainClient } from './money/chain';
 import type { MoneySettings } from './money/config';
 import type { TelegramClient } from './notify/telegram';
 import type { GoogleJwk } from './google';
+import type { ContractSignatureCheck } from './signin-check';
 
 export interface Env {
   DB: D1Database;
@@ -27,6 +28,8 @@ export interface Env {
   CHAIN_ID?: string;
   /** JSON-RPC endpoint (default: a public node for CHAIN_ID). */
   CHAIN_RPC_URL?: string;
+  /** JSON map of RPC endpoints for checking smart-wallet sign-ins, e.g. {"8453":"https://…"} (default: public nodes, server/signin-check.ts). */
+  SIGNIN_RPC_URLS?: string;
   /** Where players send deposits. */
   DEPOSIT_ADDRESS?: string;
   /** JSON list: [{"symbol":"USDT","address":"0x…","decimals":18}]. */
@@ -94,6 +97,8 @@ export interface Deps {
   telegram(token: string): TelegramClient;
   /** Google's Firebase ID token signing keys (tests pass their own). */
   googleKeys(): Promise<GoogleJwk[]>;
+  /** Asks a smart wallet's contract whether it signed a sign-in message (ERC-1271 / ERC-6492; tests pass a fake). */
+  contractSignature: ContractSignatureCheck;
 }
 
 export interface AppEnv {

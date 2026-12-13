@@ -1,7 +1,7 @@
 // 彈珠掉落: pick rows and risk, drop a ball through the peg board; the slot it lands in sets the multiplier.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { GameScreen, fmtMoney, payoutOf, fmtMult, haptic, useBet, useFullMotion, useRound } from '../../game-kit';
+import { GameScreen, fmtMoney, payoutOf, fmtMult, haptic, useAutoPlay, useBet, useFullMotion, useRound } from '../../game-kit';
 import { Segmented } from '../../ui/controls';
 import { PLINKO_RISKS, PLINKO_RISK_LABEL, PLINKO_ROWS, plinkoRtp, plinkoTable } from '../../../shared/games/plinko';
 import type { PlinkoRisk, PlinkoRows, PlinkoView } from '../../../shared/games/plinko';
@@ -9,6 +9,7 @@ import { contactPoints, hitPegIndex, jitter, layoutBoard, pegX, rowY, segmentDur
 import type { BoardGeo } from './board';
 import { pegTick, slotKnock, warmAudio } from './sound';
 import { t, useLocale } from '../../lib/i18n';
+import type { RoundResponse } from '../../../shared/api-types';
 import './plinko.css';
 
 type Phase = 'idle' | 'dropping' | 'landed';
@@ -20,6 +21,8 @@ interface Landed {
 
 const FLASHES = 6;
 const POP_MS = 210;
+/** Balls that can be on the board at once (auto play keeps a few falling together). */
+const BALLS = 6;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
 // Remember the last choice while the app stays open.
@@ -51,17 +54,23 @@ export default function Game() {
   const full = useFullMotion();
   const [rows, setRows] = useState<PlinkoRows>(remembered.rows);
   const [risk, setRisk] = useState<PlinkoRisk>(remembered.risk);
-  const [phase, setPhase] = useState<Phase>('idle');
   const [landed, setLanded] = useState<Landed | null>(null);
+  /** Balls asked for or still falling (not landed yet). */
+  const [inAir, setInAir] = useState(0);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   const boardRef = useRef<HTMLDivElement>(null);
-  const ballRef = useRef<HTMLDivElement>(null);
+  const ballRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const ballsInUse = useRef(new Set<number>());
   const flashRefs = useRef<(HTMLDivElement | null)[]>([]);
   const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
   const geoRef = useRef<BoardGeo | null>(null);
   const flashIdx = useRef(0);
-  const inFlight = useRef(false);
+  const landedRef = useRef<Landed | null>(null);
+  /** A start request is out: requests go one at a time. */
+  const sending = useRef(false);
+  /** Balls not finished yet (landed and handed to the result flow). */
+  const pending = useRef(0);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -90,7 +99,18 @@ export default function Game() {
   const labels = useMemo(() => table.map(slotLabel), [table]);
   const type = useMemo(() => (geo ? slotType(geo, labels) : { font: 12, x: false }), [geo, labels]);
   const max = Math.max(...table);
-  const busy = phase === 'dropping';
+  const busy = inAir > 0;
+  const phase: Phase = landed ? 'landed' : busy ? 'dropping' : 'idle';
+  /** Press and hold: keep dropping balls until the button is tapped again or something stops it
+   *  (out of money, background, leaving). Balls overlap, so each step ends once the answer is in. */
+  const auto = useAutoPlay({
+    step: async () => !!(await send(true)),
+    single: () => void drop(),
+    ready: () => !busy && !sending.current && pending.current === 0 && bet.valid,
+    onStart: () => showLanded(null),
+  });
+  /** Settings and amount stay put while balls are falling or auto play is on. */
+  const locked = busy || auto.on;
 
   const pegs = useMemo(() => {
     const out: { r: number; j: number; x: number; y: number }[] = [];
@@ -157,16 +177,13 @@ export default function Game() {
     );
   }
 
-  function ballAt(x: number, y: number) {
-    const b = ballRef.current;
-    if (b) b.style.translate = `${x}px ${y}px`;
+  function ballAt(b: HTMLDivElement, x: number, y: number) {
+    b.style.translate = `${x}px ${y}px`;
   }
 
-  function ballPop(x: number, y: number) {
-    const b = ballRef.current;
-    if (!b) return;
+  function ballPop(b: HTMLDivElement, x: number, y: number) {
     b.getAnimations().forEach((a) => a.cancel());
-    ballAt(x, y);
+    ballAt(b, x, y);
     b.style.opacity = '1';
     b.animate(
       [
@@ -178,9 +195,7 @@ export default function Game() {
     );
   }
 
-  function ballHide(sink: boolean) {
-    const b = ballRef.current;
-    if (!b) return;
+  function ballHide(b: HTMLDivElement, sink: boolean) {
     b.getAnimations().forEach((a) => a.cancel());
     if (!sink) {
       b.style.opacity = '0';
@@ -200,7 +215,7 @@ export default function Game() {
   }
 
   /** Follow the path: free fall onto row 0, then one short gravity arc per row, then into the slot. */
-  function runDrop(view: PlinkoView): Promise<void> {
+  function runDrop(b: HTMLDivElement, view: PlinkoView): Promise<void> {
     return new Promise((resolve) => {
       const g0 = geoRef.current;
       if (!g0) return resolve();
@@ -245,7 +260,7 @@ export default function Game() {
         const pts = contactPoints(g, view.path, view.slot);
         const t = now - t0;
         if (t >= total) {
-          ballAt(pts[n].x, pts[n].y);
+          ballAt(b, pts[n].x, pts[n].y);
           resolve();
           return;
         }
@@ -257,92 +272,127 @@ export default function Game() {
           seg = i;
         }
         const p = pos(g, pts, i, (t - starts[i]) / durs[i]);
-        ballAt(p.x, p.y);
+        ballAt(b, p.x, p.y);
         requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
     });
   }
 
-  async function drop() {
-    if (busy || inFlight.current || round.busy || !bet.valid) return;
-    inFlight.current = true;
+  /** A free ball element, or -1 when all of them are on the board. */
+  function takeBall(): number {
+    for (let i = 0; i < BALLS; i++) {
+      if (!ballsInUse.current.has(i) && ballRefs.current[i]) {
+        ballsInUse.current.add(i);
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function showLanded(l: Landed | null) {
+    landedRef.current = l;
+    setLanded(l);
+  }
+
+  /** Ask the server for one ball. Resolves once the answer is in: null when the round could not
+   *  start (the kit already said why), otherwise `done`, which ends after the ball has landed and
+   *  its result was shown. Auto play keeps the previous result on screen until the next lands. */
+  async function send(autoPlay: boolean): Promise<{ done: Promise<void> } | null> {
+    sending.current = true;
+    pending.current++;
     warmAudio();
-    const motion = full && !!geoRef.current;
-    const prev = landed;
-    setLanded(null);
-    setPhase('dropping');
+    const g0 = geoRef.current;
+    const idx = full && g0 ? takeBall() : -1;
+    const ball = idx >= 0 ? ballRefs.current[idx] : null;
+    const prev = landedRef.current;
+    if (!autoPlay) showLanded(null);
+    setInAir((n) => n + 1);
     const t0 = performance.now();
     let wobble: Animation | null = null;
     let wobbleTimer = 0;
-    if (motion) {
-      const g = geoRef.current!;
-      ballPop(g.cx, g.spawnY);
+    if (ball && g0) {
+      ballPop(ball, g0.cx, g0.spawnY);
       // Waiting on the result: let the ball sway a little at the top.
       wobbleTimer = window.setTimeout(() => {
-        wobble =
-          ballRef.current?.animate([{ transform: 'translateX(-6%)' }, { transform: 'translateX(6%)' }], {
-            duration: 180,
-            direction: 'alternate',
-            iterations: Infinity,
-            easing: 'ease-in-out',
-          }) ?? null;
+        wobble = ball.animate([{ transform: 'translateX(-6%)' }, { transform: 'translateX(6%)' }], {
+          duration: 180,
+          direction: 'alternate',
+          iterations: Infinity,
+          easing: 'ease-in-out',
+        });
       }, POP_MS + 40);
     }
+    let r: RoundResponse<PlinkoView>;
     try {
-      let r;
-      try {
-        r = await round.start({ rows, risk });
-      } catch {
-        window.clearTimeout(wobbleTimer);
-        if (alive.current) {
-          ballHide(false);
-          setLanded(prev);
-          setPhase(prev ? 'landed' : 'idle');
-        }
-        return;
-      }
+      r = await round.start({ rows, risk });
+    } catch {
       window.clearTimeout(wobbleTimer);
+      if (ball) ballHide(ball, false);
+      ballsInUse.current.delete(idx);
+      pending.current--;
+      if (alive.current) {
+        if (!autoPlay && !landedRef.current) showLanded(prev);
+        setInAir((n) => n - 1);
+      }
+      return null;
+    } finally {
+      sending.current = false;
+    }
+    window.clearTimeout(wobbleTimer);
+    return { done: playOut(r, ball, idx, t0, () => wobble, autoPlay) };
+  }
+
+  /** Drop the answered ball through the board, show where it landed, then the round's result. */
+  async function playOut(r: RoundResponse<PlinkoView>, ball: HTMLDivElement | null, idx: number, t0: number, wobble: () => Animation | null, autoPlay: boolean) {
+    let landedYet = false;
+    try {
       if (!alive.current) return;
       const view = r.view;
       const payout = r.play.payout ?? Math.round(r.play.amount * view.multiplier * 100) / 100;
-
-      if (motion) {
+      if (ball) {
         await sleep(POP_MS - (performance.now() - t0));
-        (wobble as Animation | null)?.cancel();
+        wobble()?.cancel();
         if (!alive.current) return;
-        await runDrop(view);
+        await runDrop(ball, view);
         if (!alive.current) return;
         springSlot(view.slot);
-        ballHide(true);
+        ballHide(ball, true);
       }
       slotKnock();
       haptic('light');
-      setLanded({ view, payout, key: r.play.id });
-      setPhase('landed');
-      await sleep(motion ? 420 : 260);
+      showLanded({ view, payout, key: r.play.id });
+      landedYet = true;
+      setInAir((n) => n - 1);
+      await sleep(ball ? 420 : 260);
       if (!alive.current) return;
-      await round.finish(r);
+      // Auto play: a short banner per ball instead of the full card reveal.
+      await round.finish(r, autoPlay ? { quick: true } : undefined);
     } finally {
-      inFlight.current = false;
+      if (!landedYet && alive.current) setInAir((n) => n - 1);
+      ballsInUse.current.delete(idx);
+      pending.current--;
     }
   }
 
+  /** One ball (a tap, Enter or Space). */
+  async function drop() {
+    if (busy || auto.isOn() || sending.current || pending.current > 0 || !bet.valid) return;
+    const sent = await send(false);
+    if (sent) await sent.done;
+  }
+
   function changeRows(v: PlinkoRows) {
+    if (auto.on) return;
     remembered.rows = v;
     setRows(v);
-    if (phase === 'landed') {
-      setPhase('idle');
-      setLanded(null);
-    }
+    if (landed) showLanded(null);
   }
   function changeRisk(v: PlinkoRisk) {
+    if (auto.on) return;
     remembered.risk = v;
     setRisk(v);
-    if (phase === 'landed') {
-      setPhase('idle');
-      setLanded(null);
-    }
+    if (landed) showLanded(null);
   }
 
   /* ---------------- render ---------------- */
@@ -438,7 +488,15 @@ export default function Game() {
                 <span className="plinko-flash-ring" />
               </div>
             ))}
-            <div className="plinko-ball" ref={ballRef} />
+            {Array.from({ length: BALLS }, (_, i) => (
+              <div
+                key={`ball-${i}`}
+                className="plinko-ball"
+                ref={(el) => {
+                  ballRefs.current[i] = el;
+                }}
+              />
+            ))}
           </>
         ) : null}
       </div>
@@ -454,7 +512,7 @@ export default function Game() {
           label={t('排數')}
           value={rows}
           onChange={changeRows}
-          disabled={busy}
+          disabled={locked}
           options={PLINKO_ROWS.map((n) => ({ value: n, label: String(n) }))}
         />
       </div>
@@ -465,7 +523,7 @@ export default function Game() {
           label={t('風險')}
           value={risk}
           onChange={changeRisk}
-          disabled={busy}
+          disabled={locked}
           options={PLINKO_RISKS.map((k) => ({ value: k, label: t(PLINKO_RISK_LABEL[k]) }))}
         />
       </div>
@@ -477,20 +535,24 @@ export default function Game() {
       gameId="plinko"
       stage={stage}
       controls={controls}
-      roundActive={busy}
+      roundActive={locked}
       actions={[
-        {
-          label: busy ? t('彈珠落下中') : t('投下彈珠'),
-          detail: t('最高回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, max)) }),
-          onPress: drop,
-          disabled: busy || !bet.valid,
-        },
+        auto.action(
+          {
+            label: busy ? t('彈珠落下中') : t('投下彈珠'),
+            detail: t('最高回購 {amount}', { amount: fmtMoney(payoutOf(bet.amount, max)) }),
+            onPress: () => void drop(),
+            disabled: busy || !bet.valid,
+          },
+          t('已投下 {count} 顆', { count: auto.count }),
+        ),
       ]}
       rules={
         <>
           <p>{t('選好排數和風險，按「投下彈珠」。彈珠每碰到一根釘子，往左或往右彈的機會各一半，最後落進底部的一格。')}</p>
           <p>{t('落在哪一格就拿那一格的倍率，回購價 = 金額 × 倍率。越靠兩邊倍率越高、也越難落到；中間最常落到，倍率最低。')}</p>
           <p>{t('風險越高，兩邊越高、中間越低；排數越多，兩邊的倍率越高。')}</p>
+          <p>{t('按住「投下彈珠」不放，會自動一顆接一顆投下，放開後也會繼續；再點一下就停止。餘額不夠或遇到任何問題時會自動停下。')}</p>
           <p>
             {t('目前 {rows} 排 · {risk}風險，各格倍率：{table}。長期回購率 {rtp}%。', { rows, risk: t(PLINKO_RISK_LABEL[risk]), table: table.map(fmtMult).join(t('、')), rtp: (plinkoRtp(rows, risk) * 100).toFixed(2) })}
           </p>

@@ -11,6 +11,7 @@ import { meResponse } from './accounts';
 import { adminAudit, adminReport, requireAdmin, setPaused } from './admin';
 import { mountAdminRoutes } from './admin-routes';
 import { googleSignIn, logout, siweNonce, siweVerify } from './auth';
+import { viemContractSignature } from './signin-check';
 import { fetchGoogleKeys } from './google';
 import { cardSummary, keepCards, listCards, sellCards } from './cards';
 import { configDto, isPaused, LIMITS } from './config';
@@ -55,6 +56,7 @@ export function defaultDeps(): Deps {
     chain: viemChain,
     telegram: (token) => telegramClient(token),
     googleKeys: fetchGoogleKeys,
+    contractSignature: viemContractSignature,
   };
 }
 

@@ -132,6 +132,7 @@ function EscrowList({ onOpen }: { onOpen: (c: CardDTO) => void }) {
               title={`${c.rarity} ${d ? t(d.name) : ''}`}
               subtitle={t('回購價 {buyback} · {mult} · {v}', { buyback: fmtMoney(c.buyback), mult: fmtMult(c.mult), v: GAME_BY_ID[c.game] ? t(GAME_BY_ID[c.game].name) : '' })}
               trailing={<CountdownChip expiresAt={c.expiresAt} now={now} />}
+              wrap
               onClick={() => onOpen(c)}
               swipeActions={[
                 { label: t('賣回'), icon: 'banknote', color: 'var(--win)', onAction: () => void sell([c.id]) },

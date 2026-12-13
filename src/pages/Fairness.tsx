@@ -112,14 +112,15 @@ export default function Fairness() {
               iconColor="var(--sys-orange)"
               title={t('改用自己的種子')}
               chevron
+              wrap
               disabled={busy}
               onClick={() => {
                 setSeed('');
                 setEditing(true);
               }}
             />
-            <Row icon="arrow.clockwise" iconColor="var(--sys-blue)" title={t('換新種子並公開這一組')} chevron disabled={busy} onClick={() => void rotate()} />
-            <Row icon="clock" iconColor="var(--sys-indigo)" title={t('到紀錄驗算任一局')} chevron onClick={() => switchTab('activity', { popToRoot: true })} />
+            <Row icon="arrow.clockwise" iconColor="var(--sys-blue)" title={t('換新種子並公開這一組')} chevron wrap disabled={busy} onClick={() => void rotate()} />
+            <Row icon="clock" iconColor="var(--sys-indigo)" title={t('到紀錄驗算任一局')} chevron wrap onClick={() => switchTab('activity', { popToRoot: true })} />
           </Section>
 
           {f.revealed.length > 0 ? (

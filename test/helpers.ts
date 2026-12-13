@@ -193,6 +193,8 @@ export async function createHarness(opts: { env?: Partial<Env>; deps?: Partial<D
     sleep: async (ms) => {
       clock.now += ms;
     },
+    // Smart-wallet sign-ins never reach a real chain in tests (test/siwe.test.ts passes its own).
+    contractSignature: async () => false,
     ...opts.deps,
   });
   const env: Env = { DB: db, MODE: 'testnet', GEO_BLOCK: 'off', ADMIN_KEY: 'test-admin-key-0123456789', ...opts.env };

@@ -194,11 +194,13 @@
   }
   .sidebar-money {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
+  /* each button is at least as wide as its label (never cut off); spare room is shared,
+     and if a language's labels can't sit side by side they stack instead */
   .sidebar-money .btn {
-    flex: 1;
-    min-width: 0;
+    flex: 1 0 auto;
     /* tighter side padding so 「Withdraw」 etc. fit the 232 px sidebar */
     --btn-px: 8px;
     white-space: nowrap;

@@ -395,11 +395,81 @@ async function endWalletConnect(): Promise<void> {
 
 if (typeof window !== 'undefined') {
   onLogout(endWalletConnect);
+  onLogout(endCoinbase);
   // Signed in with WalletConnect before: reconnect once the page is idle, so a deposit finds the wallet right away.
   if (rememberedWalletConnect()) {
     const restore = () => void loadWalletConnect().then((wc) => wc.restoreWalletConnect()).catch(() => {});
     if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(restore, { timeout: 5000 });
     else window.setTimeout(restore, 2000);
+  }
+}
+
+// ---------- Coinbase: its own connect window (Smart Wallet with a passkey, or the Coinbase Wallet app) ----------
+// ./coinbase holds Coinbase's library, loaded only when the Coinbase tile shows (preloadCoinbase) or is tapped.
+// The window has to open straight from the tap, so a tap with the library already loaded connects at once.
+
+const CB_KEY = 'starbox.cb';
+type CoinbaseModule = typeof import('./coinbase');
+let coinbaseModule: CoinbaseModule | null = null;
+let coinbaseLoading: Promise<CoinbaseModule> | null = null;
+
+function loadCoinbase(): Promise<CoinbaseModule> {
+  coinbaseLoading ??= import('./coinbase').then(
+    (m) => (coinbaseModule = m),
+    (e: unknown) => {
+      coinbaseLoading = null;
+      throw e;
+    },
+  );
+  return coinbaseLoading;
+}
+
+/** Load Coinbase's library ahead of the tap (when the page is idle). */
+export function preloadCoinbase(): void {
+  if (coinbaseModule || coinbaseLoading || typeof window === 'undefined') return;
+  const go = () => void loadCoinbase().catch(() => {});
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(go, { timeout: 3000 });
+  else window.setTimeout(go, 1500);
+}
+
+/** Wallets signed in through Coinbase's window instead of WalletConnect or their in-app browser. */
+export function usesCoinbaseWindow(k: Known): boolean {
+  return k.id === 'coinbase';
+}
+
+/**
+ * Sign in with Coinbase's window. Call straight from the tap. When the library can't load, phones
+ * fall back to opening Voxa Bet inside the Coinbase app (resolves null then). Throws like signInWithWallet.
+ */
+export async function signInWithCoinbase(k: Known, onStep: (s: SignInStep) => void, path?: string): Promise<AccountDTO | null> {
+  let m = coinbaseModule;
+  if (!m) {
+    onStep('connecting');
+    try {
+      m = await loadCoinbase();
+    } catch {
+      if (!isPhone()) throw new Error('coinbase unavailable');
+      await openInWallet(k, path);
+      return null;
+    }
+  }
+  const account = await m.startCoinbaseSignIn(onStep);
+  try {
+    localStorage.setItem(CB_KEY, '1');
+  } catch {
+    /* private mode */
+  }
+  return account;
+}
+
+/** Logout: end the Coinbase connection too. */
+async function endCoinbase(): Promise<void> {
+  try {
+    if (!localStorage.getItem(CB_KEY)) return;
+    localStorage.removeItem(CB_KEY);
+    await (await loadCoinbase()).disconnectCoinbase();
+  } catch {
+    /* nothing to end */
   }
 }
 

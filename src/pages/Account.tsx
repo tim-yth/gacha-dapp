@@ -234,7 +234,7 @@ export default function Account() {
         </Section>
 
         <Section header={t('關於')} footer={t('Voxa Bet · 每一局都會開出一張收藏卡。')}>
-          <Row title={t('網路')} detail={config?.network.name ?? '—'} />
+          <Row title={t('網路')} detail={config?.network.name ?? '—'} wrap />
           <Row title={t('版本')} detail="2.0" />
         </Section>
       </List>

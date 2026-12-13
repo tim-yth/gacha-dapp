@@ -21,7 +21,7 @@ export type ErrorCode =
   | 'COOLDOWN' // 429: faucet not ready (body.nextClaimAt)
   | 'PAUSED' // 503: operator paused play
   | 'GEO_BLOCKED' // 451
-  | 'SIGNATURE' // 401: wallet signature invalid/expired
+  | 'SIGNATURE' // 401: wallet signature invalid/expired (503: a smart wallet's signature couldn't be checked right now)
   | 'FORBIDDEN' // 403
   | 'NOT_READY' // 503: game not available yet
   | 'AGE_REQUIRED' // 403: confirm 18+ first (POST /api/limits/adult)

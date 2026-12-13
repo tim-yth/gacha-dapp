@@ -1,9 +1,10 @@
 // 連接錢包 sheet: wallets announced by the browser (EIP-6963) plus common ones.
 // A wallet that isn't in this browser connects through WalletConnect (phones: its app opens to
-// approve and sign, then back here; computers: a QR Code for the phone's wallet); one without a
-// WalletConnect link opens this site inside its app instead. Signing in = connect → sign a short
+// approve and sign, then back here; computers: a QR Code for the phone's wallet); Coinbase opens its own
+// connect window (Smart Wallet with a passkey, or the Coinbase Wallet app); one without a WalletConnect
+// link opens this site inside its app instead. Signing in = connect → sign a short
 // message → server checks it (src/pages/wallets.ts).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/icons';
@@ -12,7 +13,8 @@ import { showBanner } from '../ui/feedback';
 import { bumpData } from '../lib/data';
 import { haptic } from '../lib/haptics';
 import {
-  canUseWalletConnect, isPhone, KNOWN, openInWallet, signInErrorText, signInWithWallet, signInWithWalletConnect, STEP_TEXT, useDetectedWallets,
+  canUseWalletConnect, isPhone, KNOWN, openInWallet, preloadCoinbase, signInErrorText, signInWithCoinbase, signInWithWallet, signInWithWalletConnect, STEP_TEXT,
+  useDetectedWallets, usesCoinbaseWindow,
 } from './wallets';
 import type { Known, SignInStep } from './wallets';
 import type { AccountDTO } from '../../shared/api-types';
@@ -23,11 +25,18 @@ export function WalletSheet({ open, onClose }: { open: boolean; onClose: () => v
   const [step, setStep] = useState<SignInStep | null>(null);
   const busy = step !== null;
   const others = KNOWN.filter((k) => !detected.some((d) => d.known === k.id));
+  const coinbaseHere = detected.some((d) => d.known === 'coinbase');
 
-  const connect = async (signInWith: () => Promise<AccountDTO>) => {
+  // Coinbase's window must open straight from the tap: have its library ready while the sheet is open.
+  useEffect(() => {
+    if (open && !coinbaseHere) preloadCoinbase();
+  }, [open, coinbaseHere]);
+
+  const connect = async (signInWith: () => Promise<AccountDTO | null>) => {
     haptic('light');
     try {
       const account = await signInWith();
+      if (!account) return; // went on inside the wallet app
       haptic('success');
       bumpData();
       showBanner({ title: t('錢包已連接'), subtitle: account.displayName, tone: 'win', icon: 'wallet', iconColor: 'var(--tint)' });
@@ -41,6 +50,10 @@ export function WalletSheet({ open, onClose }: { open: boolean; onClose: () => v
   };
 
   const openKnown = (k: Known) => {
+    if (usesCoinbaseWindow(k)) {
+      void connect(() => signInWithCoinbase(k, setStep));
+      return;
+    }
     if (canUseWalletConnect(k)) {
       void connect(() => signInWithWalletConnect(k, setStep));
       return;

@@ -18,8 +18,9 @@ import { t } from '../../lib/i18n';
 export interface SlotStageHandle {
   /** Start the reels (or dim them when motion is reduced). */
   spin(): void;
-  /** Stop on the server's grid; resolves when every reel has settled. */
-  land(grid: number[][]): Promise<void>;
+  /** Stop on the server's grid; resolves when every reel has settled. `quick` (auto play): a short
+   *  spin with tight stops and no extra suspense spin. */
+  land(grid: number[][], quick?: boolean): Promise<void>;
   /** Something failed: stop now and show the previous grid again. */
   abort(): void;
   /** Show a finished round (badge, winning lines) or clear it. */
@@ -42,6 +43,9 @@ const CELL_SLOTS = [0, 1, 2, 3, 4];
 const STOP_GAP = 200;
 const HOT_EXTRA = 720;
 const MIN_FIRST_STOP = 620;
+/** Auto play: the same reels, about half as long. */
+const QUICK_STOP_GAP = 90;
+const QUICK_FIRST_STOP = 300;
 
 /** Reels that should keep spinning a little longer: earlier reels already line up a star, 7 or diamond. */
 function anticipation(grid: readonly (readonly number[])[]): boolean[] {
@@ -116,7 +120,7 @@ export function SlotStage({ full, initialGrid, ref }: { full: boolean; initialGr
           setWaiting(true);
         }
       },
-      async land(grid) {
+      async land(grid, quick) {
         const m = machine.current;
         if (!m) return;
         lastGrid.current = grid;
@@ -126,12 +130,12 @@ export function SlotStage({ full, initialGrid, ref }: { full: boolean; initialGr
           setWaiting(false);
           return;
         }
-        const hotPlan = anticipation(grid);
+        const hotPlan = quick ? [false, false, false, false, false] : anticipation(grid);
         plan.current = hotPlan;
         const stops: number[] = [];
-        let t = Math.max(performance.now() + 60, spinT0.current + MIN_FIRST_STOP);
+        let t = Math.max(performance.now() + 60, spinT0.current + (quick ? QUICK_FIRST_STOP : MIN_FIRST_STOP));
         for (let i = 0; i < 5; i++) {
-          if (i > 0) t += STOP_GAP + (hotPlan[i] ? HOT_EXTRA : 0);
+          if (i > 0) t += (quick ? QUICK_STOP_GAP : STOP_GAP) + (hotPlan[i] ? HOT_EXTRA : 0);
           stops.push(t);
         }
         await m.land(grid, stops);

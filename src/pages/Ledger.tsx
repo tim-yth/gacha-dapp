@@ -76,6 +76,7 @@ export default function Ledger() {
                     iconColor={k.color}
                     title={t(k.label)}
                     subtitle={fmtClock(e.createdAt)}
+                    wrap
                     trailing={
                       <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1 }}>
                         <span className="t-num t-headline" style={{ color: e.amount > 0 ? 'var(--win)' : 'var(--label)' }}>

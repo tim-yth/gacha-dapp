@@ -44,13 +44,12 @@
     flex-direction: column;
     gap: 1px;
   }
+  /* a game's name is never cut off: a long one (Rock Paper Scissors) wraps onto a second line */
   .game-row-name {
     font-size: var(--text-body);
     line-height: var(--leading-body);
     font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: break-word;
   }
   .game-row-pitch {
     font-size: var(--text-subhead);
@@ -202,9 +201,21 @@
     display: flex;
     gap: 10px;
     margin-top: 16px;
+    container: balance-actions / inline-size;
   }
+  /* widths follow the labels, so a longer word (Withdraw) gets the room it needs */
   .balance-actions .btn {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  /* narrow card: tighter padding; English labels drop their icons so every word shows in full */
+  @container balance-actions (max-width: 340px) {
+    .balance-actions .btn {
+      --btn-px: 10px;
+    }
+    :root:lang(en) .balance-actions .btn svg {
+      display: none;
+    }
   }
   /* 儲值／提領／明細 still fit on the narrowest phones */
   @media (max-width: 340px) {
@@ -778,7 +789,7 @@
     }
     .home-wallet .balance-actions .btn {
       --btn-px: 10px;
-      flex: 1 1 0;
+      flex: 1 1 auto;
       max-width: 168px;
     }
     /* signed in: the second card stands beside the balance, laid out top to bottom */
@@ -923,9 +934,10 @@
   }
   .wins-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 12px;
+    gap: 2px 12px;
     padding: 0 4px 9px;
   }
   .wins-head h2 {
@@ -935,10 +947,12 @@
     color: var(--label);
     white-space: nowrap;
   }
+  /* never cut short: on a narrow phone it moves under the heading instead */
   .wins-live {
     display: inline-flex;
     align-items: center;
     gap: 7px;
+    flex-shrink: 0;
     min-width: 0;
     font-size: var(--text-footnote);
     line-height: var(--leading-footnote);

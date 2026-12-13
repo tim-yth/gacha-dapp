@@ -1,7 +1,9 @@
+import { getAddress, isErc6492Signature, parseErc6492Signature, recoverMessageAddress, serializeErc6492Signature } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { createSiweMessage, parseSiweMessage } from 'viem/siwe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SIWE_STATEMENT } from '../server/auth';
+import type { ContractSignatureArgs, ContractSignatureCheck } from '../server/signin-check';
 import { createHarness, expectLedgerConsistent, row } from './helpers';
 import type { Harness, TestClient } from './helpers';
 
@@ -118,5 +120,111 @@ describe('wallet sign-in', () => {
     expect((await p.post('/api/auth/nonce', { address: '0x1234' })).status).toBe(400);
     expect((await p.post('/api/auth/nonce', { address: alice.address, chainId: 0 })).status).toBe(400);
     expect((await p.post('/api/auth/nonce', { address: alice.address, chainId: '97' })).status).toBe(400);
+  });
+});
+
+// ---------- smart wallets (Coinbase Smart Wallet / Base Account): ERC-1271 and ERC-6492 ----------
+// The chain is never called: a fake contract check stands in for the wallet's contract. It knows
+// one deployed smart wallet (ERC-1271: its owner's plain signature) and one not deployed yet
+// (ERC-6492: the owner's signature wrapped with the factory call that would create it).
+
+const owner = privateKeyToAccount('0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba');
+const deployed = getAddress('0x1111111111111111111111111111111111111111');
+const counterfactual = getAddress('0x2222222222222222222222222222222222222222');
+const factory = getAddress('0x0ba5ed0c6aa8c49038f819e587e2633c4a9f428a');
+
+describe('smart wallet sign-in', () => {
+  const calls: ContractSignatureArgs[] = [];
+  let chainDown = false;
+  const contractSignature: ContractSignatureCheck = async (a) => {
+    calls.push(a);
+    if (chainDown) throw new Error('fetch failed');
+    let sig = a.signature;
+    if (isErc6492Signature(sig)) {
+      const p = parseErc6492Signature(sig);
+      if (a.address !== counterfactual || p.address !== factory || p.data !== '0xdeadbeef') return false;
+      sig = p.signature;
+    } else if (a.address !== deployed) return false;
+    return (await recoverMessageAddress({ message: a.message, signature: sig })) === owner.address;
+  };
+  let s: Harness;
+  beforeAll(async () => {
+    s = await createHarness({ env: { SIGNIN_RPC_URLS: JSON.stringify({ 8453: 'https://base.example/rpc' }) }, deps: { contractSignature } });
+  });
+  afterAll(async () => {
+    await s.dispose();
+  });
+
+  it('signs in a deployed smart wallet (ERC-1271) on Base, checked through the Base node', async () => {
+    const p = s.client();
+    await p.boot();
+    calls.length = 0;
+    const message = await messageFor(p, deployed, 8453);
+    expect(parseSiweMessage(message).chainId).toBe(8453);
+    const v = await p.post('/api/auth/verify', { message, signature: await owner.signMessage({ message }) });
+    expect(v.status).toBe(200);
+    expect(v.body.account).toMatchObject({ kind: 'wallet', address: deployed });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ chainId: 8453, rpcUrl: 'https://base.example/rpc', address: deployed });
+  });
+
+  it('signs in a smart wallet that is not deployed yet (ERC-6492) on Ethereum, with the public node', async () => {
+    const p = s.client();
+    await p.boot();
+    calls.length = 0;
+    const message = await messageFor(p, counterfactual, 1);
+    const signature = serializeErc6492Signature({ address: factory, data: '0xdeadbeef', signature: await owner.signMessage({ message }) });
+    const v = await p.post('/api/auth/verify', { message, signature });
+    expect(v.status).toBe(200);
+    expect(v.body.account.address).toBe(counterfactual);
+    expect(calls[0]).toMatchObject({ chainId: 1, rpcUrl: 'https://ethereum-rpc.publicnode.com' });
+    // Single use, like any other sign-in; a used nonce never reaches the chain again.
+    calls.length = 0;
+    const again = await s.client().post('/api/auth/verify', { message, signature });
+    expect(again.status).toBe(401);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('rejects a smart wallet signature its contract refuses, and an ordinary wallet never asks the chain', async () => {
+    const p = s.client();
+    await p.boot();
+    const m = await messageFor(p, deployed, 8453);
+    expect((await p.post('/api/auth/verify', { message: m, signature: await bob.signMessage({ message: m }) })).status).toBe(401);
+    const wrapped = serializeErc6492Signature({ address: factory, data: '0xbad0', signature: await owner.signMessage({ message: m }) });
+    expect((await p.post('/api/auth/verify', { message: m, signature: wrapped })).status).toBe(401);
+    calls.length = 0;
+    const e = await messageFor(p, alice.address, 56);
+    expect((await p.post('/api/auth/verify', { message: e, signature: await alice.signMessage({ message: e }) })).status).toBe(200);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('answers clearly (503, nonce kept) when the chain can\'t be reached', async () => {
+    const p = s.client();
+    await p.boot();
+    const message = await messageFor(p, deployed, 8453);
+    const signature = await owner.signMessage({ message });
+    chainDown = true;
+    try {
+      const down = await p.post('/api/auth/verify', { message, signature });
+      expect(down.status).toBe(503);
+      expect(down.body.error).toEqual({ code: 'SIGNATURE', message: '暫時無法確認這個錢包，請稍後再試一次。' });
+    } finally {
+      chainDown = false;
+    }
+    expect((await p.post('/api/auth/verify', { message, signature })).status).toBe(200);
+  });
+
+  it('only names networks it can check: others fall back to Voxa Bet\'s, and messages naming them are refused', async () => {
+    const p = s.client();
+    await p.boot();
+    expect(parseSiweMessage(await messageFor(p, deployed, 137)).chainId).toBe(97);
+    const real = parseSiweMessage(await messageFor(p, deployed, 8453));
+    const forged = createSiweMessage({
+      address: deployed, chainId: 137, domain: 'localhost', uri: 'http://localhost', nonce: real.nonce!, version: '1',
+      statement: SIWE_STATEMENT, issuedAt: real.issuedAt!, expirationTime: real.expirationTime!,
+    });
+    calls.length = 0;
+    expect((await p.post('/api/auth/verify', { message: forged, signature: await owner.signMessage({ message: forged }) })).status).toBe(401);
+    expect(calls).toHaveLength(0);
   });
 });

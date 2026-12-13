@@ -44,6 +44,7 @@
   "沒有權限。": "You don't have permission.",
   "paused 要是 true 或 false。": "paused must be true or false.",
   "簽名沒有通過確認，請重新連接錢包再試一次。": "We couldn't verify the signature. Reconnect your wallet and try again.",
+  "暫時無法確認這個錢包，請稍後再試一次。": "We couldn't check this wallet right now. Please try again in a moment.",
   "這次登入已經過期或用過了，請重新連接錢包。": "This sign-in has expired or was already used. Please reconnect your wallet.",
   "錢包地址不正確。": "That wallet address isn't valid.",
   "錢包網路不正確。": "That wallet network isn't valid.",

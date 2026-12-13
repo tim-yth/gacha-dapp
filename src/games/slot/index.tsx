@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import type { RoundResponse } from '../../../shared/api-types';
 import type { SlotView } from '../../../shared/games/slot';
 import { SLOT_LINES, SLOT_PAY, SLOT_SYMBOLS } from '../../../shared/games/slot';
-import { GameScreen, useBet, useFullMotion, useRound } from '../../game-kit';
+import { AutoPlayRule, GameScreen, useAutoPlay, useBet, useFullMotion, useRound } from '../../game-kit';
 import { sleep, useAlive } from '../_shared/util';
 import '../_shared/g3.css';
 import { LINE_COLOR } from './lines';
@@ -28,7 +28,7 @@ function LineDiagram({ line }: { line: number }) {
   );
 }
 
-function Rules() {
+function Rules({ auto }: { auto: string }) {
   return (
     <div className="slot-rules">
       <p>{t('5 軸 3 行，共 10 條固定的中獎線。每條線從最左邊那一軸開始，連續 3、4 或 5 個相同符號就中獎，照下表以下注金額計算；同時中好幾條線就加總。')}</p>
@@ -66,6 +66,7 @@ function Rules() {
         ))}
       </div>
       <p>{t('長期回報 98.94%。')}</p>
+      <AutoPlayRule button={auto} />
     </div>
   );
 }
@@ -78,35 +79,55 @@ export default function SlotGame() {
   const alive = useAlive();
   const stage = useRef<SlotStageHandle>(null);
   const [running, setRunning] = useState(false);
+  const busy = useRef(false);
 
-  const play = async () => {
-    if (running || !bet.valid) return;
+  /** One spin. `quick` (auto play): shorter reels, a short pause and a banner instead of the card
+   *  reveal. Resolves false when the round could not start (the kit already said why). */
+  const play = async (quick: boolean): Promise<boolean> => {
+    // Auto play leaves the amount check to round.start, so running out says why with a banner.
+    if (busy.current || (!quick && !bet.valid)) return false;
+    busy.current = true;
     setRunning(true);
-    stage.current?.spin();
-    let r: RoundResponse<SlotView>;
     try {
-      r = await round.start({});
-    } catch {
-      stage.current?.abort();
+      stage.current?.spin();
+      let r: RoundResponse<SlotView>;
+      try {
+        r = await round.start({});
+      } catch {
+        stage.current?.abort();
+        return false;
+      }
+      await stage.current?.land(r.view.grid, quick);
+      if (!alive.current) return false;
+      stage.current?.present(r.view, r.play.id);
+      await sleep(full ? (r.view.wins.length ? (quick ? 420 : 700) : quick ? 160 : 350) : 150);
+      if (!alive.current) return false;
+      await round.finish(r, quick ? { quick: true } : undefined);
+      return true;
+    } finally {
+      busy.current = false;
       if (alive.current) setRunning(false);
-      return;
     }
-    await stage.current?.land(r.view.grid);
-    if (!alive.current) return;
-    stage.current?.present(r.view, r.play.id);
-    await sleep(full ? (r.view.wins.length ? 700 : 350) : 150);
-    if (!alive.current) return;
-    await round.finish(r);
-    if (alive.current) setRunning(false);
   };
+
+  const auto = useAutoPlay({
+    step: () => play(true),
+    single: () => void play(false),
+    ready: () => !busy.current && bet.valid,
+  });
 
   return (
     <GameScreen
       gameId="slot"
       stage={<SlotStage ref={stage} full={full} />}
-      actions={[{ label: t('開始'), onPress: () => void play(), disabled: running || !bet.valid, detail: t('10 條線 · 單線最高 844.13x') }]}
-      roundActive={running}
-      rules={<Rules />}
+      actions={[
+        auto.action(
+          { label: t('開始'), onPress: () => void play(false), disabled: running || !bet.valid, detail: t('10 條線 · 單線最高 844.13x') },
+          t('已轉 {count} 次', { count: auto.count }),
+        ),
+      ]}
+      roundActive={running || auto.on}
+      rules={<Rules auto={t('開始')} />}
     />
   );
 }

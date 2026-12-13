@@ -148,6 +148,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .row[data-wrap] .row-detail {
+    white-space: normal;
+  }
   .row-trailing {
     flex-shrink: 0;
     display: flex;

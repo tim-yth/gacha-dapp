@@ -59,6 +59,22 @@
   .seg[data-fit] .seg-item {
     padding: 0 12px;
   }
+  /* A full-width "fit" bar (lobby categories) on a phone: items give up side padding and,
+     on the narrowest screens, a touch of type size so every label shows in full. */
+  .seg[data-fit][data-full] {
+    container: seg-fit / inline-size;
+  }
+  @container seg-fit (max-width: 400px) {
+    .seg[data-fit] .seg-item {
+      padding: 0 8px;
+    }
+  }
+  @container seg-fit (max-width: 340px) {
+    .seg[data-fit] .seg-item {
+      padding: 0 6px;
+      font-size: 0.8125rem;
+    }
+  }
   .seg[data-dragging] .seg-thumb {
     transition: transform 90ms linear;
   }

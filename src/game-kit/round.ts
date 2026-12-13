@@ -14,7 +14,7 @@ import { sfx } from '../lib/sound';
 import { getSettings } from '../lib/settings';
 import { ensureAdult, explainPlayBlock } from '../lib/responsible';
 import { bumpData } from '../lib/data';
-import { betError, betLimits, getBet } from './bet';
+import { betError, betLimits, getBet, setBet } from './bet';
 import { revealCard } from './reveal';
 import { resyncGameScreen } from './resync';
 import type { RoundApi } from './types';
@@ -61,7 +61,7 @@ function resultBanner(card: CardDTO, autoSold: boolean) {
 }
 
 /** End-of-round flow shared by every game: auto-sell, reveal or banner, sounds, stats. */
-export async function finishRound(r: RoundResponse<unknown>): Promise<void> {
+export async function finishRound(r: RoundResponse<unknown>, opts?: { quick?: boolean }): Promise<void> {
   const card = r.card;
   refreshStatsSoon();
   bumpData();
@@ -79,7 +79,7 @@ export async function finishRound(r: RoundResponse<unknown>): Promise<void> {
       if (e instanceof ApiFailure) errorBanner(e.message);
     }
   }
-  if (s.quickReveal) {
+  if (s.quickReveal || opts?.quick) {
     if (shown.mult > 1) {
       sfx(autoSold ? 'coin' : 'win');
       haptic('success');
@@ -134,7 +134,11 @@ export function useRound<V>(gameId: GameId): RoundApi<V> {
     getActiveRounds<V>(gameId, ctl.signal)
       .then((res) => {
         const active = res.rounds.find((x) => x.play.game === gameId && !x.done);
-        if (active && !roundRef.current) setRound(active);
+        if (active && !roundRef.current) {
+          // The amount on screen is the one this round is being played for.
+          setBet(gameId, active.play.amount);
+          setRound(active);
+        }
       })
       .catch(() => {});
     return () => ctl.abort();
@@ -145,13 +149,17 @@ export function useRound<V>(gameId: GameId): RoundApi<V> {
       if (isAbort(e)) return;
       if (e instanceof ApiFailure) {
         const body = e.body as ApiError | null;
-        if ((e.code === 'ROUND_ACTIVE' || e.code === 'ROUND_OVER') && body?.round) setRound(body.round as RoundResponse<V>, true);
+        if ((e.code === 'ROUND_ACTIVE' || e.code === 'ROUND_OVER') && body?.round) {
+          const r = body.round as RoundResponse<V>;
+          if (e.code === 'ROUND_ACTIVE' && !r.done) setBet(gameId, r.play.amount);
+          setRound(r, true);
+        }
         if (explainPlayBlock(e)) return;
         errorBanner(e.code === 'ROUND_ACTIVE' ? t('這款遊戲還有一局沒結束，先把它完成') : e.message);
         if (e.code === 'ROUND_CHANGED') resyncGameScreen();
       } else if (e instanceof Error && e.message) errorBanner(e.message);
     },
-    [setRound],
+    [gameId, setRound],
   );
 
   const tracked = useCallback(
@@ -242,9 +250,9 @@ export function useRound<V>(gameId: GameId): RoundApi<V> {
   }, [setRound, fail]);
 
   const finish = useCallback(
-    async (r: RoundResponse<V>) => {
+    async (r: RoundResponse<V>, opts?: { quick?: boolean }) => {
       setRound(r);
-      await finishRound(r as RoundResponse<unknown>);
+      await finishRound(r as RoundResponse<unknown>, opts);
     },
     [setRound],
   );

@@ -639,5 +639,8 @@
   "查看": "View",
   "金額較大，可能需要多等一下才會到帳。": "Larger amounts may take a little longer to arrive.",
   "最少 {min} USDT。通常幾分鐘內到帳，金額較大時可能需要多等一下。": "Minimum {min} USDT. Usually arrives within minutes; larger amounts may take a little longer.",
-  "處理中": "Processing"
+  "處理中": "Processing",
+  "還差一步": "One more step",
+  "按「簽名登入」，在 Coinbase 視窗裡確認就完成了，不會產生任何費用。": "Tap “Sign in” and confirm in the Coinbase window to finish. It costs nothing.",
+  "簽名登入": "Sign in"
 }

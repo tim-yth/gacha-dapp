@@ -17,6 +17,10 @@ export interface GameAction {
   loading?: boolean;
   /** Optional second line, e.g. '下注 10.00 USDT'. */
   detail?: string;
+  /** Press and hold (~400 ms, touch or mouse) calls this instead of onPress; keys still press once. */
+  onLongPress?: () => void;
+  /** Running on its own (e.g. auto play): the button pulses until the game turns it off. */
+  active?: boolean;
 }
 
 export interface GameScreenProps {
@@ -44,7 +48,7 @@ export interface GameScreenProps {
 }
 
 export interface BetState {
-  /** Current base bet in USDT (2 decimals), remembered per game. */
+  /** Current base bet in USDT (2 decimals); starts at 1.00 each time the game is opened. */
   amount: number;
   setAmount(v: number): void;
   /** Within min/max and not more than the balance. */
@@ -66,8 +70,9 @@ export interface RoundApi<V> {
   wait(): Promise<RoundResponse<V>>;
   /** Call after your end-of-round animation. Shows the card reveal (pack tear → flip),
    *  the result banner, plays win/lose sound + haptic, refreshes balance. Resolves when
-   *  the reveal is dismissed (immediately in quick-reveal mode). */
-  finish(r: RoundResponse<V>): Promise<void>;
+   *  the reveal is dismissed (immediately in quick-reveal mode). `quick`: banner only for this
+   *  round, whatever the setting (auto play). */
+  finish(r: RoundResponse<V>, opts?: { quick?: boolean }): Promise<void>;
   /** Back to idle (clears `round`). */
   reset(): void;
 }

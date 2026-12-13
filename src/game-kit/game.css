@@ -99,6 +99,36 @@
   .gs-actions[data-count="4"] > .btn {
     --btn-px: 6px;
   }
+  /* Press-and-hold buttons (auto play): no text selection or callout while holding. */
+  .gs-hold {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+  /* Running on its own: warm colour, a sheen sweeping across and a soft pulsing ring. */
+  .gs-actions > .btn[data-auto] {
+    --glass-tint-fill: color-mix(in srgb, var(--sys-orange) 92%, transparent);
+    color: #fff;
+    background-image: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.32) 50%, transparent 65%);
+    background-size: 260% 100%;
+    background-repeat: no-repeat;
+    outline: 2px solid color-mix(in srgb, var(--sys-orange) 70%, transparent);
+    outline-offset: 2px;
+    animation:
+      gs-auto-sheen 1.5s linear infinite,
+      gs-auto-ring 1.2s ease-out infinite;
+  }
+  :root[data-motion="reduced"] .gs-actions > .btn[data-auto] {
+    animation: none;
+    background-image: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gs-actions > .btn[data-auto] {
+      animation: none;
+      background-image: none;
+    }
+  }
   .gs-fallback {
     position: absolute;
     inset: 0;
@@ -171,6 +201,24 @@
     }
     .gs-actions {
       margin-top: 2px;
+    }
+  }
+  @keyframes gs-auto-sheen {
+    from {
+      background-position: 130% 0;
+    }
+    to {
+      background-position: -130% 0;
+    }
+  }
+  @keyframes gs-auto-ring {
+    0% {
+      outline-offset: 1px;
+      outline-color: color-mix(in srgb, var(--sys-orange) 80%, transparent);
+    }
+    100% {
+      outline-offset: 7px;
+      outline-color: color-mix(in srgb, var(--sys-orange) 0%, transparent);
     }
   }
 }

@@ -78,6 +78,7 @@ export default function Search() {
                   subtitle={t(c.blurb)}
                   detail={t('{length} 款', { length: GAMES.filter((g) => g.category === c.id).length })}
                   chevron
+                  wrap
                   onClick={() => {
                     setGamesCategory(c.id);
                     switchTab('games', { popToRoot: true });

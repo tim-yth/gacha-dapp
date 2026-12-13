@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { GameId, GameMeta } from '../../shared/catalog';
 import { GAME_BY_ID } from '../../shared/catalog';
@@ -10,12 +10,13 @@ import { List, Row, Section } from '../ui/List';
 import { Sheet } from '../ui/Sheet';
 import { Switch } from '../ui/controls';
 import { fmtMoney } from '../lib/format';
+import { haptic } from '../lib/haptics';
 import { setSetting, useSettings } from '../lib/settings';
 import { back, push } from '../app/nav';
 import { betLimits, useBet } from './bet';
 import { RevealHost } from './reveal';
 import { DepositSheet } from '../pages/DepositSheet';
-import type { GameScreenProps } from './types';
+import type { GameAction, GameScreenProps } from './types';
 import './game.css';
 import { t, tc } from '../lib/i18n';
 
@@ -74,11 +75,15 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
               </Button>
             )
           ) : (
-            actions.slice(0, 4).map((a, i) => (
-              <Button key={i} tone={a.tone ?? 'primary'} size="large" detail={a.detail} loading={a.loading} disabled={a.disabled} onClick={a.onPress}>
-                {a.label}
-              </Button>
-            ))
+            actions.slice(0, 4).map((a, i) =>
+              a.onLongPress ? (
+                <HoldButton key={i} action={a} />
+              ) : (
+                <Button key={i} tone={a.tone ?? 'primary'} size="large" detail={a.detail} loading={a.loading} disabled={a.disabled} onClick={a.onPress}>
+                  {a.label}
+                </Button>
+              ),
+            )
           )}
         </div>
       </section>
@@ -87,6 +92,67 @@ export function GameScreen({ gameId, stage, controls, actions, roundActive, rule
       <GameInfoSheet open={info} onClose={() => setInfo(false)} meta={meta} rules={rules} />
       <RevealHost />
     </div>
+  );
+}
+
+const HOLD_MS = 400;
+
+/** A bottom button that also answers press-and-hold (touch or mouse): a tap calls onPress, holding
+ *  ~400 ms calls onLongPress instead. Enter / Space stay a single press. */
+function HoldButton({ action: a }: { action: GameAction }) {
+  const latest = useRef(a);
+  latest.current = a;
+  const timer = useRef(0);
+  const held = useRef(false);
+  const cancel = () => {
+    window.clearTimeout(timer.current);
+    timer.current = 0;
+  };
+  useEffect(() => cancel, []);
+  useEffect(() => {
+    if (a.disabled || a.loading) cancel();
+  }, [a.disabled, a.loading]);
+
+  return (
+    <Button
+      tone={a.tone ?? 'primary'}
+      size="large"
+      detail={a.detail}
+      loading={a.loading}
+      disabled={a.disabled}
+      feedback={false}
+      className="gs-hold"
+      data-auto={a.active ? '' : undefined}
+      onPointerDown={(e) => {
+        held.current = false;
+        cancel();
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        timer.current = window.setTimeout(() => {
+          timer.current = 0;
+          const cur = latest.current;
+          if (cur.disabled || cur.loading || !cur.onLongPress) return;
+          held.current = true;
+          haptic('medium');
+          cur.onLongPress();
+        }, HOLD_MS);
+      }}
+      onPointerUp={cancel}
+      onPointerLeave={cancel}
+      onPointerCancel={cancel}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => {
+        // The click that ends a hold already did its job (keys never start a hold).
+        if (held.current && e.detail !== 0) {
+          held.current = false;
+          return;
+        }
+        held.current = false;
+        haptic('light');
+        latest.current.onPress();
+      }}
+    >
+      {a.label}
+    </Button>
   );
 }
 

@@ -15,6 +15,7 @@ import { countryOf, geoMode } from './geo';
 import { enforce } from './ratelimit';
 import { clearSessionCookie, clientIp, findSession, newSessionFor } from './session';
 import { firebaseProjectId, GoogleTokenError, verifyFirebaseIdToken } from './google';
+import { isSignInChain, signInRpcUrl } from './signin-check';
 import { newId, playerName, walletName } from './util';
 
 // EIP-4361 only allows ASCII in the statement; wallets that parse it then show a
@@ -24,14 +25,23 @@ const DEFAULT_CHAIN_ID = 97;
 
 const MSG_SIGNATURE = '簽名沒有通過確認，請重新連接錢包再試一次。';
 const MSG_NONCE = '這次登入已經過期或用過了，請重新連接錢包。';
+const MSG_CHECK_DOWN = '暫時無法確認這個錢包，請稍後再試一次。';
+
+/** The network a sign-in message names when the wallet's own isn't one we can check signatures on: Voxa Bet's. */
+function fallbackChainId(c: C): number {
+  const own = Number(c.env.CHAIN_ID ?? DEFAULT_CHAIN_ID);
+  return isSignInChain(own) ? own : DEFAULT_CHAIN_ID;
+}
 
 export async function siweNonce(c: C, body: Record<string, unknown>): Promise<NonceResponse> {
   const db = c.env.DB;
   const now = c.var.deps.now();
   const raw = body.address;
   if (typeof raw !== 'string' || !isAddress(raw, { strict: false })) fail(400, 'BAD_INPUT', '錢包地址不正確。');
-  const chainId = body.chainId === undefined || body.chainId === null ? DEFAULT_CHAIN_ID : body.chainId;
-  if (typeof chainId !== 'number' || !Number.isSafeInteger(chainId) || chainId <= 0) fail(400, 'BAD_INPUT', '錢包網路不正確。');
+  const asked = body.chainId === undefined || body.chainId === null ? fallbackChainId(c) : body.chainId;
+  if (typeof asked !== 'number' || !Number.isSafeInteger(asked) || asked <= 0) fail(400, 'BAD_INPUT', '錢包網路不正確。');
+  // Smart wallets sign for the network they're on, so the message names it when we can check it there (SIGN_IN_CHAINS).
+  const chainId = isSignInChain(asked) ? asked : fallbackChainId(c);
   await enforce(db, 'siwe', clientIp(c), { limit: 30, windowMs: 60_000 }, now, '操作太頻繁，請稍後再試。');
 
   const url = new URL(c.req.url);
@@ -63,12 +73,16 @@ export async function siweVerify(c: C, body: Record<string, unknown>): Promise<M
   const parsed = parseSiweMessage(message);
   const fieldsOk =
     !!parsed.address && !!parsed.nonce && !!parsed.expirationTime && parsed.uri === url.origin &&
-    typeof parsed.chainId === 'number' && Number.isSafeInteger(parsed.chainId) && parsed.chainId > 0;
+    isSignInChain(parsed.chainId);
   if (!fieldsOk || !validateSiweMessage({ message: parsed, domain: url.host, time: new Date(now) })) {
     fail(401, 'SIGNATURE', MSG_SIGNATURE);
   }
   const address = getAddress(parsed.address!);
-  const valid = await verifyMessage({ address, message, signature: signature as `0x${string}` }).catch(() => false);
+  const sig = signature as `0x${string}`;
+  // Ordinary wallets: checked right here. Otherwise it may be a smart wallet (ERC-1271 / ERC-6492): ask the chain.
+  const valid =
+    (await verifyMessage({ address, message, signature: sig }).catch(() => false)) ||
+    (await smartWalletSigned(c, { chainId: parsed.chainId!, address, message, signature: sig, nonce: parsed.nonce! }, now));
   if (!valid) fail(401, 'SIGNATURE', MSG_SIGNATURE);
 
   // Single use, 10 minutes.
@@ -107,6 +121,36 @@ export async function siweVerify(c: C, body: Record<string, unknown>): Promise<M
   if (!account) throw new Error('wallet account missing after sign-in');
   session.commit(account);
   return meResponse(c, account.id);
+}
+
+/** A smart wallet's signature, checked by its contract on the message's network. Only for a nonce that can still
+ *  sign in (and rate limited), so a bad signature can't make us call the chain over and over. */
+async function smartWalletSigned(
+  c: C,
+  a: { chainId: number; address: `0x${string}`; message: string; signature: `0x${string}`; nonce: string },
+  now: number,
+): Promise<boolean> {
+  const db = c.env.DB;
+  const open = await db
+    .prepare(`SELECT nonce FROM siwe_nonces WHERE nonce = ? AND used_at IS NULL AND created_at > ?`)
+    .bind(a.nonce, now - LIMITS.siweNonceMs)
+    .first<{ nonce: string }>();
+  if (!open) fail(401, 'SIGNATURE', MSG_NONCE);
+  await enforce(db, 'siwe-contract', clientIp(c), { limit: 20, windowMs: 60_000 }, now, '操作太頻繁，請稍後再試。');
+  let ok: boolean;
+  try {
+    ok = await c.var.deps.contractSignature({
+      chainId: a.chainId,
+      rpcUrl: signInRpcUrl(c.env, a.chainId),
+      address: a.address,
+      message: a.message,
+      signature: a.signature,
+    });
+  } catch (e) {
+    console.error('[auth] smart wallet check', a.chainId, e instanceof Error ? e.message : e);
+    fail(503, 'SIGNATURE', MSG_CHECK_DOWN);
+  }
+  return ok === true;
 }
 
 const MSG_GOOGLE = 'Google 登入沒有通過確認，請再試一次。';
