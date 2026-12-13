@@ -1,4 +1,5 @@
 // Numbers and times for the dashboard (Traditional Chinese, Asia/Taipei).
+import type { AdminChain } from '../../shared/admin-types';
 import { GAME_BY_ID, isGameId } from '../../shared/catalog';
 
 const TZ = 'Asia/Taipei';
@@ -94,14 +95,16 @@ export function shortAddr(a: string | null | undefined): string {
   return a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
 }
 
-export function txUrl(explorer: string | null | undefined, hash: string | null | undefined): string | null {
-  if (!explorer || !hash) return null;
-  return `${explorer.replace(/\/+$/, '')}/tx/${hash}`;
+/** A transaction on its network's explorer, from the network's link template (Tronscan wants the id without 0x). */
+export function txUrl(chain: Pick<AdminChain, 'explorerTx'> | null | undefined, hash: string | null | undefined): string | null {
+  if (!chain || !hash) return null;
+  return chain.explorerTx.replace('{hash}', hash).replace('{txid}', hash.replace(/^0x/, ''));
 }
 
-export function addrUrl(explorer: string | null | undefined, addr: string | null | undefined): string | null {
-  if (!explorer || !addr) return null;
-  return `${explorer.replace(/\/+$/, '')}/address/${addr}`;
+/** An address (as the server gives it: 0x… or "T…") on its network's explorer. */
+export function addrUrl(chain: Pick<AdminChain, 'explorerAddress'> | null | undefined, addr: string | null | undefined): string | null {
+  if (!chain || !addr) return null;
+  return chain.explorerAddress.replace('{address}', addr);
 }
 
 export const WITHDRAWAL_STATUS: Record<string, string> = {

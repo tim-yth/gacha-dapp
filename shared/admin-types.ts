@@ -1,5 +1,8 @@
 // Operator dashboard (/admin) ↔ /api/admin/* read endpoints. Every route needs the
 // header x-admin-key; money is USDT with 2 decimals, times are epoch ms.
+// Addresses come in their network's own form: 0x… on EVM networks, "T…" on TRON (rows on a network
+// money doesn't know keep them as stored).
+import type { MoneyFamily } from './api-types';
 import type { GameId } from './catalog';
 
 export type AdminRange = '24h' | '7d' | '30d' | 'all';
@@ -18,10 +21,16 @@ export interface AdminChain {
   name: string;
   /** 「BNB Chain」「Polygon」. */
   shortName: string;
-  /** Block explorer (append /tx/<hash> or /address/<address>). */
+  /** 'tron': addresses "T…", Tronscan links. */
+  family: MoneyFamily;
+  /** Block explorer home page. Links: explorerTx / explorerAddress. */
   explorer: string;
-  /** The coin its fees are paid in: BNB, POL, ETH. */
+  /** Link templates: {hash} = the 0x transaction hash, {txid} = the same without 0x, {address} = the address as given here. */
+  explorerTx: string;
+  explorerAddress: string;
+  /** The coin its fees are paid in (BNB, POL, ETH, TRX) and its decimals (TRX 6, the others 18). */
   nativeSymbol: string;
+  nativeDecimals: number;
   testnet: boolean;
 }
 
@@ -30,6 +39,8 @@ export interface AdminHotWalletNetwork {
   chainId: number;
   name: string;
   shortName: string;
+  /** The wallet's address in this network's form ("T…" on TRON). */
+  address: string;
   nativeSymbol: string;
   /** Sum of the stablecoins it holds on this network; null when the network can't be read. */
   usd: number | null;
@@ -39,6 +50,7 @@ export interface AdminHotWalletNetwork {
 }
 
 export interface AdminHotWallet {
+  /** As configured (0x…, the main network's form); each network's own form in `networks`. */
   address: string;
   /** Sum of the stablecoins (USDT, USDC…) it holds on every network that could be read; null when none could. */
   usd: number | null;
@@ -247,6 +259,8 @@ export interface AdminPlayerDetailResponse {
   withdrawals: AdminWithdrawalRow[];
   /** Block explorer of the main network (null when deposits and withdrawals are off). */
   explorer: string | null;
+  /** The main network (the player's wallet address is on it; a key of `chains`); null when deposits and withdrawals are off. */
+  mainChainId: number | null;
   /** Networks by chain id: every one set up now, plus any other the rows above are on (when known). */
   chains: Record<number, AdminChain>;
 }
@@ -333,4 +347,6 @@ export interface AdminMoneyResponse {
   inflight: AdminWithdrawalRow[];
   recent: AdminWithdrawalRow[];
   unmatchedDeposits: AdminUnmatchedDeposit[];
+  /** Networks by chain id: every one in `networks`, plus any other the rows above are on (when known). */
+  chains: Record<number, AdminChain>;
 }

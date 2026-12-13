@@ -6,7 +6,15 @@ import type { Net, PlayerTotals } from './format';
 import { netOfChain } from './format';
 
 export function netOf(s: MoneySettings): Net {
-  return { chainId: s.chainId, shortName: s.shortName, explorer: s.explorer, nativeSymbol: s.nativeSymbol, testnet: s.testTokens };
+  return {
+    chainId: s.chainId,
+    shortName: s.shortName,
+    family: s.family,
+    explorer: s.explorer,
+    nativeSymbol: s.nativeSymbol,
+    nativeDecimals: s.nativeDecimals,
+    testnet: s.testTokens,
+  };
 }
 
 /** The network of a row (its chain_id): one set up now, else a known one that was taken out again,

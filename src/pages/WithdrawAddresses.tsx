@@ -1,9 +1,10 @@
 // 提領 address book of one network: where a withdrawal goes. A wallet account's own wallet is always
-// first and usable at once (on every network); saved addresses become usable
+// first and usable at once (on every EVM network; not on TRON, where wallets use another key, so a TRON
+// withdrawal always goes to a saved "T…" address); saved addresses become usable
 // config.money.withdrawAddressDelayMinutes after they were added (so someone who got into the account
 // can't add their own address and take the money at once).
 import { useState } from 'react';
-import type { MoneyConfigDTO, MoneyNetworkDTO, WithdrawAddressDTO } from '../../shared/api-types';
+import type { MoneyConfigDTO, MoneyFamily, MoneyNetworkDTO, WithdrawAddressDTO } from '../../shared/api-types';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/icons';
@@ -12,12 +13,28 @@ import { TextField } from '../ui/controls';
 import { showAlert } from '../ui/feedback';
 import { fmtCountdown } from '../lib/format';
 import { haptic } from '../lib/haptics';
-import { shortAddress } from './money';
+import { isTron, shortAddress } from './money';
 import { groupedAddress } from './DepositAddress';
 import { t, tn } from '../lib/i18n';
 
-const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+const EVM_RE = /^0x[0-9a-fA-F]{40}$/;
+const TRON_RE = /^T[1-9A-HJ-NP-Za-km-z]{33}$/;
 export const LABEL_MAX = 40;
+
+/** Looks like an address of this kind of network: 0x… (42 characters) or, on TRON, T… (34). */
+export function addressFits(family: MoneyFamily, address: string): boolean {
+  return (family === 'tron' ? TRON_RE : EVM_RE).test(address.trim());
+}
+
+/** The address passes its built-in check (TRON: always; 0x: when written in mixed case). */
+async function addressChecks(family: MoneyFamily, address: string): Promise<boolean> {
+  if (family === 'tron') {
+    const { fromTron } = await import('../../shared/tron');
+    return fromTron(address) !== null;
+  }
+  const { isAddress } = await import('viem');
+  return isAddress(address, { strict: true });
+}
 
 export const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -65,9 +82,13 @@ export function AddressPicker({ money, network, list, selected, now, busy, onSel
         ) : undefined
       }
       footer={
-        list.length === 0
-          ? t('先新增你自己的錢包或交易所的收款地址。為了保護你的資產，新地址要等 {delay}後才能使用。', { delay })
-          : t('新增的地址要等 {delay}後才能使用。只能填 {chainName}上的地址。', { delay, chainName: network.chainName })
+        isTron(network)
+          ? list.length === 0
+            ? t('先新增你的 TRON 收款地址（T 開頭），可以是 TronLink 等 TRON 錢包，或交易所 TRON（TRC-20）網路的地址。為了保護你的資產，新地址要等 {delay}後才能使用。', { delay })
+            : t('新增的地址要等 {delay}後才能使用。只能填 {chainName}上的地址（T 開頭）。', { delay, chainName: network.chainName })
+          : list.length === 0
+            ? t('先新增你自己的錢包或交易所的收款地址。為了保護你的資產，新地址要等 {delay}後才能使用。', { delay })
+            : t('新增的地址要等 {delay}後才能使用。只能填 {chainName}上的地址。', { delay, chainName: network.chainName })
       }
     >
       {sorted.map((a) => {
@@ -124,14 +145,16 @@ export function AddAddressSheet({ open, money, network, onClose, onSubmit }: {
   /** The address has a typo (its mixed-case letters don't add up). */
   const [typo, setTypo] = useState<string | null>(null);
   const clean = address.trim();
-  const valid = ADDRESS_RE.test(clean);
+  const tron = isTron(network);
+  const valid = addressFits(network.family, clean);
+  /** An address of the other kind (0x… on TRON, T… elsewhere): say which kind this network needs. */
+  const otherKind = !!clean && !valid && addressFits(tron ? 'evm' : 'tron', clean);
   const delay = fmtDelay(money.withdrawAddressDelayMinutes);
 
   const submit = async () => {
     if (!valid || busy) return;
-    // Mixed-case addresses carry a built-in check: catch a mistyped one before it's saved.
-    const { isAddress } = await import('viem');
-    if (!isAddress(clean, { strict: true })) {
+    // TRON addresses and mixed-case 0x addresses carry a built-in check: catch a mistyped one before it's saved.
+    if (!(await addressChecks(network.family, clean))) {
       haptic('error');
       setTypo(clean);
       return;
@@ -177,18 +200,22 @@ export function AddAddressSheet({ open, money, network, onClose, onSubmit }: {
         <Section
           header={t('收款地址')}
           footer={
-            clean && !valid
-              ? <span style={{ color: 'var(--loss)' }}>{t('地址的格式不對，請確認是 0x 開頭、共 42 個字元。')}</span>
-              : typo === clean
-                ? <span style={{ color: 'var(--loss)' }}>{t('這個地址有打錯的地方。請從錢包或交易所直接複製貼上，不要手動輸入。')}</span>
-                : t('貼上你自己的錢包或交易所的 {chainName} 收款地址（0x 開頭）。', { chainName: network.chainName })
+            otherKind
+              ? <span style={{ color: 'var(--loss)' }}>{tron ? t('這是 0x 開頭的地址，TRON 要填 T 開頭的地址。') : t('這是 TRON 的地址，{chainName}要填 0x 開頭的地址。', { chainName: network.chainName })}</span>
+              : clean && !valid
+                ? <span style={{ color: 'var(--loss)' }}>{tron ? t('地址的格式不對，請確認是 T 開頭、共 34 個字元。') : t('地址的格式不對，請確認是 0x 開頭、共 42 個字元。')}</span>
+                : typo === clean
+                  ? <span style={{ color: 'var(--loss)' }}>{t('這個地址有打錯的地方。請從錢包或交易所直接複製貼上，不要手動輸入。')}</span>
+                  : tron
+                    ? t('貼上你自己的 TRON 錢包，或交易所 TRON（TRC-20）網路的收款地址（T 開頭）。')
+                    : t('貼上你自己的錢包或交易所的 {chainName} 收款地址（0x 開頭）。', { chainName: network.chainName })
           }
         >
           <div className="money-pad">
             <TextField
               value={address}
               onChange={(v) => setAddress(v.replace(/\s+/g, ''))}
-              placeholder="0x…"
+              placeholder={tron ? 'T…' : '0x…'}
               autoComplete="off"
               autoCapitalize="off"
               autoCorrect="off"

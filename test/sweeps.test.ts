@@ -68,6 +68,9 @@ class FakeSweepChain implements SweepChain {
   async nonce() {
     return this.minedNonce;
   }
+  async superseded(_owner: `0x${string}`, nonce: number) {
+    return this.minedNonce > nonce;
+  }
   async estimateSweep(_f: `0x${string}`, salts: Hex[]): Promise<SweepFee> {
     return { gas: 50_000n + 60_000n * BigInt(salts.length), gasPrice: 1_000_000_000n };
   }

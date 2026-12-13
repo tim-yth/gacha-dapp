@@ -44,8 +44,10 @@ export interface SweepChain {
   blockNumber(): Promise<number>;
   tokenBalance(token: `0x${string}`, owner: `0x${string}`): Promise<bigint>;
   nativeBalance(owner: `0x${string}`): Promise<bigint>;
-  /** Transactions sent from `address` and mined so far (the next nonce once nothing is pending). */
+  /** Transactions sent from `address` and mined so far (the next nonce once nothing is pending; TRON: always 0). */
   nonce(address: `0x${string}`): Promise<number>;
+  /** This signed transaction from `owner` can never be mined any more (EVM: nonce moved past it; TRON: expired). */
+  superseded(owner: `0x${string}`, nonce: number, raw: Hex): Promise<boolean>;
   /** Gas limit (with headroom) and price for factory.sweep(salts, tokens) from the sweeper. Throws if it would revert. */
   estimateSweep(factory: `0x${string}`, salts: Hex[], tokens: `0x${string}`[]): Promise<SweepFee>;
   /** Sign factory.sweep(salts, tokens) from the sweeper. Nothing is sent. */
@@ -61,7 +63,7 @@ const GAS_HEADROOM_PCT = 130n;
 const GAS_EXTRA = 30_000n;
 
 export function viemSweepChain(s: MoneySettings, sweepKey?: string): SweepChain {
-  const client = createPublicClient({ transport: http(s.rpcUrl, { retryCount: 2, timeout: 15_000 }) });
+  const client = createPublicClient({ transport: http(s.rpcUrl, { retryCount: 2, timeout: 15_000, fetchOptions: { headers: s.rpcHeaders } }) });
   const account = sweepKey?.trim() ? privateKeyToAccount(sweepKey.trim() as Hex) : null;
   const data = (salts: Hex[], tokens: `0x${string}`[]) => encodeFunctionData({ abi: depositFactoryAbi, functionName: 'sweep', args: [salts, tokens] });
 
@@ -80,6 +82,9 @@ export function viemSweepChain(s: MoneySettings, sweepKey?: string): SweepChain 
     },
     async nonce(address) {
       return client.getTransactionCount({ address, blockTag: 'latest' });
+    },
+    async superseded(owner, nonce) {
+      return (await client.getTransactionCount({ address: owner, blockTag: 'latest' })) > nonce;
     },
     async estimateSweep(factory, salts, tokens) {
       if (!account) throw new Error('no sweeper key');

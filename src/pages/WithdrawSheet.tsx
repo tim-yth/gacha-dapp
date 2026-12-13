@@ -4,6 +4,7 @@
 // Deposits must be played through first (wagerDue). Small amounts are paid automatically within
 // minutes; larger ones (or over the 24-hour total) wait for a person to check them first. Recent
 // withdrawals (every network) refresh while one is on its way; 取消 until it is being paid.
+// TRON: no 「我的錢包」 (wallets keep TRON under another key) — always a saved "T…" address.
 import { useEffect, useRef, useState } from 'react';
 import type { WithdrawAddressDTO, WithdrawalDTO, WithdrawalStatus } from '../../shared/api-types';
 import { Sheet } from '../ui/Sheet';
@@ -22,10 +23,10 @@ import { sfx } from '../lib/sound';
 import { bumpData, useNow } from '../lib/data';
 import { WalletSheet } from './WalletSheet';
 import {
-  canCancelWithdrawal, explorerTxUrl, MoneyHero, MoneyNotice, networkOf, NetworkPicker, networkState, networkSuffix, openExternal, shortAddress,
+  canCancelWithdrawal, explorerTxUrl, isTron, MoneyHero, MoneyNotice, networkOf, NetworkPicker, networkState, networkSuffix, openExternal, shortAddress,
   useMoney, useNetworkChoice, usePoll, useTokenChoice, withAddresses, WITHDRAW_STATUS, withdrawalInProgress,
 } from './money';
-import { AddAddressSheet, AddressPicker, addressName, fmtDelay, sameAddress } from './WithdrawAddresses';
+import { AddAddressSheet, addressFits, AddressPicker, addressName, fmtDelay, sameAddress } from './WithdrawAddresses';
 import { t } from '../lib/i18n';
 
 const NONE: WithdrawalDTO[] = [];
@@ -102,6 +103,7 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
   // The chosen address while it is still usable, else the first usable one (the own wallet first).
   const dest = (picked ? usable.find((a) => sameAddress(a.address, picked)) : undefined) ?? usable[0] ?? null;
   const due = data?.wagerDue ?? 0;
+  const tron = isTron(network);
   const canSubmit = enough && !!dest && due <= 0;
   usePoll(open && ready && withdrawals.some(withdrawalInProgress), 5000, reload);
   useStatusNotices(open && ready, withdrawals);
@@ -110,6 +112,12 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
     if (!ready || busy || !canSubmit || !dest) return;
     const symbol = token!.symbol;
     const net = network!;
+    // Never send a 0x address on TRON or a T… one elsewhere (the server refuses it too).
+    if (!addressFits(net.family, dest.address)) {
+      haptic('error');
+      showMoneyError(null, t('沒辦法提領'), t('這個地址不是 {chainName}的地址，請換一個收款地址。', { chainName: net.chainName }));
+      return;
+    }
     const reviewed = value > money!.autoWithdrawMax;
     const v = reviewed ? t('金額較大，可能需要多等一下才會到帳。') : t('通常幾分鐘內到帳。');
     const ok = await showAlert({
@@ -230,7 +238,11 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
       ? t('餘額至少要有 {min} USDT 才能提領', { min: fmtMoney(min) })
       : !dest
         ? book.length === 0
-          ? t('先新增一個提領地址，就能提領')
+          ? tron
+            ? account?.kind === 'wallet'
+              ? t('TRON 不能提領到你登入的錢包，請先新增一個 TRON 收款地址')
+              : t('先新增一個 TRON 收款地址，就能提領')
+            : t('先新增一個提領地址，就能提領')
           : t('新地址可以使用後就能提領')
         : null;
   const footer = ready ? (
@@ -295,7 +307,11 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
                 network={network}
                 onChange={setNetwork}
                 disabled={busy || saving}
-                footer={t('錢會在你選的網路上轉出，收款的錢包或交易所也要用同一個網路。')}
+                footer={
+                  tron
+                    ? t('錢會在 TRON 上轉出，收款的錢包或交易所也要選 TRON（TRC-20）。')
+                    : t('錢會在你選的網路上轉出，收款的錢包或交易所也要用同一個網路。')
+                }
               />
               {network.tokens.length > 1 ? (
                 <Section header={t('幣別')} footer={t('不管領哪一種，都從 USDT 餘額 1:1 扣除。')}>
@@ -342,8 +358,7 @@ export function WithdrawSheet({ open, onClose }: { open: boolean; onClose: () =>
                   {withdrawals.slice(0, 10).map((w) => {
                     const s = WITHDRAW_STATUS[w.status] ?? WITHDRAW_STATUS.queued;
                     const cancellable = canCancelWithdrawal(w);
-                    const explorer = networkOf(money, w.chainId).explorer;
-                    const view = !cancellable && w.txHash ? () => openExternal(explorerTxUrl(explorer, w.txHash!)) : undefined;
+                    const view = !cancellable && w.txHash ? () => openExternal(explorerTxUrl(networkOf(money, w.chainId), w.txHash!)) : undefined;
                     const where = networkSuffix(money, w.chainId);
                     return (
                       <Row

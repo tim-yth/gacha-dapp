@@ -11,7 +11,8 @@ import type { WithdrawalDTO, WithdrawalStatus } from '../../shared/api-types';
 import { abortIf, batchFailure, ledgerInsert } from '../db';
 import { fail, MSG } from '../errors';
 import { newId, usdt } from '../util';
-import { centsToRaw, moneyAllowed, tokenByAddress, tokenBySymbol } from './config';
+import { centsToRaw, moneyAllowed, networkSettings, retiredNetwork, showAddress, tokenByAddress, tokenBySymbol } from './config';
+import type { MoneySettings } from './config';
 import type { AccountRef } from './addresses';
 import { withdrawTarget } from './addresses';
 import type { MoneyCtx } from './deposits';
@@ -48,13 +49,15 @@ const STUCK_MS = 15 * 60_000;
 const NONCE_GONE_MS = 3 * 60_000;
 const POLL_MS = 2_000;
 
-export function withdrawalDto(w: WithdrawalRow): WithdrawalDTO {
+/** `s` (any network's settings) shows the address in its network's own form ("T…" on TRON). */
+export function withdrawalDto(w: WithdrawalRow, s?: MoneySettings): WithdrawalDTO {
+  const net = s ? (networkSettings(s, w.chain_id) ?? retiredNetwork(s, w.chain_id)) : null;
   return {
     id: w.id,
     chainId: w.chain_id,
     token: w.token,
     amount: usdt(w.amount_cents),
-    toAddress: w.to_address,
+    toAddress: net ? showAddress(net, w.to_address) : w.to_address,
     status: w.status,
     txHash: w.status === 'sent' || w.status === 'done' || w.status === 'failed' ? w.tx_hash : null,
     createdAt: w.created_at,
@@ -141,7 +144,7 @@ export async function requestWithdrawal(
       ledgerInsert(m.db, account.id, 'withdraw', -cents, id, now),
     ]);
     const balanceCents = (results[guard.length].results[0] as { balance_cents: number }).balance_cents;
-    return { withdrawal: withdrawalDto((await loadWithdrawal(m.db, id))!), balanceCents };
+    return { withdrawal: withdrawalDto((await loadWithdrawal(m.db, id))!, m.settings), balanceCents };
   } catch (e) {
     const why = batchFailure(e);
     if (why === 'funds') fail(402, 'INSUFFICIENT_FUNDS', '餘額不夠提領這個金額。');
@@ -173,7 +176,7 @@ export async function cancelWithdrawal(m: MoneyCtx, accountId: string, id: strin
   const w = await loadWithdrawal(m.db, id);
   if (!w || w.account_id !== accountId) fail(404, 'NOT_FOUND', '找不到這筆提領。');
   if (!(await refund(m, w, ['review', 'queued'], 'cancelled', null))) fail(409, 'BAD_INPUT', '這筆提領已經開始出款，不能取消了。');
-  return { withdrawal: withdrawalDto((await loadWithdrawal(m.db, id))!), balanceCents: await balanceOf(m.db, accountId) };
+  return { withdrawal: withdrawalDto((await loadWithdrawal(m.db, id))!, m.settings), balanceCents: await balanceOf(m.db, accountId) };
 }
 
 export async function listWithdrawals(m: MoneyCtx, accountId: string): Promise<WithdrawalDTO[]> {
@@ -181,7 +184,7 @@ export async function listWithdrawals(m: MoneyCtx, accountId: string): Promise<W
     .prepare(`SELECT * FROM withdrawals WHERE account_id = ? ORDER BY created_at DESC LIMIT 20`)
     .bind(accountId)
     .all<WithdrawalRow>();
-  return results.map(withdrawalDto);
+  return results.map((w) => withdrawalDto(w, m.settings));
 }
 
 // ---------- operator ----------
@@ -224,17 +227,30 @@ async function settleInFlight(m: MoneyCtx, w: WithdrawalRow, hot: `0x${string}`)
   if (r) {
     if (r.status === 'reverted') return refund(m, w, ['signed', 'sent'], 'failed', '鏈上交易沒有成功');
     if ((await m.chain.blockNumber()) - r.blockNumber + 1 < m.settings.confirmations) return false;
+    // Paid only if the transaction shows the transfer itself: a token that answers "false" without
+    // reverting moves nothing. Then a person looks (rejecting refunds; approving pays again).
+    const lower = (a: string) => a.toLowerCase();
+    const paid = r.transfers.some(
+      (t) => lower(t.token) === lower(w.token_address) && lower(t.from) === lower(hot) && lower(t.to) === lower(w.to_address) && t.value === BigInt(w.amount_raw),
+    );
+    if (!paid) {
+      await m.db
+        .prepare(`UPDATE withdrawals SET status = 'review', reason = ?, updated_at = ? WHERE id = ? AND status IN ('signed', 'sent')`)
+        .bind('鏈上交易成功，但看不到這筆轉帳，請到區塊瀏覽器確認後再決定', now, w.id)
+        .run();
+      return true;
+    }
     await m.db
       .prepare(`UPDATE withdrawals SET status = 'done', done_at = ?, updated_at = ?, reason = NULL WHERE id = ? AND status IN ('signed', 'sent')`)
       .bind(now, now, w.id)
       .run();
     return true;
   }
-  // Not mined. If the hot wallet has already used this nonce for something else, this
-  // transaction can never be mined any more: refund it. Only after a while, so a node that
-  // is a few blocks behind another (public RPCs are load-balanced) can't fake this.
+  // Not mined. If this transaction can never be mined any more (the hot wallet used its nonce for
+  // something else; on TRON, it expired): refund it. Only after a while, so a node that is a few
+  // blocks behind another (public RPCs are load-balanced) can't fake this.
   const since = w.sent_at ?? w.updated_at;
-  if (now - since > NONCE_GONE_MS && (await m.chain.nonce(hot)) > w.nonce! && !(await m.chain.receipt(w.tx_hash!))) {
+  if (now - since > NONCE_GONE_MS && (await m.chain.superseded(hot, w.nonce!, w.raw_tx!)) && !(await m.chain.receipt(w.tx_hash!))) {
     return refund(m, w, ['signed', 'sent'], 'failed', '出款沒有送出，已退回餘額');
   }
   if (w.status === 'signed' || (w.sent_at !== null && now - w.sent_at > REBROADCAST_MS)) {

@@ -72,8 +72,9 @@ export interface MoneyTokenDTO {
   decimals: number;
 }
 
-/** How a network's addresses and transactions look ('evm': 0x… addresses, the only kind so far). */
-export type MoneyFamily = 'evm';
+/** How a network's addresses and transactions look: 'evm' (0x… addresses) or 'tron' ("T…" addresses;
+ *  no sending from a signed-in wallet there, only to the personal deposit address). */
+export type MoneyFamily = 'evm' | 'tron';
 
 /** One network that deposits and withdrawals can use. Every token on every network counts 1:1 toward the one USDT balance. */
 export interface MoneyNetworkDTO {
@@ -85,10 +86,14 @@ export interface MoneyNetworkDTO {
   chainName: string;
   /** For pickers, e.g. 「BNB Chain」「Polygon」. */
   shortName: string;
-  /** Block explorer (append /tx/<hash> or /address/<address>). */
+  /** Block explorer home page. Links: explorerTx / explorerAddress. */
   explorer: string;
-  /** The coin network fees are paid in: BNB, POL, ETH. */
+  /** Link templates: {hash} = 0x transaction hash, {txid} = the same without 0x, {address} = as shown here. */
+  explorerTx: string;
+  explorerAddress: string;
+  /** The coin network fees are paid in: BNB, POL, ETH, TRX; and its decimals (TRX 6, the others 18). */
   nativeSymbol: string;
+  nativeDecimals: number;
   /** Where test coins for the fee are given out (test networks), else null. */
   nativeFaucetUrl: string | null;
   /** Shared deposit address (a transfer from your signed-in wallet); null = only personal addresses on this network. */
@@ -96,6 +101,8 @@ export interface MoneyNetworkDTO {
   tokens: MoneyTokenDTO[];
   /** Blocks to wait before a deposit counts. */
   confirmations: number;
+  /** Smallest deposit credited on this network (can be higher than config.money.minDeposit, e.g. on TRON). */
+  minDeposit: number;
   /** Test network: each token has a public faucet() that mints test coins to the caller (needs a little of nativeSymbol for the fee). */
   testTokens: boolean;
   /** Every account has its own deposit address here (MoneyResponse.networks[].depositAddress). */

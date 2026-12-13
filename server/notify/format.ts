@@ -1,24 +1,48 @@
 // What the owner reads in Telegram (HTML): Traditional Chinese (Taiwan wording), short, amounts
-// like 「120.00 USDT」, addresses shortened and linked to the block explorer. Pure functions;
-// every value that comes from the database or the chain is escaped.
+// like 「120.00 USDT」, addresses shortened and linked to the block explorer, both in the network's
+// own form (0x… / "T…" and Tronscan on TRON). Pure functions; every value that comes from the
+// database or the chain is escaped.
 import type { AdminChain, AdminMoneyResponse } from '../../shared/admin-types';
 import type { WithdrawalStatus } from '../../shared/api-types';
+import type { MoneyFamily } from '../money/config';
+import { explorerTemplates, showAddress } from '../money/config';
 import type { WithdrawalRow } from '../money/withdrawals';
 import type { Keyboard } from './telegram';
 
 /** Which network a message is about. */
 export interface Net {
   chainId: number;
-  /** 「BNB Chain」「Polygon」. */
+  /** 「BNB Chain」「Polygon」「TRON」. */
   shortName: string;
+  /** 'tron': addresses "T…" and Tronscan links (default 'evm'). */
+  family?: MoneyFamily;
   explorer: string;
-  /** The coin fees are paid in (BNB, POL, ETH; 18 decimals). */
+  /** The coin fees are paid in (BNB, POL, ETH, TRX) and its decimals (default 18; TRX 6). */
   nativeSymbol: string;
+  nativeDecimals?: number;
   testnet: boolean;
 }
 
 export function netOfChain(c: AdminChain): Net {
-  return { chainId: c.id, shortName: c.shortName, explorer: c.explorer, nativeSymbol: c.nativeSymbol, testnet: c.testnet };
+  return {
+    chainId: c.id,
+    shortName: c.shortName,
+    family: c.family,
+    explorer: c.explorer,
+    nativeSymbol: c.nativeSymbol,
+    nativeDecimals: c.nativeDecimals,
+    testnet: c.testnet,
+  };
+}
+
+const familyOf = (net: Net): MoneyFamily => net.family ?? 'evm';
+const nativeDecimals = (net: Net) => net.nativeDecimals ?? 18;
+/** Decimal places the fee coin is shown with: 0.0012 BNB, 812.50 TRX. */
+const feePlaces = (net: Net) => (nativeDecimals(net) > 6 ? 4 : 2);
+
+/** Base units of the network's own coin → 「0.0012」(BNB) /「812.50」(TRX). */
+export function feeUnits(net: Net, raw: bigint): string {
+  return units(raw, nativeDecimals(net), feePlaces(net));
 }
 
 export function esc(s: string): string {
@@ -56,12 +80,34 @@ export function shortAddress(a: string): string {
   return a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
 }
 
+/** An address (0x hex as stored, or already in the network's form) as people see it on this network:
+ *  「T…」 on TRON; anything that isn't an address is left as it is. */
+export function netAddress(net: Net, a: string): string {
+  try {
+    return showAddress({ family: familyOf(net) }, a);
+  } catch {
+    return a;
+  }
+}
+
+function links(net: Net): { tx: string; address: string } {
+  return explorerTemplates({ family: familyOf(net), explorer: net.explorer });
+}
+
+export function addressUrl(net: Net, a: string): string {
+  return links(net).address.replace('{address}', netAddress(net, a));
+}
+
 export function addressLink(net: Net, a: string): string {
-  return `<a href="${esc(`${net.explorer}/address/${a}`)}">${esc(shortAddress(a))}</a>`;
+  return `<a href="${esc(addressUrl(net, a))}">${esc(shortAddress(netAddress(net, a)))}</a>`;
+}
+
+export function txUrl(net: Net, hash: string): string {
+  return links(net).tx.replace('{hash}', hash).replace('{txid}', hash.replace(/^0x/, ''));
 }
 
 export function txLink(net: Net, hash: string): string {
-  return `<a href="${esc(`${net.explorer}/tx/${hash}`)}">查看交易</a>`;
+  return `<a href="${esc(txUrl(net, hash))}">查看交易</a>`;
 }
 
 const TAIPEI_MS = 8 * 3_600_000; // Asia/Taipei has no daylight saving time
@@ -217,12 +263,13 @@ export interface NewWithdrawAddress {
   account_address: string | null;
 }
 
-export function withdrawAddressText(net: Net, a: NewWithdrawAddress): string {
+/** `home`: the network the player signed in with (the main one); their wallet is linked there. */
+export function withdrawAddressText(net: Net, a: NewWithdrawAddress, home: Net = net): string {
   return [
     title(net, '玩家新增了提領地址'),
     `地址 ${addressLink(net, a.address)}${a.label ? `（${esc(a.label)}）` : ''}`,
     networkLine(net),
-    `玩家 ${esc(a.display_name)}・${a.kind === 'wallet' && a.account_address ? `錢包 ${addressLink(net, a.account_address)}` : 'Google 帳號'}`,
+    `玩家 ${esc(a.display_name)}・${a.kind === 'wallet' && a.account_address ? `錢包 ${addressLink(home, a.account_address)}` : 'Google 帳號'}`,
     `${taipeiTime(a.active_at)} 起可以提領到這個地址。不是玩家本人加的話，請在這之前處理。`,
   ].join('\n');
 }
@@ -238,7 +285,7 @@ export function shortText(net: Net, hot: string, items: Shortfall[]): string {
   const lines = items.map((s) =>
     s.kind === 'token'
       ? `・${s.symbol}：錢包有 ${units(s.have, s.decimals)}，等出款的要 ${units(s.need, s.decimals)}（差 ${units(s.need - s.have, s.decimals)} ${s.symbol}）`
-      : `・手續費 ${fee} 只剩 ${units(s.have, 18, 4)}（低於 ${units(s.stopAt, 18, 4)} 會停止出款）`,
+      : `・手續費 ${fee} 只剩 ${feeUnits(net, s.have)}（低於 ${feeUnits(net, s.stopAt)} 會停止出款）`,
   );
   return [title(net, '出款錢包不夠付'), networkLine(net), ...lines, `出款錢包 ${addressLink(net, hot)}`, '補足後會自動繼續出款。'].join('\n');
 }
@@ -259,8 +306,8 @@ export function sweeperGasText(net: Net, g: SweeperGas): string {
     title(net, '歸集錢包手續費不足'),
     networkLine(net),
     need > 0n
-      ? `・手續費 ${fee} 只剩 ${units(BigInt(g.have), 18, 4)}，下一筆歸集要 ${units(need, 18, 4)}`
-      : `・手續費 ${fee} 只剩 ${units(BigInt(g.have), 18, 4)}，不夠付下一筆歸集`,
+      ? `・手續費 ${fee} 只剩 ${feeUnits(net, BigInt(g.have))}，下一筆歸集要 ${feeUnits(net, need)}`
+      : `・手續費 ${fee} 只剩 ${feeUnits(net, BigInt(g.have))}，不夠付下一筆歸集`,
     `・${count(g.waiting)} 個玩家儲值地址的錢還沒移到出款錢包（玩家餘額不受影響）`,
     `歸集錢包 ${addressLink(net, g.address)}`,
     `補 ${fee} 後會自動繼續歸集。`,
@@ -268,11 +315,12 @@ export function sweeperGasText(net: Net, g: SweeperGas): string {
 }
 
 /** Balances as returned by moneyReport (formatUnits strings), tokens first, then the network's coin
- *  for fees (`native`): 「USDT 1,000.00、BNB 0.1234」. */
-export function balancesLine(b: Record<string, string>, native: string): string {
+ *  for fees: 「USDT 1,000.00、BNB 0.1234」「USDT 20.00、TRX 812.50」. */
+export function balancesLine(b: Record<string, string>, net: Net): string {
   if (b.error !== undefined) return '餘額暫時查不到';
+  const native = net.nativeSymbol;
   const tokens = Object.entries(b).filter(([k]) => k !== native).map(([k, v]) => `${esc(k)} ${decimal(v, 2)}`);
-  return [...tokens, ...(b[native] !== undefined ? [`${esc(native)} ${decimal(b[native], 4)}`] : [])].join('、');
+  return [...tokens, ...(b[native] !== undefined ? [`${esc(native)} ${decimal(b[native], feePlaces(net))}`] : [])].join('、');
 }
 
 /** One wallet's balances on one network. */
@@ -282,12 +330,19 @@ export interface NetBalances {
 }
 
 /** 「・出款錢包 0x…：USDT 1,000.00、BNB 0.1000」; with several networks the address once, then a line per
- *  network (each linked to that network's explorer). */
+ *  network (each linked to that network's explorer; one that writes the address another way, like
+ *  TRON's 「T…」, names it in its own form). */
 function walletLines(label: string, address: string, list: NetBalances[]): string[] {
-  if (list.length === 1) return [`・${label} ${addressLink(list[0].net, address)}：${balancesLine(list[0].balances, list[0].net.nativeSymbol)}`];
+  if (list.length === 1) return [`・${label} ${addressLink(list[0].net, address)}：${balancesLine(list[0].balances, list[0].net)}`];
+  const first = netAddress(list[0].net, address);
+  const same = list.every(({ net }) => netAddress(net, address) === first);
   return [
-    `・${label} ${esc(shortAddress(address))}（每個網路都是這個地址）`,
-    ...list.map(({ net, balances: b }) => `　<a href="${esc(`${net.explorer}/address/${address}`)}">${esc(net.shortName)}</a>：${balancesLine(b, net.nativeSymbol)}`),
+    `・${label} ${esc(shortAddress(first))}（${same ? '每個網路都是這個地址' : '每個網路都是這個錢包'}）`,
+    ...list.map(({ net, balances: b }) => {
+      const own = netAddress(net, address);
+      const named = own === first ? '' : `（${esc(shortAddress(own))}）`;
+      return `　<a href="${esc(addressUrl(net, address))}">${esc(net.shortName)}</a>${named}：${balancesLine(b, net)}`;
+    }),
   ];
 }
 
@@ -338,9 +393,9 @@ export function statusText(net: Net, now: number, r: MoneyReport): string {
     const n = netOfChain(chain);
     return [
       ...(several ? [`<b>${esc(n.shortName)}</b>`] : []),
-      ...(hot ? [`・出款錢包 ${addressLink(n, hot.address)}：${balancesLine(hot.balances, n.nativeSymbol)}`] : []),
+      ...(hot ? [`・出款錢包 ${addressLink(n, hot.address)}：${balancesLine(hot.balances, n)}`] : []),
       ...(!hot || hot.address.toLowerCase() !== dep.address.toLowerCase()
-        ? [`・儲值地址 ${addressLink(n, dep.address)}：${balancesLine(dep.balances, n.nativeSymbol)}`]
+        ? [`・儲值地址 ${addressLink(n, dep.address)}：${balancesLine(dep.balances, n)}`]
         : []),
     ];
   });

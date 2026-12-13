@@ -41,8 +41,11 @@ export interface ChainClient {
   nativeBalance(owner: `0x${string}`): Promise<bigint>;
   /** The withdrawal (hot) wallet, or null when no key is configured (the website itself never has one). */
   hotAddress(): `0x${string}` | null;
-  /** Transactions sent from `address` and mined so far (the next nonce once nothing is pending). */
+  /** Transactions sent from `address` and mined so far (the next nonce once nothing is pending; TRON: always 0). */
   nonce(address: `0x${string}`): Promise<number>;
+  /** This signed transaction from `owner` can never be mined any more (EVM: the owner's nonce moved past
+   *  it; TRON: it expired). The caller also checks there is no receipt. */
+  superseded(owner: `0x${string}`, nonce: number, raw: Hex): Promise<boolean>;
   /** Sign a token transfer from the hot wallet. Nothing is sent. */
   signTransfer(token: `0x${string}`, to: `0x${string}`, value: bigint, nonce: number): Promise<{ raw: Hex; hash: Hex }>;
   /** Send a signed transaction. Sending one the node already has is not an error. */
@@ -55,7 +58,7 @@ const addressOfAbi = parseAbi(['function addressOf(bytes32 salt) view returns (a
 const TRANSFER_GAS = 100_000n;
 
 export function viemChain(s: MoneySettings, hotKey?: string): ChainClient {
-  const client = createPublicClient({ transport: http(s.rpcUrl, { retryCount: 2, timeout: 15_000 }) });
+  const client = createPublicClient({ transport: http(s.rpcUrl, { retryCount: 2, timeout: 15_000, fetchOptions: { headers: s.rpcHeaders } }) });
   const account = hotKey ? privateKeyToAccount(hotKey.trim() as Hex) : null;
   const chain = {
     id: s.chainId,
@@ -133,6 +136,9 @@ export function viemChain(s: MoneySettings, hotKey?: string): ChainClient {
     },
     async nonce(address) {
       return client.getTransactionCount({ address, blockTag: 'latest' });
+    },
+    async superseded(owner, nonce) {
+      return (await client.getTransactionCount({ address: owner, blockTag: 'latest' })) > nonce;
     },
     async signTransfer(token, to, value, nonce) {
       if (!account) throw new Error('no hot wallet key');

@@ -32,8 +32,8 @@ const REPORT_GIVE_UP_MS = 60 * 60_000;
 /** Blocks per eth_getLogs call and calls per scan. */
 const SCAN_CHUNK = 500;
 const SCAN_CHUNKS_PER_RUN = 6;
-/** Personal deposit addresses per eth_getLogs call (topic filter with that many values). */
-const PERSONAL_BATCH = 200;
+/** Personal deposit addresses per eth_getLogs call (topic filter with that many values; TronGrid takes at most 100). */
+const PERSONAL_BATCH: Record<MoneySettings['family'], number> = { evm: 200, tron: 100 };
 
 export interface DepositRow {
   id: string;
@@ -289,8 +289,9 @@ async function scanPersonal(m: MoneyCtx, safe: number): Promise<number> {
     let from = cur.block + 1;
     for (let i = 0; i < SCAN_CHUNKS_PER_RUN && from <= safe; i++) {
       const to = Math.min(safe, from + SCAN_CHUNK - 1);
-      for (let b = 0; b < addresses.length; b += PERSONAL_BATCH) {
-        const logs = await m.chain.transfersToAny(token.address, addresses.slice(b, b + PERSONAL_BATCH), from, to);
+      const batch = PERSONAL_BATCH[s.family];
+      for (let b = 0; b < addresses.length; b += batch) {
+        const logs = await m.chain.transfersToAny(token.address, addresses.slice(b, b + batch), from, to);
         for (const t of logs) if (await recordTransfer(m, t)) recorded++;
       }
       await m.db.prepare(`UPDATE chain_cursors SET block = ? WHERE key = ? AND block < ?`).bind(to, key, to).run();

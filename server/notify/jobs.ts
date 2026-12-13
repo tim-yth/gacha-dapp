@@ -2,14 +2,14 @@
 // minute, after the money jobs:
 //   a. a withdrawal waits for review: amount, network, wallet, why, the player's totals, ✅ 核准 / ❌ 拒絕
 //   b. on a network, the hot wallet can't cover the withdrawals waiting to be paid there, or its coin
-//      for fees (BNB, POL, ETH) is low (at most once every 6 h per network and token / fee coin); the
+//      for fees (BNB, POL, ETH, TRX) is low (at most once every 6 h per network and token / fee coin); the
 //      sweeper wallet stopped for lack of that coin (server/money/sweeps.ts, at most once every 6 h)
 //   c. a withdrawal failed (it was refunded), or has been paying for 15 minutes without finishing
 //   d. money arrived from an unknown sender (an unmatched deposit of 1.00 or more)
 //   f. a player added a withdrawal address (usable after WITHDRAW_ADDRESS_DELAY_MINUTES)
 //   e. a short daily summary at 09:00 Asia/Taipei (NOTIFY_DAILY=off turns it off)
 // Messages about one withdrawal, deposit or address name its network and link to that network's
-// explorer. Something is marked as told only after Telegram accepted the message, so a message that
+// explorer, with addresses in its own form ("T…" on TRON) and its fee coin in its own decimals. Something is marked as told only after Telegram accepted the message, so a message that
 // couldn't be sent is tried again on the next run; an own lease keeps two runs from sending
 // the same thing. Failures and deposits from before notifications were first switched on (or
 // older than 3 days) are not reported; the admin report still lists them.
@@ -292,7 +292,7 @@ async function newAddresses(r: Run): Promise<void> {
     .bind(r.from, MAX_MESSAGES)
     .all<NewWithdrawAddress & { account_id: string; chain_id: number }>();
   for (const a of results) {
-    if (await deliver(r, withdrawAddressText(netOfRow(r, a.chain_id), a))) {
+    if (await deliver(r, withdrawAddressText(netOfRow(r, a.chain_id), a, r.net))) {
       await db
         .prepare(`UPDATE withdraw_addresses SET notified_at = ? WHERE account_id = ? AND chain_id = ? AND address = ?`)
         .bind(r.m.now(), a.account_id, a.chain_id, a.address)

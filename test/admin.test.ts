@@ -1,9 +1,12 @@
 // Operator dashboard API (/api/admin/overview, series, games, players, plays, system, money):
-// key checks and lock-out, the numbers against rounds with known payouts, and money on two networks.
+// key checks and lock-out, the numbers against rounds with known payouts, money on two networks,
+// and a TRON network ("T…" addresses, Tronscan link templates, TRX with 6 decimals).
 import { privateKeyToAccount } from 'viem/accounts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rtpCheck } from '../server/admin-stats';
 import type { ChainClient } from '../server/money/chain';
+import { fromTron, toTron } from '../shared/tron';
+import { addrUrl, txUrl } from '../src/admin/format';
 import { createHarness, T0 } from './helpers';
 import type { Harness, TestClient } from './helpers';
 
@@ -335,11 +338,18 @@ describe('money on several networks', () => {
 
   it('the money report lists every network with its own wallets, coin for fees and explorer; rows carry their network', async () => {
     const r = await get('/api/admin/money');
-    expect(r.chain).toEqual({ id: 97, name: 'BNB Smart Chain 測試網', shortName: 'BNB Chain', explorer: 'https://testnet.bscscan.com', nativeSymbol: 'BNB', testnet: true });
+    expect(r.chain).toEqual({
+      id: 97, name: 'BNB Smart Chain 測試網', shortName: 'BNB Chain', family: 'evm', explorer: 'https://testnet.bscscan.com',
+      explorerTx: 'https://testnet.bscscan.com/tx/{hash}', explorerAddress: 'https://testnet.bscscan.com/address/{address}',
+      nativeSymbol: 'BNB', nativeDecimals: 18, testnet: true,
+    });
     expect(r.networks.map((n: any) => n.chain.id)).toEqual([97, 80002]);
     expect(r.networks[1].chain).toEqual({
-      id: 80002, name: 'Polygon Amoy 測試網', shortName: 'Polygon', explorer: 'https://amoy.polygonscan.com', nativeSymbol: 'POL', testnet: true,
+      id: 80002, name: 'Polygon Amoy 測試網', shortName: 'Polygon', family: 'evm', explorer: 'https://amoy.polygonscan.com',
+      explorerTx: 'https://amoy.polygonscan.com/tx/{hash}', explorerAddress: 'https://amoy.polygonscan.com/address/{address}',
+      nativeSymbol: 'POL', nativeDecimals: 18, testnet: true,
     });
+    expect(Object.keys(r.chains).map(Number).sort((a, b) => a - b)).toEqual([97, 80002]);
     expect(r.networks[0].wallets.hot).toEqual({ address: HOT, balances: { BNB: '0.1', USDT: '150' } });
     expect(r.networks[1].wallets.hot).toEqual({ address: HOT, balances: { POL: '0.05', USDT: '20' } });
     expect(r.networks[1].wallets.deposit.address).toBe(DEP);
@@ -352,8 +362,8 @@ describe('money on several networks', () => {
     const o = await get('/api/admin/overview');
     expect(o.money.hot).toMatchObject({ address: HOT, usd: 170, error: null, tokens: { BNB: '0.1', USDT: '150' } });
     expect(o.money.hot.networks).toEqual([
-      { chainId: 97, name: 'BNB Smart Chain 測試網', shortName: 'BNB Chain', nativeSymbol: 'BNB', usd: 150, tokens: { BNB: '0.1', USDT: '150' }, error: null },
-      { chainId: 80002, name: 'Polygon Amoy 測試網', shortName: 'Polygon', nativeSymbol: 'POL', usd: 20, tokens: { POL: '0.05', USDT: '20' }, error: null },
+      { chainId: 97, name: 'BNB Smart Chain 測試網', shortName: 'BNB Chain', address: HOT, nativeSymbol: 'BNB', usd: 150, tokens: { BNB: '0.1', USDT: '150' }, error: null },
+      { chainId: 80002, name: 'Polygon Amoy 測試網', shortName: 'Polygon', address: HOT, nativeSymbol: 'POL', usd: 20, tokens: { POL: '0.05', USDT: '20' }, error: null },
     ]);
     expect(o.safety.reserve).toBe(170);
   });
@@ -379,7 +389,116 @@ describe('money on several networks', () => {
     expect(p.deposits.map((d: any) => [d.id, d.chainId])).toEqual([['d1', 97]]);
     expect(p.withdrawals.map((w: any) => w.chainId).sort((a: number, b: number) => a - b)).toEqual([97, 80002]);
     expect(p.explorer).toBe('https://testnet.bscscan.com');
+    expect(p.mainChainId).toBe(97);
     expect(p.chains[97]).toMatchObject({ shortName: 'BNB Chain', explorer: 'https://testnet.bscscan.com' });
     expect(p.chains[80002]).toMatchObject({ shortName: 'Polygon', explorer: 'https://amoy.polygonscan.com', nativeSymbol: 'POL' });
+  });
+});
+
+describe('money on TRON', () => {
+  const NILE = 3448148188;
+  const NILE_USDT = 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf';
+  const NILE_USDT_HEX = fromTron(NILE_USDT)!;
+  const USDT = '0x1111111111111111111111111111111111111111' as const;
+  const HOT = '0x3333333333333333333333333333333333333333' as const;
+  const DEP = '0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B' as const;
+  const DEST = '0x8888888888888888888888888888888888888888' as const;
+  const STRANGER = '0x5555555555555555555555555555555555555555' as const;
+  const TX = `0x${'cd'.repeat(32)}`;
+  const DEP_TX = `0x${'ef'.repeat(32)}`;
+  const TRONSCAN = 'https://nile.tronscan.org';
+  /** The hot wallet's balances (the deposit address holds nothing). */
+  const fake = (held: Record<string, bigint>, native: bigint) =>
+    ({
+      tokenBalance: async (token: string, owner: string) => (owner.toLowerCase() === HOT.toLowerCase() ? (held[token.toLowerCase()] ?? 0n) : 0n),
+      nativeBalance: async (owner: string) => (owner.toLowerCase() === HOT.toLowerCase() ? native : 0n),
+    }) as unknown as ChainClient;
+  const bsc = fake({ [USDT.toLowerCase()]: 150n * 10n ** 18n }, 10n ** 17n);
+  const nile = fake({ [NILE_USDT_HEX.toLowerCase()]: 20_000_000n }, 812_500_000n); // 20 USDT, 812.5 TRX (6 decimals each)
+  let h: Harness;
+  let playerId: string;
+  const get = async (path: string) => {
+    const r = await h.client().get(path, { 'x-admin-key': h.env.ADMIN_KEY! });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return r.body;
+  };
+
+  beforeAll(async () => {
+    h = await createHarness({
+      env: {
+        MONEY: 'on',
+        CHAIN_ID: '97',
+        DEPOSIT_ADDRESS: DEP,
+        HOT_WALLET_ADDRESS: HOT,
+        MONEY_TOKENS: JSON.stringify([{ symbol: 'USDT', address: USDT, decimals: 18 }]),
+        MONEY_CHAINS: JSON.stringify([{ chainId: NILE, tokens: [{ symbol: 'USDT', address: NILE_USDT, decimals: 6 }] }]),
+      },
+      deps: { chain: (s) => (s.chainId === NILE ? nile : bsc) },
+    });
+    playerId = (await h.client().boot()).id;
+    const now = h.clock.now;
+    const withdrawal = (id: string, chainId: number, token: string, status: string, txHash: string | null) =>
+      h.db
+        .prepare(
+          `INSERT INTO withdrawals (id, account_id, chain_id, token, token_address, to_address, amount_cents, amount_raw, status, nonce, tx_hash, created_at, updated_at)
+           VALUES (?, ?, ?, 'USDT', ?, ?, 1000, '10000000', ?, ?, ?, ?, ?)`,
+        )
+        .bind(id, playerId, chainId, token, DEST, status, txHash ? 1 : null, txHash, now, now)
+        .run();
+    await withdrawal('wtron', NILE, NILE_USDT_HEX, 'review', null);
+    await withdrawal('wtron-sent', NILE, NILE_USDT_HEX, 'sent', TX);
+    await withdrawal('wamoy-old', 80002, '0x4444444444444444444444444444444444444444', 'done', `0x${'ab'.repeat(32)}`); // a network taken out again
+    await h.db
+      .prepare(
+        `INSERT INTO deposits (id, account_id, chain_id, token, token_address, from_address, tx_hash, log_index, block_number, amount_raw,
+           amount_cents, status, created_at) VALUES ('dtron', NULL, ?, 'USDT', ?, ?, ?, 0, 1, '25000000', 2500, 'unmatched', ?)`,
+      )
+      .bind(NILE, NILE_USDT_HEX, STRANGER, DEP_TX, now)
+      .run();
+  });
+  afterAll(async () => {
+    await h.dispose();
+  });
+
+  it('the money report shows TRON wallets and rows with "T…" addresses, Tronscan link templates and TRX in 6 decimals', async () => {
+    const r = await get('/api/admin/money');
+    const tron = r.networks[1];
+    expect(tron.chain).toEqual({
+      id: NILE, name: 'TRON Nile 測試網', shortName: 'TRON', family: 'tron', explorer: TRONSCAN,
+      explorerTx: `${TRONSCAN}/#/transaction/{txid}`, explorerAddress: `${TRONSCAN}/#/address/{address}`,
+      nativeSymbol: 'TRX', nativeDecimals: 6, testnet: true,
+    });
+    expect(tron.wallets.hot).toEqual({ address: toTron(HOT), balances: { TRX: '812.5', USDT: '20' } });
+    expect(tron.wallets.deposit).toEqual({ address: toTron(DEP), balances: { TRX: '0', USDT: '0' } });
+    expect(toTron(HOT)).toMatch(/^T[1-9A-HJ-NP-Za-km-z]{33}$/);
+    // BNB Chain keeps 0x addresses.
+    expect(r.networks[0].wallets.hot).toEqual({ address: HOT, balances: { BNB: '0.1', USDT: '150' } });
+    expect(r.waiting.map((w: any) => [w.id, w.toAddress])).toEqual([['wtron', toTron(DEST)]]);
+    expect(r.inflight.map((w: any) => [w.id, w.toAddress, w.txHash])).toEqual([['wtron-sent', toTron(DEST), TX]]);
+    expect(r.unmatchedDeposits.map((d: any) => [d.id, d.from, d.txHash])).toEqual([['dtron', toTron(STRANGER), DEP_TX]]);
+    // A row on a network that was taken out again still knows it (and keeps 0x there).
+    expect(r.recent.map((w: any) => [w.id, w.toAddress])).toEqual([['wamoy-old', DEST]]);
+    expect(r.chains[80002]).toMatchObject({ shortName: 'Polygon', explorerTx: 'https://amoy.polygonscan.com/tx/{hash}' });
+    expect(r.chains[NILE]).toEqual(tron.chain);
+
+    // The dashboard's links from those templates: the transaction id without 0x, the address as given.
+    expect(txUrl(tron.chain, TX)).toBe(`${TRONSCAN}/#/transaction/${'cd'.repeat(32)}`);
+    expect(addrUrl(tron.chain, tron.wallets.hot.address)).toBe(`${TRONSCAN}/#/address/${toTron(HOT)}`);
+    expect(txUrl(r.chain, TX)).toBe(`https://testnet.bscscan.com/tx/${TX}`);
+    expect(addrUrl(r.chain, HOT)).toBe(`https://testnet.bscscan.com/address/${HOT}`);
+  });
+
+  it('the overview gives the withdrawal wallet on TRON in "T…" form with its TRX; a player file shows TRON rows as "T…"', async () => {
+    const o = await get('/api/admin/overview');
+    expect(o.money.hot).toMatchObject({ address: HOT, usd: 170, error: null });
+    expect(o.money.hot.networks[1]).toEqual({
+      chainId: NILE, name: 'TRON Nile 測試網', shortName: 'TRON', address: toTron(HOT), nativeSymbol: 'TRX', usd: 20, tokens: { TRX: '812.5', USDT: '20' }, error: null,
+    });
+
+    const p = await get(`/api/admin/players/${playerId}`);
+    const byId = Object.fromEntries(p.withdrawals.map((w: any) => [w.id, w.toAddress]));
+    expect(byId).toEqual({ wtron: toTron(DEST), 'wtron-sent': toTron(DEST), 'wamoy-old': DEST });
+    expect(p.mainChainId).toBe(97);
+    expect(p.chains[NILE]).toMatchObject({ family: 'tron', explorerTx: `${TRONSCAN}/#/transaction/{txid}`, nativeDecimals: 6 });
   });
 });

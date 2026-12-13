@@ -1,6 +1,7 @@
 // 資金: withdrawals waiting for a decision (approve / reject), payouts in flight, recent ones,
 // deposits nobody could be credited for, and the two wallets on every network. Each row says
-// which network it is on and links to that network's block explorer.
+// which network it is on and links to that network's block explorer (addresses as that network
+// writes them: "T…" and Tronscan on TRON).
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AdminChain, AdminMoneyNetwork, AdminMoneyResponse, AdminWalletBalances, AdminWithdrawalRow } from '../../../shared/admin-types';
@@ -11,12 +12,12 @@ import { addrUrl, fmtDateTime, fmtU, shortAddr, txUrl, WITHDRAWAL_STATUS } from 
 import { navigate } from '../router';
 import { Card, Chip, ExtLink, Loading, NetTag, Note, PageHead, Tile } from '../ui';
 
-/** A row's network; null when it is on one that is no longer set up (no explorer link then). */
+/** A row's network (one taken out again included); null when it is unknown (no explorer link then). */
 type ChainOf = (chainId: number) => AdminChain | null;
 
 function chainLookup(d: AdminMoneyResponse): ChainOf {
   const byId = new Map(d.networks.map((n) => [n.chain.id, n.chain]));
-  return (id) => byId.get(id) ?? null;
+  return (id) => byId.get(id) ?? d.chains?.[id] ?? null;
 }
 
 const chainName = (c: AdminChain | null, id: number) => c?.shortName ?? `網路 ${id}`;
@@ -54,7 +55,7 @@ function Wallet({ title, w, chain }: { title: string; w: AdminWalletBalances | n
       {w ? (
         <>
           <p className="adm-wallet-addr">
-            <ExtLink href={addrUrl(chain.explorer, w.address)}>
+            <ExtLink href={addrUrl(chain, w.address)}>
               <span className="mono">{w.address}</span>
             </ExtLink>
           </p>
@@ -65,7 +66,9 @@ function Wallet({ title, w, chain }: { title: string; w: AdminWalletBalances | n
               {rows.map(([sym, v]) => (
                 <div key={sym} style={{ display: 'contents' }}>
                   <dt>{sym === native ? `${native}（付手續費用）` : sym}</dt>
-                  <dd className="num">{Number(v).toLocaleString('zh-TW', { maximumFractionDigits: sym === native ? 5 : 2 })}</dd>
+                  <dd className="num">
+                    {Number(v).toLocaleString('zh-TW', { maximumFractionDigits: sym === native ? Math.min(5, chain.nativeDecimals) : 2 })}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -90,7 +93,6 @@ function NetworkWallets({ n }: { n: AdminMoneyNetwork }) {
 }
 
 function WithdrawalItem({ w, chain, actions }: { w: AdminWithdrawalRow; chain: AdminChain | null; actions?: (w: AdminWithdrawalRow) => ReactNode }) {
-  const explorer = chain?.explorer ?? null;
   return (
     <div className="adm-row adm-wd">
       <div className="adm-row-main">
@@ -99,7 +101,7 @@ function WithdrawalItem({ w, chain, actions }: { w: AdminWithdrawalRow; chain: A
           <NetTag>{chainName(chain, w.chainId)}</NetTag>
         </div>
         <div className="adm-row-sub">
-          {fmtDateTime(w.createdAt)} · 給 <ExtLink href={addrUrl(explorer, w.toAddress)}>{shortAddr(w.toAddress)}</ExtLink> ·{' '}
+          {fmtDateTime(w.createdAt)} · 給 <ExtLink href={addrUrl(chain, w.toAddress)}>{shortAddr(w.toAddress)}</ExtLink> ·{' '}
           <a
             className="link"
             href={`/admin/players/${encodeURIComponent(w.accountId)}`}
@@ -113,7 +115,7 @@ function WithdrawalItem({ w, chain, actions }: { w: AdminWithdrawalRow; chain: A
           {w.txHash ? (
             <>
               {' · '}
-              <ExtLink href={txUrl(explorer, w.txHash)}>查看交易</ExtLink>
+              <ExtLink href={txUrl(chain, w.txHash)}>查看交易</ExtLink>
             </>
           ) : null}
         </div>
@@ -266,7 +268,6 @@ export default function Money() {
               <div className="adm-rows" style={{ background: 'transparent' }}>
                 {d.unmatchedDeposits.map((x) => {
                   const chain = chainOf(x.chainId);
-                  const explorer = chain?.explorer ?? null;
                   return (
                     <div key={x.id} className="adm-row">
                       <div className="adm-row-main">
@@ -275,10 +276,10 @@ export default function Money() {
                           <NetTag>{chainName(chain, x.chainId)}</NetTag>
                         </div>
                         <div className="adm-row-sub">
-                          {fmtDateTime(x.createdAt)} · 從 <ExtLink href={addrUrl(explorer, x.from)}>{shortAddr(x.from)}</ExtLink>
+                          {fmtDateTime(x.createdAt)} · 從 <ExtLink href={addrUrl(chain, x.from)}>{shortAddr(x.from)}</ExtLink>
                         </div>
                       </div>
-                      <ExtLink href={txUrl(explorer, x.txHash)}>
+                      <ExtLink href={txUrl(chain, x.txHash)}>
                         <span className="small">查看交易</span>
                       </ExtLink>
                     </div>

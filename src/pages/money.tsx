@@ -4,7 +4,7 @@
 // status wording, explorer links and the "sign in first" panel.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import { BaseCircle, BnbSmartChainCircle, EthereumCircle, PolygonCircle } from 'react-web3-icons/chain';
+import { BaseCircle, BnbSmartChainCircle, EthereumCircle, PolygonCircle, TronMono } from 'react-web3-icons/chain';
 import type {
   MoneyConfigDTO, MoneyNetworkDTO, MoneyNetworkState, MoneyResponse, MoneyTokenDTO, WithdrawAddressDTO, WithdrawalDTO, WithdrawalStatus,
 } from '../../shared/api-types';
@@ -31,9 +31,26 @@ export function shortAddress(a: string): string {
   return a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
 }
 
-export function explorerTxUrl(explorer: string, hash: string): string {
-  return `${explorer.replace(/\/+$/, '')}/tx/${hash}`;
+type ExplorerLinks = Pick<MoneyNetworkDTO, 'explorer' | 'explorerTx' | 'explorerAddress'>;
+
+/** The network's page of a transaction: {hash} = 0x hash, {txid} = the same without 0x (TRON). */
+export function explorerTxUrl(network: ExplorerLinks, hash: string): string {
+  const bare = hash.replace(/^0x/i, '');
+  const tpl = network.explorerTx || `${network.explorer.replace(/\/+$/, '')}/tx/{hash}`;
+  return tpl.replace('{hash}', `0x${bare}`).replace('{txid}', bare);
 }
+
+/** The network's page of an address (as shown: 0x… or T…). */
+export function explorerAddressUrl(network: ExplorerLinks, address: string): string {
+  const tpl = network.explorerAddress || `${network.explorer.replace(/\/+$/, '')}/address/{address}`;
+  return tpl.replace('{address}', address);
+}
+
+/** TRON: "T…" addresses, no sending from the signed-in wallet (deposits only by transfer to the own address). */
+export function isTron(network: Pick<MoneyNetworkDTO, 'family'> | null | undefined): boolean {
+  return network?.family === 'tron';
+}
+
 
 export function openExternal(url: string): void {
   window.open(url, '_blank', 'noopener');
@@ -69,7 +86,8 @@ export function moneyNetworks(money: MoneyConfigDTO): MoneyNetworkDTO[] {
   if (money.networks?.length) return money.networks;
   return [{
     chainId: money.chainId, key: 'bsc', family: 'evm', chainName: money.chainName, shortName: money.chainName, explorer: money.explorer,
-    nativeSymbol: 'BNB', nativeFaucetUrl: null, depositAddress: money.depositAddress, tokens: money.tokens, confirmations: money.confirmations,
+    explorerTx: `${money.explorer.replace(/\/+$/, '')}/tx/{hash}`, explorerAddress: `${money.explorer.replace(/\/+$/, '')}/address/{address}`,
+    nativeSymbol: 'BNB', nativeDecimals: 18, nativeFaucetUrl: null, minDeposit: money.minDeposit, depositAddress: money.depositAddress, tokens: money.tokens, confirmations: money.confirmations,
     testTokens: money.testTokens, personalAddresses: money.personalAddresses,
   }];
 }
@@ -137,11 +155,23 @@ export function useNetworkChoice(money: MoneyConfigDTO | null, purpose: keyof ty
 }
 
 type LogoProps = { size?: number | string; 'aria-hidden'?: boolean };
+
+/** TRON's mark in white on its red disc (the icon set has only the bare mark). */
+function TronCircle({ size = 30 }: LogoProps) {
+  const n = typeof size === 'number' ? size : 30;
+  return (
+    <span className="money-net-tron" style={{ width: n, height: n }}>
+      <TronMono size={Math.round(n * 0.6)} aria-hidden />
+    </span>
+  );
+}
+
 const LOGOS: Record<string, ComponentType<LogoProps>> = {
   bsc: BnbSmartChainCircle,
   polygon: PolygonCircle,
   base: BaseCircle,
   ethereum: EthereumCircle,
+  tron: TronCircle,
 };
 
 /** The network's round logo (a globe for one without a logo). */

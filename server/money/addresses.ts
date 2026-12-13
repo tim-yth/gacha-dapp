@@ -11,11 +11,12 @@
 // exchange's deposit address on one network may not take money on another), and can be used
 // only after WITHDRAW_ADDRESS_DELAY_MINUTES — so someone who got hold of a session can't add
 // their own address and take the money right away. The owner is told in Telegram (notify/jobs.ts).
-import { getAddress, isAddress } from 'viem';
+import { getAddress } from 'viem';
 import type { WithdrawAddressDTO } from '../../shared/api-types';
-import { depositAddressFor, depositSalt } from '../../shared/deposit-address';
+import { depositSalt } from '../../shared/deposit-address';
 import { fail } from '../errors';
-import type { MoneyAccount } from './config';
+import type { MoneyAccount, MoneySettings } from './config';
+import { personalAddressFor, readAddress, showAddress } from './config';
 import type { MoneyCtx } from './deposits';
 import { initPersonalCursors } from './deposits';
 import { verifyNetwork } from './verify';
@@ -54,7 +55,7 @@ export async function ensureDepositAddress(m: MoneyCtx, accountId: string): Prom
   // An address already given out stays the account's (money may be on its way there).
   if (stored) return stored.address;
   if (!s.depositFactory || !s.depositForwarder) return null;
-  const address = depositAddressFor(s.depositFactory, s.depositForwarder, accountId);
+  const address = personalAddressFor(s, accountId);
   const r = await m.db
     .prepare(`INSERT OR IGNORE INTO deposit_addresses (account_id, chain_id, address, salt, created_at) VALUES (?, ?, ?, ?, ?)`)
     .bind(accountId, s.chainId, address, depositSalt(accountId), m.now())
@@ -74,7 +75,9 @@ export async function ensureDepositAddress(m: MoneyCtx, accountId: string): Prom
  *  Returns how many were added. */
 export async function assignMissingAddresses(m: MoneyCtx, limit = 500): Promise<number> {
   const s = m.settings;
-  if (!s.depositFactory || !s.depositForwarder) return 0;
+  // Only where the address is the same as elsewhere (EVM networks): a TRON address is its own, and
+  // nobody can have sent money to it before it was shown to them (which assigns it).
+  if (!s.depositFactory || !s.depositForwarder || s.family !== 'evm') return 0;
   // Not while the factory doesn't compute the addresses we expect (verify.ts).
   await verifyNetwork(m);
   const { results } = await m.db
@@ -90,7 +93,7 @@ export async function assignMissingAddresses(m: MoneyCtx, limit = 500): Promise<
   const inserts = results.map(({ account_id }) =>
     m.db
       .prepare(`INSERT OR IGNORE INTO deposit_addresses (account_id, chain_id, address, salt, created_at) VALUES (?, ?, ?, ?, ?)`)
-      .bind(account_id, s.chainId, depositAddressFor(s.depositFactory!, s.depositForwarder!, account_id), depositSalt(account_id), now),
+      .bind(account_id, s.chainId, personalAddressFor(s, account_id), depositSalt(account_id), now),
   );
   for (let i = 0; i < inserts.length; i += 50) await m.db.batch(inserts.slice(i, i + 50));
   await initPersonalCursors(m);
@@ -108,11 +111,12 @@ export async function isOwnAddress(m: MoneyCtx, address: `0x${string}`, hotAddre
   return !!(await m.db.prepare(`SELECT 1 AS x FROM deposit_addresses WHERE address = ? LIMIT 1`).bind(getAddress(address)).first());
 }
 
-/** A player-typed address on this network, checksummed (400 when it isn't one). */
+/** A player-typed address on this network (0x… or, on TRON, "T…") → 0x hex (400 when it isn't one). */
 export function parseAddress(m: MoneyCtx, raw: unknown): `0x${string}` {
-  const a = typeof raw === 'string' ? raw.trim() : '';
-  if (!isAddress(a) || /^0x0{40}$/i.test(a)) fail(400, 'BAD_INPUT', '地址格式不正確，請確認是 0x 開頭的 {chain} 地址。', undefined, { chain: m.settings.shortName });
-  return getAddress(a);
+  const a = readAddress(m.settings, raw);
+  if (a) return a;
+  if (m.settings.family === 'tron') fail(400, 'BAD_INPUT', '地址格式不正確，請確認是 T 開頭的 {chain} 地址。', undefined, { chain: m.settings.shortName });
+  fail(400, 'BAD_INPUT', '地址格式不正確，請確認是 0x 開頭的 {chain} 地址。', undefined, { chain: m.settings.shortName });
 }
 
 function parseLabel(raw: unknown): string | null {
@@ -122,25 +126,28 @@ function parseLabel(raw: unknown): string | null {
   return label || null;
 }
 
-function dto(r: WithdrawAddressRow): WithdrawAddressDTO {
-  return { address: r.address, label: r.label, createdAt: r.created_at, activeAt: r.active_at, own: false };
+function dto(s: MoneySettings, r: WithdrawAddressRow): WithdrawAddressDTO {
+  return { address: showAddress(s, r.address), label: r.label, createdAt: r.created_at, activeAt: r.active_at, own: false };
 }
 
-/** The address book: a wallet account's own wallet first (usable at once), then saved ones, newest first. */
+/** The signed-in wallet is usable as is only on EVM networks: wallets keep TRON under another key. */
+function ownWallet(s: MoneySettings, account: AccountRef): `0x${string}` | null {
+  return s.family === 'evm' && account.kind === 'wallet' && account.address ? getAddress(account.address) : null;
+}
+
+/** The address book: a wallet account's own wallet first (usable at once; EVM networks), then saved ones, newest first. */
 export async function listWithdrawAddresses(m: MoneyCtx, account: AccountRef): Promise<WithdrawAddressDTO[]> {
   const { results } = await m.db
     .prepare(`SELECT * FROM withdraw_addresses WHERE account_id = ? AND chain_id = ? AND removed_at IS NULL ORDER BY created_at DESC`)
     .bind(account.id, m.settings.chainId)
     .all<WithdrawAddressRow>();
-  const own: WithdrawAddressDTO[] =
-    account.kind === 'wallet' && account.address
-      ? [{ address: getAddress(account.address), label: null, createdAt: account.created_at ?? 0, activeAt: 0, own: true }]
-      : [];
-  return [...own, ...results.map(dto)];
+  const mine = ownWallet(m.settings, account);
+  const own: WithdrawAddressDTO[] = mine ? [{ address: mine, label: null, createdAt: account.created_at ?? 0, activeAt: 0, own: true }] : [];
+  return [...own, ...results.map((r) => dto(m.settings, r))];
 }
 
-function isOwnWallet(account: AccountRef, address: string): boolean {
-  return account.kind === 'wallet' && !!account.address && account.address.toLowerCase() === address.toLowerCase();
+function isOwnWallet(m: MoneyCtx, account: AccountRef, address: string): boolean {
+  return ownWallet(m.settings, account)?.toLowerCase() === address.toLowerCase();
 }
 
 /** Save a withdrawal address. Usable after the delay; saving one that is already in the book changes nothing.
@@ -150,7 +157,7 @@ export async function addWithdrawAddress(
 ): Promise<`0x${string}` | null> {
   const s = m.settings;
   const address = parseAddress(m, rawAddress);
-  if (isOwnWallet(account, address)) fail(400, 'BAD_INPUT', '這是你登入的錢包，不用另外新增，可以直接提領。');
+  if (isOwnWallet(m, account, address)) fail(400, 'BAD_INPUT', '這是你登入的錢包，不用另外新增，可以直接提領。');
   if (await isOwnAddress(m, address, hotAddress)) fail(400, 'BAD_INPUT', '這是 Voxa Bet 自己的地址，不能用來提領。');
   const existing = await m.db
     .prepare(`SELECT * FROM withdraw_addresses WHERE account_id = ? AND chain_id = ? AND address = ?`)
@@ -183,7 +190,7 @@ export async function addWithdrawAddress(
 
 export async function removeWithdrawAddress(m: MoneyCtx, account: AccountRef, rawAddress: unknown): Promise<`0x${string}`> {
   const address = parseAddress(m, rawAddress);
-  if (isOwnWallet(account, address)) fail(400, 'BAD_INPUT', '你登入的錢包不能移除。');
+  if (isOwnWallet(m, account, address)) fail(400, 'BAD_INPUT', '你登入的錢包不能移除。');
   const r = await m.db
     .prepare(`UPDATE withdraw_addresses SET removed_at = ? WHERE account_id = ? AND chain_id = ? AND address = ? AND removed_at IS NULL`)
     .bind(m.now(), account.id, m.settings.chainId, address)
@@ -196,11 +203,12 @@ export async function removeWithdrawAddress(m: MoneyCtx, account: AccountRef, ra
  *  by default a wallet account's own wallet. Fails with a message the player can act on. */
 export async function withdrawTarget(m: MoneyCtx, account: AccountRef, raw: unknown, hotAddress?: string | null): Promise<`0x${string}`> {
   if (raw === undefined || raw === null || raw === '') {
-    if (account.kind === 'wallet' && account.address) return getAddress(account.address);
+    const mine = ownWallet(m.settings, account);
+    if (mine) return mine;
     fail(400, 'BAD_INPUT', '請選擇要提領到哪個地址。');
   }
   const address = parseAddress(m, raw);
-  if (isOwnWallet(account, address)) return address;
+  if (isOwnWallet(m, account, address)) return address;
   const saved = await m.db
     .prepare(`SELECT * FROM withdraw_addresses WHERE account_id = ? AND chain_id = ? AND address = ? AND removed_at IS NULL`)
     .bind(account.id, m.settings.chainId, address)

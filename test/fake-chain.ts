@@ -1,6 +1,6 @@
 // A fake EVM network for the money tests: player transfers, Transfer logs, token and native
 // balances, and a hot wallet whose signed transfers are mined (or not) on broadcast.
-import { getContractAddress, keccak256, toHex } from 'viem';
+import { concat, getAddress, getContractAddress, keccak256, toHex } from 'viem';
 import type { Hex } from 'viem';
 import type { ChainClient, TransferLog, TxReceipt } from '../server/money/chain';
 import { cloneInitCode } from '../shared/deposit-address';
@@ -28,6 +28,8 @@ export class FakeChain implements ChainClient {
   mine = true;
   /** Make the next mined withdrawal revert. */
   revertNext = false;
+  /** Mine the next withdrawal as a success that moves nothing (a token answering false without reverting). */
+  silentNext = false;
   hot: `0x${string}` | null;
   private seq = 0;
   /** Each fake network numbers its transactions apart, so two networks never share a hash. */
@@ -52,9 +54,12 @@ export class FakeChain implements ChainClient {
   async tokenDecimals(token: `0x${string}`) {
     return this.decimals.get(token.toLowerCase()) ?? 18;
   }
+  /** CREATE2 prefix of this chain's factories: 0xff on EVM networks, 0x41 on TRON. */
+  create2Prefix: '0xff' | '0x41' = '0xff';
   async factoryAddressOf(factory: `0x${string}`, salt: Hex) {
     const forwarder = this.forwarders.get(factory.toLowerCase()) ?? FORWARDER;
-    return getContractAddress({ opcode: 'CREATE2', from: factory, salt, bytecode: cloneInitCode(forwarder) });
+    if (this.create2Prefix === '0xff') return getContractAddress({ opcode: 'CREATE2', from: factory, salt, bytecode: cloneInitCode(forwarder) });
+    return getAddress(`0x${keccak256(concat(['0x41', factory, salt, keccak256(cloneInitCode(forwarder))])).slice(26)}`);
   }
 
   key(token: string, owner: string) {
@@ -105,6 +110,9 @@ export class FakeChain implements ChainClient {
   async nonce() {
     return this.minedNonce;
   }
+  async superseded(_owner: `0x${string}`, nonce: number) {
+    return this.minedNonce > nonce;
+  }
   async signTransfer(token: `0x${string}`, to: `0x${string}`, value: bigint, nonce: number) {
     const hash = keccak256(toHex(`w-${this.tag}${token}-${to}-${value}-${nonce}`));
     const raw = toHex(`raw:${hash}`) as Hex;
@@ -127,6 +135,11 @@ export class FakeChain implements ChainClient {
     if (this.revertNext) {
       this.revertNext = false;
       this.receipts.set(tx.hash, { status: 'reverted', blockNumber, transfers: [] });
+      return;
+    }
+    if (this.silentNext) {
+      this.silentNext = false;
+      this.receipts.set(tx.hash, { status: 'success', blockNumber, transfers: [] });
       return;
     }
     const from = this.hot!;

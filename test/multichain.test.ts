@@ -33,7 +33,7 @@ const fresh = () => privateKeyToAccount(generatePrivateKey());
 
 const MONEY_CHAINS = [
   { chainId: 80002, tokens: [{ symbol: 'USDT', address: AMOY_USDT, decimals: 6 }], depositFactory: FACTORY, depositForwarder: FORWARDER, confirmations: 2 },
-  { chainId: 84532, tokens: [{ symbol: 'USDC', address: BASE_USDC, decimals: 6 }] },
+  { chainId: 84532, tokens: [{ symbol: 'USDC', address: BASE_USDC, decimals: 6 }], minDeposit: 5 },
 ];
 
 const MONEY_ENV = {
@@ -107,6 +107,7 @@ describe('settings', () => {
       [80002, 'polygon', 'Polygon', 'POL', true, 2],
       [84532, 'base', 'Base', 'ETH', false, 20],
     ]);
+    expect(m.networks.map((n: any) => n.minDeposit)).toEqual([1, 1, 5]); // Base has its own minimum
     expect(net(m, 80002)).toMatchObject({
       chainName: 'Polygon Amoy 測試網',
       explorer: 'https://amoy.polygonscan.com',
@@ -344,6 +345,19 @@ describe('withdrawals on another network', () => {
     expect(await balance(p)).toBe(Math.round((before + 60) * 100) / 100);
   });
 
+  it('a payout that succeeds on chain but moves nothing goes to review instead of being marked paid', async () => {
+    const { p, address } = await funded(1_000);
+    amoy().give(AMOY_USDT, HOT, 1_000n * U6);
+    const r = await p.post('/api/wallet/withdrawals', { token: 'USDT', amount: 2, chainId: 80002 });
+    const paid = amoy().paidTo(address);
+    amoy().silentNext = true;
+    await cron();
+    expect(await row(h.db, `SELECT status, reason FROM withdrawals WHERE id = ?`, r.body.withdrawal.id)).toEqual({
+      status: 'review', reason: '鏈上交易成功，但看不到這筆轉帳，請到區塊瀏覽器確認後再決定',
+    });
+    expect(amoy().paidTo(address)).toBe(paid);
+  });
+
   it("waits for the network's own fee coin", async () => {
     const { p } = await funded(1_000);
     amoy().give(AMOY_USDT, HOT, 1_000n * U6);
@@ -466,6 +480,7 @@ describe('cron per network', () => {
         tokenBalance: async () => 0n,
         nativeBalance: async () => 10n ** 18n,
         nonce: async () => 0,
+        superseded: async () => false,
         estimateSweep: async () => ({ gas: 1n, gasPrice: 1n }),
         signSweep: async () => { throw new Error('nothing to sweep'); },
         receipt: async () => null,

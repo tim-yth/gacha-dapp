@@ -14,9 +14,8 @@ import type { Env } from '../server/env';
 import { sweepExpiredCards } from '../server/cards';
 import { viemAnchorChain } from '../server/anchor/chain';
 import { runAnchorJobs } from '../server/anchor/jobs';
-import { viemChain } from '../server/money/chain';
+import { moneyChain, moneySweepChain } from '../server/money/clients';
 import { runMoneyJobs } from '../server/money/jobs';
-import { viemSweepChain } from '../server/money/sweep-chain';
 import { runSweepJobs } from '../server/money/sweeps';
 import { runNotifyJobs } from '../server/notify/jobs';
 import { telegramClient } from '../server/notify/telegram';
@@ -38,14 +37,14 @@ async function run(env: CronEnv): Promise<void> {
     console.error('[cards-cron]', e instanceof Error ? e.message : e);
   }
   try {
-    const r = await runMoneyJobs(env, { now: () => Date.now(), sleep, chain: viemChain });
+    const r = await runMoneyJobs(env, { now: () => Date.now(), sleep, chain: moneyChain });
     if (r.error) console.error('[money-cron]', JSON.stringify(r));
     else if (r.deposits || r.withdrawals) console.log('[money-cron]', JSON.stringify(r));
   } catch (e) {
     console.error('[money-cron]', e);
   }
   try {
-    const n = await runNotifyJobs(env, { now: () => Date.now(), chain: viemChain, telegram: (token) => telegramClient(token) });
+    const n = await runNotifyJobs(env, { now: () => Date.now(), chain: moneyChain, telegram: (token) => telegramClient(token) });
     if (n.error) console.error('[notify-cron]', JSON.stringify(n));
     else if (n.sent) console.log('[notify-cron]', JSON.stringify(n));
   } catch (e) {
@@ -60,7 +59,7 @@ async function run(env: CronEnv): Promise<void> {
   }
   // Errors are only logged: sweeping can never hold up or break the jobs above.
   try {
-    const w = await runSweepJobs(env, { now: () => Date.now(), sleep, sweepChain: viemSweepChain });
+    const w = await runSweepJobs(env, { now: () => Date.now(), sleep, sweepChain: moneySweepChain });
     if (w.error) console.error('[sweep-cron]', JSON.stringify(w));
     else if (w.swept || w.lowGas) console.log('[sweep-cron]', JSON.stringify(w));
   } catch (e) {

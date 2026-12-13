@@ -5,7 +5,8 @@
 // shared/deposit-address.ts (otherwise deposits would be credited to addresses nobody can sweep).
 // Checked at most once per MoneyCtx (one cron run of one network, or one API request); a failed check
 // stops crediting and new payouts on that network until the settings are fixed.
-import { depositAddressFor, depositSalt } from '../../shared/deposit-address';
+import { depositSalt } from '../../shared/deposit-address';
+import { personalAddressFor } from './config';
 import type { MoneyCtx } from './deposits';
 
 const checked = new WeakMap<MoneyCtx, Promise<void>>();
@@ -21,7 +22,7 @@ async function check(m: MoneyCtx): Promise<void> {
   if (s.depositFactory && s.depositForwarder) {
     const probe = 'network-check';
     const onChain = await m.chain.factoryAddressOf(s.depositFactory, depositSalt(probe));
-    if (onChain.toLowerCase() !== depositAddressFor(s.depositFactory, s.depositForwarder, probe).toLowerCase()) {
+    if (onChain.toLowerCase() !== personalAddressFor(s, probe).toLowerCase()) {
       throw new Error(`network check: the deposit factory on ${s.chainId} doesn't match DEPOSIT_FORWARDER`);
     }
   }

@@ -109,12 +109,33 @@ npx wrangler d1 execute gacha-dapp-db --remote --command "SELECT id, status, rea
 - **出款錢包、歸集錢包在每個 EVM 網路都是同一把金鑰、同一個地址**，但每個網路要各自放手續費（BNB／POL／ETH）。手續費不夠時那個網路的出款或歸集會停、寫原因，補足後自動繼續。
 - **上鏈前先核對網路**（`server/money/verify.ts`）：入帳、新的出款、補發專屬地址之前，先確認節點回報的 chain id、每種幣鏈上的 `decimals()`、factory 算出的專屬地址都和設定一致（USDT 在 BSC 是 18 位、在 Polygon／Ethereum／Base 多半是 6 位，抄錯會讓一筆小錢入帳成天文數字）。不一致時那個網路**不入帳、不出新款**，排程 log 會寫「network check: …」，其他網路照常。排隊中的提領若金額和現在設定的小數位數對不上，會改成等你核准。
 - **拿掉一個網路**：`MONEY_CHAINS` 拿掉後，那個網路上**已送出**的提領仍會用內建網路表跟到完成（失敗就退回餘額），排隊中的改成等你核准（只能拒絕＝退回餘額）。正式網上每個額外網路都要寫自己的 `depositAddress`（合約錢包在別的網路不是我們的）。
+- **出款要看到轉帳才算完成**（所有網路）：收據成功之外，還要在收據裡看到「出款錢包 → 收款地址、這個幣、這個金額」的 Transfer；沒有就改成等你核准並寫明原因（有的幣回傳失敗但不 revert，等於沒轉）。
 - **API**：`/api/config` 的 `money.networks`（主網路在第一個）；`GET /api/wallet/money` 的 `networks[]`（每個網路的專屬地址、提領地址簿）；儲值回報、新增／移除提領地址、提領都可以帶 `chainId`，沒帶＝主網路（舊版 App 照常能用）。儲值、待確認、提領紀錄都帶 `chainId`。
 
 **加一個測試網**（每個網路做一次）
 1. 營運錢包 `0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B` 要先有那個網路的手續費幣（水龍頭：faucets.dev、Polygon 官方水龍頭、Google Cloud Web3 Sepolia）。
 2. `SOLC_PATH=/tmp/solc-build/node_modules/solc node scripts/deploy-network.mjs --chain 80002`（`--check` 只看餘額與 nonce）：從營運錢包撥手續費給歸集錢包 → 歸集錢包第一筆交易部署 factory → 營運錢包部署測試 USDT／USDC 並鑄 10 萬給自己 → 檢查 → 印出 `MONEY_CHAINS` 的一筆。
 3. 把那一筆加進兩個 toml 的 `MONEY_CHAINS`，`npx wrangler deploy -c wrangler.money.toml`、`npm run deploy`。不用新的 migration、不用新的 secret。
+
+## TRON（2026-12-13）
+
+程式在 `shared/tron.ts`（T… 地址、TVM 專屬地址）、`server/money/tron-tx.ts`（交易編碼與簽名）、`server/money/tron-chain.ts`（TRON 的 ChainClient／SweepChain）、`server/money/clients.ts`（依網路選 EVM 或 TRON）；合約 `contracts/deposits/StarBoxDepositsTron.sol`；腳本 `scripts/deploy-tron.mjs`、`scripts/tron-e2e.ts`；測試 `test/tron.test.ts`、`test/tron-tx.test.ts`。
+
+- **網路**：TRON Nile 測試網（chainId 3448148188＝TronGrid JSON-RPC 的 `eth_chainId`）、TRON 主網（728126428）。TRON 不能當主網路（`CHAIN_ID` 必須是 EVM），只能寫在 `MONEY_CHAINS`：
+  ```
+  {"chainId":3448148188,"tokens":[{"symbol":"USDT","address":"TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf","decimals":6}],"depositFactory":"T…","depositForwarder":"T…","confirmations":20}
+  ```
+  地址一律寫 T…（寫 0x 會整個金流關掉）。Nile 的 USDT 用官方測試幣（6 位小數），玩家和營運錢包都能在 https://nileex.io/join/getJoinPage 領 TRX 和測試 USDT。
+- **地址**：程式內部一律用 20 bytes 的 0x hex（資料庫、鏈上紀錄、比對），給人看與讓人輸入的地方才轉 T…（`showAddress`／`readAddress`）。同一把金鑰在 TRON 的帳號就是同樣 20 bytes：營運錢包 `THSoXdcCzw5JpR75BBmu3rvNMmmyQ9XE8f`、歸集錢包 `TPDwTBH5CVM44ALJcCVFBHxHqdWEXDxXWe`。
+- **專屬地址**：TVM 的 CREATE2 前綴是 0x41（EVM 是 0xff），所以 TRON 的專屬地址和 EVM 的不同；合約 `StarBoxDepositsTron.sol` 的 `addressOf` 用 0x41。TRON 上 USDT 的 `transfer` 成功也回傳 false，所以 TRON 版 `flush` 改成檢查餘額真的轉走，不看回傳值。用 evmVersion paris 編譯。
+- **讀鏈**：區塊、收據、Transfer／Swept 事件、餘額、合約查詢都走 TronGrid 的 Ethereum 相容 JSON-RPC（`…/jsonrpc`），沿用 EVM 的程式。**送交易**是 TRON 自己的格式：TriggerSmartContract protobuf（和 TronWeb 逐位元組一致、測試釘死），用同一把 secp256k1 金鑰簽，送到 `/wallet/broadcasthex`。
+- **絕不重付**：TRON 沒有 nonce，交易在到期時間（參考區塊時間＋6 分鐘）之前有效。照舊「先簽好、存 raw tx、再送」，重送只送同一筆；鏈上時間超過到期＋**10 分鐘**且仍沒有收據，才判定永遠上不了鏈 → 出款退回餘額／歸集放回待歸集（TronGrid 背後有多個節點，留足落後的餘裕）。交易的 timestamp 用實際時間（毫秒），兩筆一模一樣的出款也不會變成同一筆交易；節點最新區塊超過 1 分鐘沒更新就不簽。
+- **TronGrid API 金鑰**：`TRONGRID_API_KEY`（兩個 toml 的 secret／變數，選填）會以 `TRON-PRO-API-KEY` 帶在每個 TRON 請求上；主網要穩定使用一定要申請，沒有的話容易被限流（429）。
+- **最低儲值**：`MONEY_CHAINS` 每個網路可寫自己的 `minDeposit`（USDT）。TRON 主網歸集一個新地址約要 13 TRX 以上，建議至少 10。低於最低的轉入記為 unmatched、不入帳。
+- **掃描**：TronGrid（Nile）一次 `eth_getLogs` 最多 100 個地址，TRON 每批 100（EVM 200）。TRON 的專屬地址只在玩家打開儲值頁時才配發（和 EVM 不同，不會由排程補發，因為 TRON 地址和 0x 的不一樣，玩家沒看過就不會轉）。
+- **手續費**：燒 TRX 換能量。出款每筆上限 100 TRX（fee_limit），出款錢包低於 50 TRX 停止出款（Telegram 在 200 TRX 以下提醒）；歸集用 `eth_estimateGas`（能量）×能量價格＋2 TRX 頻寬。
+- **玩家**：TRON 只能「轉帳到我的地址」儲值（交易所或 TronLink），不能從登入的錢包直接送；提領一定要先存 T… 地址（錢包 App 的 TRON 帳號是另一把金鑰，所以登入的 0x 錢包不能當 TRON 收款地址）。
+- **上線步驟**：營運錢包領 Nile TRX＋USDT → `SOLC_PATH=… TRONWEB_PATH=… npx vite-node scripts/deploy-tron.mjs`（撥 TRX 給歸集錢包、部署 factory、檢查、印出 MONEY_CHAINS 的一筆）→ `npx vite-node scripts/tron-e2e.ts`（真的在 Nile 轉帳、歸集、出款一次）→ 加進兩個 toml 的 `MONEY_CHAINS` → 部署排程 Worker 與網站。
 
 ## 設定（`wrangler.toml` 與 `wrangler.money.toml` 要一致）
 

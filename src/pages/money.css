@@ -144,6 +144,25 @@
   .money-mode {
     padding: 0 16px 14px;
   }
+  /* In place of the deposit-way switch where only one way works (TRON). */
+  .money-mode-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0 16px 14px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--fill-3);
+    color: var(--label-2);
+    font-size: var(--text-footnote);
+    line-height: var(--leading-footnote, 1.35);
+    text-wrap: pretty;
+  }
+  .money-mode-note > svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: var(--tint);
+  }
   .money-addr {
     display: flex;
     flex-direction: column;
@@ -255,5 +274,17 @@
   }
   .money-net-logo > svg {
     display: block;
+  }
+  .money-net-tron {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #ea0029;
+    color: #fff;
+  }
+  .money-net-tron > svg {
+    display: block;
+    /* the mark's weight sits low and left; nudge it to look centred */
+    transform: translate(1px, 0.5px);
   }
 }

@@ -7,6 +7,9 @@
 //   address, else the shared one), and the sheet follows it until it is credited (see money.tsx); recent
 //   deposits on every network; on a test network, test coins straight to the wallet.
 // - Guests (or accounts not allowed yet) get a short explanation and sign-in buttons instead.
+// - TRON: only the own deposit address (send from an exchange or a TRON wallet such as TronLink); the
+//   signed-in wallet can't send there, so there is no 「從錢包儲值」, and the address ("T…") differs
+//   from the other networks'. Test network: a link to the TRON test faucet (TRX and test USDT).
 // - No wallet here holds the signed-in address (e.g. signed in with WalletConnect, then disconnected
 //   in the wallet): connect it again through WalletConnect, or open Voxa Bet inside the wallet app.
 // - Phones with WalletConnect: while the wallet app is asked, 「打開 MetaMask」 brings it to the front.
@@ -32,7 +35,7 @@ import {
 } from './wallets';
 import type { Known, WalletAppPrompt } from './wallets';
 import {
-  abandonDeposit, copyText, depositAsking, explorerTxUrl, moneyNetworks, MoneyHero, MoneyNotice, networkOf, NetworkPicker, networkState, networkSuffix,
+  abandonDeposit, copyText, depositAsking, explorerTxUrl, isTron, moneyNetworks, MoneyHero, MoneyNotice, networkOf, NetworkPicker, networkState, networkSuffix,
   openExternal, resetDepositFlow, shortAddress, showWalletError, startDeposit, tokenNames, useDepositFlow, useMoney, useNetworkChoice, usePoll, useTokenChoice,
 } from './money';
 import type { DepositFlow } from './money';
@@ -88,7 +91,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
   };
 
   // ---- deposit from the wallet ----
-  const min = money?.minDeposit ?? 0;
+  const min = network?.minDeposit ?? money?.minDeposit ?? 0;
   const value = Math.max(min, amount ?? Math.max(min, 10));
   const address = account?.kind === 'wallet' ? account.address : null;
   const signedIn = state.gate === 'ready' && !!money && !!network && !!token;
@@ -97,7 +100,9 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
   const personal = signedIn && network.personalAddresses ? (mine?.depositAddress ?? null) : null;
   /** Where the wallet sends a deposit: the own address, else the shared one. */
   const to = personal ?? network?.depositAddress ?? null;
-  const ready = signedIn && !!address && !!to;
+  /** TRON: the signed-in wallet can't send there; deposits only by transfer to the own address. */
+  const tron = isTron(network);
+  const ready = signedIn && !!address && !!to && !tron;
   // Wallet accounts with an own address choose: transfer to the address, or send from the wallet here.
   const walletMode = ready && (!personal || mode === 'wallet' || flow.step !== 'idle');
   // The list asks the server again while a deposit from earlier is still being checked.
@@ -148,7 +153,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
     <DepositFooter
       flow={flow}
       label={t('儲值 {value} {symbol}', { value: fmtMoney(value), symbol: token!.symbol })}
-      explorer={networkOf(money!, flow.chainId ?? network!.chainId).explorer}
+      network={networkOf(money!, flow.chainId ?? network!.chainId)}
       prompt={prompt}
       onDeposit={() => void deposit()}
       onClose={onClose}
@@ -165,7 +170,11 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
   const sameOn = personal && money && state.data ? sameAddressNetworks(money, state.data, personal) : [];
   const pickerNote = walletMode
     ? t('錢包會先切換到這個網路，再送出轉帳。')
-    : sameOn.length > 1
+    : tron
+      ? personal
+        ? t('TRON 的儲值地址是 T 開頭，和其他網路的不一樣。')
+        : undefined
+      : sameOn.length > 1
       ? t('你的儲值地址在 {networks} 上都一樣。轉帳時，交易所或錢包裡選的網路要和這裡相同。', { networks: sameOn.join(t('、')) })
       : undefined;
   const picker = money && network ? <NetworkPicker money={money} network={network} onChange={setNetwork} disabled={locked} footer={pickerNote} /> : null;
@@ -195,7 +204,12 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
           />
         ) : signedIn && (personal || ready) ? (
           <>
-            {personal && address ? (
+            {personal && address && tron ? (
+              <div className="money-mode-note" role="note">
+                <Icon name="info" size={16} weight={2.2} />
+                <span>{t('TRON 上不能直接從登入的錢包儲值，只能用轉帳。')}</span>
+              </div>
+            ) : personal && address ? (
               <div className="money-mode">
                 <Segmented
                   value={walletMode ? 'wallet' : 'address'}
@@ -223,7 +237,11 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
                 color="var(--tint)"
                 badge={network.testTokens ? t('測試網') : undefined}
                 title={t('你的專屬儲值地址')}
-                text={t('從交易所或任何錢包，把 {tokenNames} 轉到這個地址，確認後就會自動加到你的餘額。', { tokenNames: tokenNames(network) })}
+                text={
+                  tron
+                    ? t('從交易所或 TRON 錢包（例如 TronLink），把 {tokenNames} 轉到這個地址，確認後就會自動加到你的餘額。', { tokenNames: tokenNames(network) })
+                    : t('從交易所或任何錢包，把 {tokenNames} 轉到這個地址，確認後就會自動加到你的餘額。', { tokenNames: tokenNames(network) })
+                }
               />
             )}
             <List>
@@ -237,7 +255,7 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
               <TestNetwork
                 network={network}
                 token={ready ? token : null}
-                guide={!address && network.testTokens}
+                guide={network.testTokens && (!address || tron)}
                 faucet={faucet}
                 claimBusy={busy}
                 waiting={waiting}
@@ -252,7 +270,10 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
         ) : (
           <>
             {signedIn ? (
-              moneyNetworks(money).some((n) => n.personalAddresses) ? (
+              tron ? (
+                // TRON without own addresses: nothing can be credited there yet.
+                <MoneyHero icon="globe" color="var(--sys-gray)" title={t('TRON 暫時不能儲值')} text={t('請換一個網路再儲值。')} />
+              ) : moneyNetworks(money).some((n) => n.personalAddresses) ? (
                 // Google account on a network without own addresses: another network has them.
                 <MoneyHero icon="wallet" color="var(--sys-gray)" title={t('這個網路只能從錢包儲值')} text={t('請換一個網路，或改用錢包登入後再儲值。')}>
                   <Button tone="gray" icon="wallet" onClick={() => setWalletOpen(true)}>
@@ -421,7 +442,7 @@ function DepositHistory({ data, flow, money }: { data: MoneyResponse; flow: Depo
           subtitle={it.sub}
           wrap
           trailing={it.busy ? <ActivityIndicator size={16} /> : <Icon name="arrow.up.right" size={16} weight={2} className="money-ext" />}
-          onClick={() => openExternal(explorerTxUrl(networkOf(money, it.chainId).explorer, it.hash))}
+          onClick={() => openExternal(explorerTxUrl(networkOf(money, it.chainId), it.hash))}
           ariaLabel={t('{title}，{sub}，查看交易', { title: it.title, sub: it.sub })}
         />
       ))}
@@ -445,12 +466,29 @@ function TestFeeRow({ network }: { network: MoneyNetworkDTO }) {
   );
 }
 
+/** TRON test network: its public faucet gives out TRX (for the fee) and test USDT to any TRON wallet. */
+function TronFaucetRow({ network }: { network: MoneyNetworkDTO }) {
+  const url = network.nativeFaucetUrl;
+  if (!url) return null;
+  return (
+    <Row
+      icon="drop"
+      iconColor="var(--sys-teal)"
+      title={t('免費領 {coin} 和測試 {names}', { coin: network.nativeSymbol, names: tokenNames(network) })}
+      subtitle={t('到 TRON 測試網水龍頭領，會送到你的 TRON 錢包')}
+      wrap
+      trailing={<Icon name="arrow.up.right" size={16} weight={2} className="money-ext" />}
+      onClick={() => openExternal(url)}
+    />
+  );
+}
+
 /** Test network: free test credits (to the balance) and test coins (to the wallet, for trying a deposit). */
 function TestNetwork({ network, token, guide, faucet, claimBusy, waiting, countdown, minting, prompt, onClaim, onMint }: {
   network: MoneyNetworkDTO;
   /** Set when the wallet may deposit. */
   token: MoneyTokenDTO | null;
-  /** Signed in without a wallet (Google): explain how to get test coins into their own wallet first. */
+  /** Deposits here are by transfer only (signed in with Google, or TRON): explain how to get test coins into their own wallet first. */
   guide: boolean;
   faucet: { amount: number; cooldownMinutes: number } | null;
   claimBusy: boolean;
@@ -463,6 +501,7 @@ function TestNetwork({ network, token, guide, faucet, claimBusy, waiting, countd
   onMint: () => void;
 }) {
   const coins = network.testTokens ? token : null;
+  const tron = isTron(network);
   if (!faucet && !coins && !guide) return null;
   return (
     <Section
@@ -472,9 +511,11 @@ function TestNetwork({ network, token, guide, faucet, claimBusy, waiting, countd
           ? network.nativeFaucetUrl
             ? t('測試網的錢沒有實際價值，只能用來試玩。把測試 {symbol} 領到錢包要付一點手續費（測試用 {coin}），可以從下方的連結免費領取。', { symbol: coins.symbol, coin: network.nativeSymbol })
             : t('測試網的錢沒有實際價值，只能用來試玩。')
-          : guide
-            ? t('測試網的錢沒有實際價值，只能用來試玩。想試試轉帳儲值：先在你自己的錢包（例如 MetaMask）領測試 {names}，再轉到上面的地址。用錢包登入 Voxa Bet，就能在這裡直接領取。', { names: tokenNames(network) })
-            : t('測試網的錢沒有實際價值，只能用來試玩。')
+          : guide && tron
+            ? t('測試網的錢沒有實際價值，只能用來試玩。想試試轉帳儲值：先把測試 {names} 領到你的 TRON 錢包（例如 TronLink），再轉到上面的地址。', { names: tokenNames(network) })
+            : guide
+              ? t('測試網的錢沒有實際價值，只能用來試玩。想試試轉帳儲值：先在你自己的錢包（例如 MetaMask）領測試 {names}，再轉到上面的地址。用錢包登入 Voxa Bet，就能在這裡直接領取。', { names: tokenNames(network) })
+              : t('測試網的錢沒有實際價值，只能用來試玩。')
       }
     >
       {faucet ? (
@@ -517,6 +558,8 @@ function TestNetwork({ network, token, guide, faucet, claimBusy, waiting, countd
           ) : null}
           <TestFeeRow network={network} />
         </>
+      ) : guide && tron ? (
+        <TronFaucetRow network={network} />
       ) : guide ? (
         <TestFeeRow network={network} />
       ) : null}
@@ -583,10 +626,11 @@ function NoWalletHere({ address, onConnected, onError }: { address: string; onCo
 const WALLET_SILENT_MS = 20_000;
 
 /** The deposit button, which turns into the step text while the wallet and the network work. */
-function DepositFooter({ flow, label, explorer, prompt, onDeposit, onClose, onAgain, onAbandon }: {
+function DepositFooter({ flow, label, network, prompt, onDeposit, onClose, onAgain, onAbandon }: {
   flow: DepositFlow;
   label: string;
-  explorer: string;
+  /** The network the deposit is sent on (its transaction page). */
+  network: MoneyNetworkDTO;
   /** Phones with WalletConnect: the wallet app is being asked. */
   prompt: WalletAppPrompt | null;
   onDeposit: () => void;
@@ -603,7 +647,7 @@ function DepositFooter({ flow, label, explorer, prompt, onDeposit, onClose, onAg
     return () => window.clearTimeout(t);
   }, [asking, flow.step]);
   const link = flow.hash ? (
-    <button type="button" className="money-link" data-press="dim" onClick={() => openExternal(explorerTxUrl(explorer, flow.hash!))}>
+    <button type="button" className="money-link" data-press="dim" onClick={() => openExternal(explorerTxUrl(network, flow.hash!))}>
       {t('查看交易進度')}
     </button>
   ) : null;

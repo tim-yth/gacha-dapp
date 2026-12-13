@@ -12,11 +12,11 @@
 // moves an address's whole balance, so even a repeated sweep could never move money twice.
 import type { Hex } from 'viem';
 import { getAddress } from 'viem';
-import { depositAddressFor, depositSalt } from '../../shared/deposit-address';
+import { depositSalt } from '../../shared/deposit-address';
 import { abortIf, batchFailure } from '../db';
 import { newId } from '../util';
 import type { MoneySettings } from './config';
-import { moneySettings, tokenByAddress } from './config';
+import { moneySettings, personalAddressFor, tokenByAddress } from './config';
 import type { Env } from '../env';
 import type { SweepChain, SweptLog } from './sweep-chain';
 
@@ -127,7 +127,7 @@ interface Batch {
 /** The next batch: up to MAX_SWEEP_ADDRESSES deposit addresses that hold one of their credited,
  *  unswept tokens. Deposits whose address turns out empty (an earlier sweep already moved the
  *  money) are marked swept without a sweep. null when there is nothing to sweep. */
-async function nextBatch(c: SweepCtx, factory: `0x${string}`, forwarder: `0x${string}`): Promise<Batch | null> {
+async function nextBatch(c: SweepCtx): Promise<Batch | null> {
   const s = c.settings;
   const { results } = await c.db
     .prepare(
@@ -138,11 +138,11 @@ async function nextBatch(c: SweepCtx, factory: `0x${string}`, forwarder: `0x${st
     )
     .bind(s.chainId, SCAN_LIMIT)
     .all<Pending>();
-  // Group by address, then token. Only addresses of this factory can be swept by it.
+  // Group by address, then token. Only addresses of this network's factory can be swept by it.
   const byAddress = new Map<`0x${string}`, { account: string; tokens: Map<`0x${string}`, string[]> }>();
   for (const d of results) {
     const address = getAddress(d.to_address);
-    if (depositAddressFor(factory, forwarder, d.account_id) !== address) continue;
+    if (personalAddressFor(s, d.account_id) !== address) continue;
     const token = tokenByAddress(s, d.token_address);
     if (!token) continue;
     const entry = byAddress.get(address) ?? { account: d.account_id, tokens: new Map() };
@@ -272,11 +272,11 @@ async function settleInFlight(c: SweepCtx, w: SweepRow, sweeper: `0x${string}`):
     await finishSweep(c, w, r.blockNumber, r.swept);
     return true;
   }
-  // Not mined. If the sweeper has already used this nonce for something else, this transaction
-  // can never be mined: release its deposits. Only after a while, so a node a few blocks behind
-  // another (public RPCs are load-balanced) can't fake this.
+  // Not mined. If this transaction can never be mined (the sweeper used its nonce for something
+  // else; on TRON, it expired): release its deposits. Only after a while, so a node a few blocks
+  // behind another (public RPCs are load-balanced) can't fake this.
   const since = w.sent_at ?? w.updated_at;
-  if (now - since > NONCE_GONE_MS && (await c.chain.nonce(sweeper)) > w.nonce && !(await c.chain.receipt(w.tx_hash, w.factory))) {
+  if (now - since > NONCE_GONE_MS && (await c.chain.superseded(sweeper, w.nonce, w.raw_tx)) && !(await c.chain.receipt(w.tx_hash, w.factory))) {
     return failSweep(c, w, '歸集交易沒有上鏈，會重新歸集');
   }
   if (w.status === 'signed' || (w.sent_at !== null && now - w.sent_at > REBROADCAST_MS)) {
@@ -373,7 +373,7 @@ export async function processSweeps(c: SweepCtx, deadline: number, sleep: (ms: n
   }
 
   while (c.now() < deadline) {
-    const batch = await nextBatch(c, s.depositFactory, s.depositForwarder);
+    const batch = await nextBatch(c);
     if (!batch) {
       await clearLowGas(c);
       break;

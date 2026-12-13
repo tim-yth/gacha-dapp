@@ -2,16 +2,18 @@
 // review withdrawals told once with buttons (and retried when Telegram fails), approve/reject
 // from the owner's taps, wrong secrets and strangers ignored, the cross-site guard, /status and
 // /pending, throttled hot-wallet alerts, failed / stuck / unmatched reports, the daily summary;
-// with a second network (Polygon Amoy): its own explorer, fee coin, alerts and /status section.
+// with a second network (Polygon Amoy): its own explorer, fee coin, alerts and /status section;
+// with a TRON network: "T…" addresses, Tronscan links (transaction id without 0x) and TRX in 6 decimals.
 import { keccak256, toHex } from 'viem';
 import type { Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ChainClient, TransferLog, TxReceipt } from '../server/money/chain';
-import { amount, dailyText, decimal, taipeiTime, units } from '../server/notify/format';
+import { amount, dailyText, decimal, sweeperGasText, taipeiTime, units } from '../server/notify/format';
 import { runNotifyJobs } from '../server/notify/jobs';
 import type { Keyboard, TelegramClient } from '../server/notify/telegram';
 import { telegramClient, TelegramError } from '../server/notify/telegram';
+import { fromTron, toTron } from '../shared/tron';
 import { createHarness, expectLedgerConsistent, row, TestClient } from './helpers';
 import type { Harness } from './helpers';
 
@@ -84,6 +86,9 @@ class FakeChain implements ChainClient {
   }
   async nonce() {
     return 0;
+  }
+  async superseded() {
+    return false;
   }
   async signTransfer(): Promise<{ raw: Hex; hash: Hex }> {
     throw new Error('not used');
@@ -693,5 +698,161 @@ describe('several networks', () => {
     expect(text).toContain(`・出款錢包 ${short(HOT)}（每個網路都是這個地址）`);
     expect(text).toContain(`　<a href="${BSC}/address/${HOT}">BNB Chain</a>：USDT 1,000.00、BNB 0.1000`);
     expect(text).toContain(`　<a href="${AMOY}/address/${HOT}">Polygon</a>：USDT 20.00、POL 0.5000`);
+  });
+});
+
+describe('a TRON network', () => {
+  const NILE = 3448148188;
+  const NILE_USDT = 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf';
+  const NILE_USDT_HEX = fromTron(NILE_USDT)!;
+  const DEST = '0x8888888888888888888888888888888888888888' as const;
+  const STRANGER = '0x5555555555555555555555555555555555555555' as const;
+  const TRONSCAN = 'https://nile.tronscan.org';
+  const BSC = 'https://testnet.bscscan.com';
+  const T_HOT = toTron(HOT);
+  const T_DEST = toTron(DEST);
+
+  let h3: Harness;
+  let bsc: FakeChain;
+  let nile: FakeChain;
+  let tg3: FakeTelegram;
+  let guestId: string;
+  const ENV3 = { ...ENV, MONEY_CHAINS: JSON.stringify([{ chainId: NILE, tokens: [{ symbol: 'USDT', address: NILE_USDT, decimals: 6 }] }]) };
+  const chainFor = (s: { chainId: number }) => (s.chainId === NILE ? nile : bsc);
+  const notify3 = () =>
+    runNotifyJobs({ ...h3.env, HOT_WALLET_KEY: 'unused-by-fake' }, { now: () => h3.clock.now, chain: chainFor, telegram: () => tg3 });
+  const hook3 = (update: unknown) => h3.client().post('/api/telegram/webhook', update, { 'x-telegram-bot-api-secret-token': SECRET });
+  const state = async (key: string) => (await row(h3.db, `SELECT at FROM notify_state WHERE key = ?`, key))?.at ?? null;
+  const withdrawalOn = (id: string, status: string, fields: { reason?: string; tx_hash?: string; done_at?: number } = {}) => {
+    const now = h3.clock.now;
+    return h3.db
+      .prepare(
+        `INSERT INTO withdrawals (id, account_id, chain_id, token, token_address, to_address, amount_cents, amount_raw, status, reason, tx_hash,
+           created_at, updated_at, done_at) VALUES (?, ?, ?, 'USDT', ?, ?, 6000, '60000000', ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(id, guestId, NILE, NILE_USDT_HEX, DEST, status, fields.reason ?? null, fields.tx_hash ?? null, now, now, fields.done_at ?? null)
+      .run();
+  };
+
+  beforeAll(async () => {
+    bsc = new FakeChain();
+    nile = new FakeChain();
+    nile.id = NILE;
+    tg3 = new FakeTelegram();
+    h3 = await createHarness({ env: ENV3, deps: { chain: chainFor, telegram: () => tg3 } });
+    bsc.setBalance(USDT, HOT, 1_000n * U);
+    nile.setBalance(NILE_USDT_HEX, HOT, 20_000_000n); // 20 USDT (6 decimals)
+    nile.native.set(HOT.toLowerCase(), 120_500_000n); // 120.5 TRX: under 4 × 50 TRX, the fee needed to keep paying
+    nile.native.set(DEP.toLowerCase(), 1_500_000n); // 1.5 TRX
+    guestId = (await h3.client().boot()).id;
+  });
+  afterAll(async () => {
+    await h3.dispose();
+  });
+  afterEach(() => {
+    expect(tg3.badHtml).toEqual([]);
+  });
+
+  it('a review withdrawal on TRON shows the "T…" address linked to Tronscan; the low-TRX alert counts TRX in 6 decimals', async () => {
+    await withdrawalOn('wtron1', 'review', { reason: '超過自動出款金額' });
+    await notify3();
+    const [review] = tg3.since(0, '提領等你核准');
+    for (const part of [
+      '<b>60.00 USDT</b>',
+      '網路：TRON',
+      `<a href="${TRONSCAN}/#/address/${T_DEST}">${short(T_DEST)}</a>`,
+    ]) expect(review.text).toContain(part);
+    expect(review.text).not.toContain('0x');
+    expect(review.text).not.toContain(BSC);
+
+    const [low] = tg3.since(0, '出款錢包不夠付');
+    for (const part of [
+      '網路：TRON',
+      '・USDT：錢包有 20.00，等出款的要 60.00（差 40.00 USDT）',
+      '・手續費 TRX 只剩 120.50（低於 50.00 會停止出款）',
+      `出款錢包 <a href="${TRONSCAN}/#/address/${T_HOT}">${short(T_HOT)}</a>`,
+    ]) expect(low.text).toContain(part);
+    expect(low.text).not.toContain('0x');
+    expect(tg3.since(0, '出款錢包不夠付')).toHaveLength(1); // BNB Chain has enough
+    // TRON's alerts are remembered apart; the main network's keys are untouched.
+    expect(await state(`low:TRX:${NILE}`)).toBe(h3.clock.now);
+    expect(await state(`low:USDT:${NILE}`)).toBe(h3.clock.now);
+    expect(await state('low:BNB')).toBeNull();
+    expect(await state('low:USDT')).toBeNull();
+
+    // Approved with a tap: the edited message keeps the TRON address.
+    await hook3(tap('approve:wtron1', review.id));
+    expect((await row(h3.db, `SELECT status FROM withdrawals WHERE id = 'wtron1'`)).status).toBe('queued');
+    expect(tg3.edits.at(-1)!.text).toContain(`<a href="${TRONSCAN}/#/address/${T_DEST}">`);
+    expect(tg3.edits.at(-1)!.text.endsWith('<b>已核准，下一分鐘出款</b>')).toBe(true);
+  });
+
+  it('failed withdrawals and unknown deposits on TRON link the transaction on Tronscan without 0x', async () => {
+    const hash = `0x${'ab'.repeat(32)}`;
+    await withdrawalOn('wtron-failed', 'failed', { reason: '鏈上交易沒有成功', tx_hash: hash, done_at: h3.clock.now });
+    const tx = keccak256(toHex('tron-stranger'));
+    await h3.db
+      .prepare(
+        `INSERT INTO deposits (id, account_id, chain_id, token, token_address, from_address, tx_hash, log_index, block_number, amount_raw,
+           amount_cents, status, created_at) VALUES ('d-tron', NULL, ?, 'USDT', ?, ?, ?, 0, 1, '25000000', 2500, 'unmatched', ?)`,
+      )
+      .bind(NILE, NILE_USDT_HEX, STRANGER, tx, h3.clock.now)
+      .run();
+    const mark = tg3.sent.length;
+    await notify3();
+    const [failed] = tg3.since(mark, '提領失敗');
+    expect(failed.text).toContain(`60.00 USDT → <a href="${TRONSCAN}/#/address/${T_DEST}">${short(T_DEST)}</a>`);
+    expect(failed.text).toContain(`<a href="${TRONSCAN}/#/transaction/${'ab'.repeat(32)}">查看交易</a>`);
+    const [unknown] = tg3.since(mark, '收到不明來源的儲值');
+    expect(unknown.text).toContain(`25.00 USDT，從 <a href="${TRONSCAN}/#/address/${toTron(STRANGER)}">${short(toTron(STRANGER))}</a>`);
+    expect(unknown.text).toContain(`<a href="${TRONSCAN}/#/transaction/${tx.slice(2)}">查看交易</a>`);
+  });
+
+  it('a new TRON withdrawal address is shown as "T…"; the player\'s own wallet stays on the network they signed in with', async () => {
+    h3.clock.now += 61_000;
+    const p = h3.client();
+    await p.boot();
+    const n = await p.post('/api/auth/nonce', { address: carol.address, chainId: 97 });
+    const v = await p.post('/api/auth/verify', { message: n.body.message, signature: await carol.signMessage({ message: n.body.message }) });
+    expect(v.status).toBe(200);
+    await h3.db
+      .prepare(`INSERT INTO withdraw_addresses (account_id, chain_id, address, label, created_at, active_at) VALUES (?, ?, ?, NULL, ?, ?)`)
+      .bind(v.body.account.id, NILE, DEST, h3.clock.now, h3.clock.now + 10 * MIN)
+      .run();
+    const mark = tg3.sent.length;
+    await notify3();
+    const [added] = tg3.since(mark, '玩家新增了提領地址');
+    expect(added.text).toContain(`地址 <a href="${TRONSCAN}/#/address/${T_DEST}">${short(T_DEST)}</a>`);
+    expect(added.text).toContain('網路：TRON');
+    expect(added.text).toContain(`錢包 <a href="${BSC}/address/${carol.address}">${short(carol.address)}</a>`);
+  });
+
+  it('/status shows the TRON wallets as "T…" with TRX in 6 decimals; the daily summary names the TRON form', async () => {
+    const before = tg3.sent.length;
+    await hook3(command('/status'));
+    const [status] = tg3.since(before);
+    expect(status.text).toContain(`・出款錢包 <a href="${BSC}/address/${HOT}">${short(HOT)}</a>：USDT 1,000.00、BNB 0.1000`);
+    expect(status.text).toContain(`<b>TRON</b>\n・出款錢包 <a href="${TRONSCAN}/#/address/${T_HOT}">${short(T_HOT)}</a>：USDT 20.00、TRX 120.50`);
+    expect(status.text).toContain(`・儲值地址 <a href="${TRONSCAN}/#/address/${toTron(DEP)}">${short(toTron(DEP))}</a>：USDT 0.00、TRX 1.50`);
+
+    const net = (chainId: number, shortName: string, explorer: string, nativeSymbol: string, tron = false) =>
+      ({ chainId, shortName, explorer, nativeSymbol, testnet: true, ...(tron ? { family: 'tron' as const, nativeDecimals: 6 } : {}) });
+    const text = dailyText(net(97, 'BNB Chain', BSC, 'BNB'), Date.UTC(2026, 11, 13, 1), {
+      deposits: 0, depositCents: 0, paid: 0, paidCents: 0, failed: 0, unmatched: 0, owedCents: 0, review: 0, playerCents: 0,
+      hot: {
+        address: HOT,
+        networks: [
+          { net: net(97, 'BNB Chain', BSC, 'BNB'), balances: { BNB: '0.1', USDT: '1000' } },
+          { net: net(NILE, 'TRON', TRONSCAN, 'TRX', true), balances: { TRX: '812.5', USDT: '20' } },
+        ],
+      },
+    });
+    expect(text).toContain(`・出款錢包 ${short(HOT)}（每個網路都是這個錢包）`);
+    expect(text).toContain(`　<a href="${BSC}/address/${HOT}">BNB Chain</a>：USDT 1,000.00、BNB 0.1000`);
+    expect(text).toContain(`　<a href="${TRONSCAN}/#/address/${T_HOT}">TRON</a>（${short(T_HOT)}）：USDT 20.00、TRX 812.50`);
+
+    const sweeper = sweeperGasText(net(NILE, 'TRON', TRONSCAN, 'TRX', true), { address: HOT, have: '30000000', need: '35500000', waiting: 2 });
+    expect(sweeper).toContain('・手續費 TRX 只剩 30.00，下一筆歸集要 35.50');
+    expect(sweeper).toContain(`歸集錢包 <a href="${TRONSCAN}/#/address/${T_HOT}">${short(T_HOT)}</a>`);
   });
 });

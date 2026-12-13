@@ -24,8 +24,8 @@ import { enforceGeo, recordCountry } from './geo';
 import { confirmAdult, limitsDto, pauseSelf, setLimits } from './limits';
 import { listPlays, playDetail } from './plays';
 import { enforce } from './ratelimit';
-import { viemChain } from './money/chain';
-import { moneyAllowed, moneySettings, networkSettings } from './money/config';
+import { moneyChain } from './money/clients';
+import { moneyAllowed, moneySettings, networkSettings, showAddress } from './money/config';
 import type { MoneyCtx } from './money/deposits';
 import { addWithdrawAddress, ensureDepositAddress, listWithdrawAddresses, personalAddressesOn, removeWithdrawAddress } from './money/addresses';
 import { checkPendingReports, isTxHash, listDeposits, pendingReportChains, reportDeposit } from './money/deposits';
@@ -53,7 +53,7 @@ export function defaultDeps(): Deps {
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     waitMaxMs: 55_000,
     waitPollMs: 1_000,
-    chain: viemChain,
+    chain: moneyChain,
     telegram: (token) => telegramClient(token),
     googleKeys: fetchGoogleKeys,
     contractSignature: viemContractSignature,
@@ -324,7 +324,7 @@ export function createApp(overrides: Partial<Deps> = {}) {
     const networks = await Promise.all(
       nets.map(async (n) => ({
         chainId: n.settings.chainId,
-        depositAddress: allowed && personalAddressesOn(n) ? await ensureDepositAddress(n, account.id) : null,
+        depositAddress: await (allowed && personalAddressesOn(n) ? ensureDepositAddress(n, account.id) : Promise.resolve(null)).then((a) => a && showAddress(n.settings, a)),
         withdrawAddresses: await listWithdrawAddresses(n, account),
       })),
     );

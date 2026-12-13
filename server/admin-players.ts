@@ -11,7 +11,8 @@ import type { C } from './env';
 import { fail } from './errors';
 import { stateOf } from './limits';
 import { moneySettings } from './money/config';
-import { adminChain, knownChain } from './money/report';
+import type { MoneySettings } from './money/config';
+import { addressOn, adminChain, knownChain } from './money/report';
 import { timePrefix, usdt } from './util';
 
 const PAGE = 50;
@@ -215,14 +216,15 @@ interface WithdrawalSql {
   created_at: number;
 }
 
-export function withdrawalRow(w: WithdrawalSql): AdminWithdrawalRow {
+/** `settings` (money settings, null when off) shows the address in the row's network's form ("T…" on TRON). */
+export function withdrawalRow(w: WithdrawalSql, settings: MoneySettings | null = null): AdminWithdrawalRow {
   return {
     id: w.id,
     accountId: w.account_id,
     chainId: w.chain_id,
     token: w.token,
     amount: usdt(w.amount_cents),
-    toAddress: w.to_address,
+    toAddress: addressOn(settings, w.chain_id, w.to_address),
     status: w.status,
     reason: w.reason,
     txHash: w.tx_hash,
@@ -318,13 +320,14 @@ export async function adminPlayer(c: C): Promise<AdminPlayerDetailResponse> {
       chainId: d.chain_id,
       token: d.token,
       amount: usdt(d.amount_cents),
-      from: d.from_address,
+      from: addressOn(settings, d.chain_id, d.from_address),
       txHash: d.tx_hash,
       status: d.status,
       createdAt: d.created_at,
     })),
-    withdrawals: withdrawalRows.map(withdrawalRow),
+    withdrawals: withdrawalRows.map((w) => withdrawalRow(w, settings)),
     explorer: settings?.explorer ?? null,
+    mainChainId: settings?.chainId ?? null,
     chains,
   };
 }

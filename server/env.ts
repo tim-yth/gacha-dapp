@@ -33,6 +33,8 @@ export interface Env {
   /** More deposit/withdrawal networks besides CHAIN_ID, JSON (server/money/config.ts):
    *  [{"chainId":80002,"tokens":[…],"depositFactory":"0x…","depositForwarder":"0x…"}]. */
   MONEY_CHAINS?: string;
+  /** TronGrid API key for TRON networks in MONEY_CHAINS (sent as TRON-PRO-API-KEY; needed for steady use of mainnet). */
+  TRONGRID_API_KEY?: string;
   /** Where players send deposits. */
   DEPOSIT_ADDRESS?: string;
   /** JSON list: [{"symbol":"USDT","address":"0x…","decimals":18}]. */

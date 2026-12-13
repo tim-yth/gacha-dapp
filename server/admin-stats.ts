@@ -14,7 +14,7 @@ import type { C } from './env';
 import { fail } from './errors';
 import { moneySettings } from './money/config';
 import type { MoneySettings } from './money/config';
-import { balancesWithin } from './money/report';
+import { addressOn, balancesWithin } from './money/report';
 import { timePrefix, usdt } from './util';
 
 const HOUR = 3_600_000;
@@ -67,7 +67,8 @@ export function rtpCheck(
 
 const cut2 = (n: number) => Math.floor(n * 100 + 1e-6) / 100;
 
-/** The withdrawal wallet on one network (a network that can't be read in time has usd null and an error). */
+/** The withdrawal wallet on one network, its address in that network's form ("T…" on TRON); a network that can't be
+ *  read in time has usd null and an error. */
 async function hotWalletOn(c: C, s: MoneySettings, address: `0x${string}`): Promise<AdminHotWalletNetwork> {
   let tokens: Record<string, string>;
   try {
@@ -78,7 +79,16 @@ async function hotWalletOn(c: C, s: MoneySettings, address: `0x${string}`): Prom
   const { error: _e, ...rest } = tokens;
   const error = tokens.error ?? null;
   const usd = error ? null : cut2(s.tokens.reduce((sum, t) => sum + Number(rest[t.symbol] ?? 0), 0));
-  return { chainId: s.chainId, name: s.chainName, shortName: s.shortName, nativeSymbol: s.nativeSymbol, usd, tokens: rest, error };
+  return {
+    chainId: s.chainId,
+    name: s.chainName,
+    shortName: s.shortName,
+    address: addressOn(s, s.chainId, address),
+    nativeSymbol: s.nativeSymbol,
+    usd,
+    tokens: rest,
+    error,
+  };
 }
 
 /** Balances of the withdrawal wallet (USDT + USDC… as dollars, every network added up); null when money is off or no address is set. */

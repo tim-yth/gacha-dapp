@@ -200,7 +200,10 @@ export default function PlayerDetail({ id }: { id: string }) {
             <dd>
               {pl.kind === 'wallet' ? (
                 <>
-                  錢包帳號 <ExtLink href={addrUrl(d.explorer, pl.address)}><span className="mono">{pl.address}</span></ExtLink>
+                  錢包帳號{' '}
+                  <ExtLink href={addrUrl(d.mainChainId !== null ? d.chains[d.mainChainId] : null, pl.address)}>
+                    <span className="mono">{pl.address}</span>
+                  </ExtLink>
                 </>
               ) : (
                 '訪客（沒連錢包，不能儲值提領）'
@@ -273,7 +276,7 @@ export default function PlayerDetail({ id }: { id: string }) {
                         </div>
                       </div>
                       {x.tx ? (
-                        <ExtLink href={txUrl(d.chains[x.chainId]?.explorer, x.tx)}>
+                        <ExtLink href={txUrl(d.chains[x.chainId], x.tx)}>
                           <span className="small">查看交易</span>
                         </ExtLink>
                       ) : null}

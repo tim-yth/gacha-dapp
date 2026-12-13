@@ -3,6 +3,8 @@
 // deposit address and the token list, which must be set.
 import { getAddress, isAddress } from 'viem';
 import type { MoneyConfigDTO, MoneyNetworkDTO } from '../../shared/api-types';
+import { depositAddressFor } from '../../shared/deposit-address';
+import { fromTron, toTron, tronDepositAddressFor } from '../../shared/tron';
 import type { Env } from '../env';
 
 export interface MoneyToken {
@@ -12,8 +14,9 @@ export interface MoneyToken {
   decimals: number;
 }
 
-/** How a network's addresses and transactions look. Only EVM networks so far (0x… addresses). */
-export type MoneyFamily = 'evm';
+/** How a network's addresses and transactions look: 'evm' (0x… addresses) or 'tron' ("T…" addresses,
+ *  kept as the same 20 bytes in 0x hex inside the money code; server/money/tron-chain.ts). */
+export type MoneyFamily = 'evm' | 'tron';
 
 /** One network's settings plus the limits shared by every network. moneySettings() returns the main
  *  network's (CHAIN_ID); `networks` lists every network (main first), each a MoneySettings of its own,
@@ -28,14 +31,17 @@ export interface MoneySettings {
   shortName: string;
   explorer: string;
   rpcUrl: string;
-  /** The coin fees are paid in (BNB, POL, ETH). */
+  /** The coin fees are paid in (BNB, POL, ETH, TRX) and its decimals (18; TRX 6). */
   nativeSymbol: string;
+  nativeDecimals: number;
   /** Where test coins for the fee are given out (test networks), else null. */
   nativeFaucetUrl: string | null;
   /** The withdrawal wallet stops paying below this much of the native coin (base units). */
   minGasWei: bigint;
   /** The main network (CHAIN_ID): the one old clients and the default of every request use. */
   main: boolean;
+  /** Extra headers for the network's node (TRON: TRONGRID_API_KEY as TRON-PRO-API-KEY). */
+  rpcHeaders: Record<string, string>;
   depositAddress: `0x${string}`;
   tokens: MoneyToken[];
   confirmations: number;
@@ -60,6 +66,9 @@ export interface MoneySettings {
 }
 
 interface ChainInfo {
+  family?: MoneyFamily;
+  /** Decimals of the native coin (default 18). */
+  nativeDecimals?: number;
   key: string;
   name: string;
   shortName: string;
@@ -114,7 +123,27 @@ export const MONEY_CHAINS: Record<number, ChainInfo> = {
     key: 'ethereum', name: 'Ethereum', shortName: 'Ethereum', explorer: 'https://etherscan.io',
     rpc: 'https://ethereum-rpc.publicnode.com', testnet: false, native: 'ETH', confirmations: 12, minGasWei: milli(5),
   },
+  // TRON: chain ids are what TronGrid's JSON-RPC answers to eth_chainId; rpc is that JSON-RPC (reads),
+  // transactions go to the HTTP API next to it (tron-chain.ts). Fees are burnt TRX for energy: paying
+  // stops below 50 TRX (a USDT transfer to a new holder can burn ~30).
+  3448148188: {
+    family: 'tron', nativeDecimals: 6, key: 'tron', name: 'TRON Nile 測試網', shortName: 'TRON', explorer: 'https://nile.tronscan.org',
+    rpc: 'https://nile.trongrid.io/jsonrpc', testnet: true, native: 'TRX', faucet: 'https://nileex.io/join/getJoinPage',
+    confirmations: 20, minGasWei: 50_000_000n,
+  },
+  728126428: {
+    family: 'tron', nativeDecimals: 6, key: 'tron', name: 'TRON', shortName: 'TRON', explorer: 'https://tronscan.org',
+    rpc: 'https://api.trongrid.io/jsonrpc', testnet: false, native: 'TRX', confirmations: 20, minGasWei: 50_000_000n,
+  },
 };
+
+/** A configured address in the network's own form (0x… or "T…") → 0x hex, or null. */
+function parseNetworkAddress(family: MoneyFamily, raw: unknown): `0x${string}` | null {
+  if (typeof raw !== 'string') return null;
+  const a = raw.trim();
+  if (family === 'tron') return fromTron(a);
+  return isAddress(a) ? getAddress(a) : null;
+}
 
 function optionalAddress(raw: unknown, name: string): `0x${string}` | null {
   if (raw === undefined || raw === null || (typeof raw === 'string' && !raw.trim())) return null;
@@ -127,14 +156,15 @@ function cents(raw: string | undefined, fallback: number): number {
   return raw !== undefined && raw.trim() !== '' && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : fallback;
 }
 
-function parseTokens(list: unknown, where: string): MoneyToken[] {
+function parseTokens(list: unknown, where: string, family: MoneyFamily = 'evm'): MoneyToken[] {
   if (!Array.isArray(list)) throw new Error(`${where}: not a list`);
   const tokens: MoneyToken[] = (list as { symbol?: unknown; address?: unknown; decimals?: unknown }[]).map((t) => {
     if (typeof t.symbol !== 'string' || !/^[A-Z0-9]{2,10}$/.test(t.symbol)) throw new Error(`${where}: bad symbol`);
-    if (typeof t.address !== 'string' || !isAddress(t.address)) throw new Error(`${where}: bad address for ${t.symbol}`);
+    const address = parseNetworkAddress(family, t.address);
+    if (!address) throw new Error(`${where}: bad address for ${t.symbol}`);
     const decimals = Number(t.decimals);
     if (!Number.isInteger(decimals) || decimals < 2 || decimals > 36) throw new Error(`${where}: bad decimals for ${t.symbol}`);
-    return { symbol: t.symbol, address: getAddress(t.address), decimals };
+    return { symbol: t.symbol, address, decimals };
   });
   if (tokens.length === 0) throw new Error(`${where} is empty`);
   if (new Set(tokens.map((t) => t.symbol)).size !== tokens.length) throw new Error(`${where}: a symbol twice`);
@@ -153,16 +183,19 @@ type Shared = Pick<
 function network(chainId: number, chain: ChainInfo, main: boolean, shared: Shared, networks: MoneySettings[], own: {
   rpcUrl?: string; depositAddress: `0x${string}`; tokens: MoneyToken[]; confirmations: number;
   depositFactory: `0x${string}` | null; depositForwarder: `0x${string}` | null;
+  /** This network's own minimum deposit (e.g. TRON, where sweeping a small deposit costs more than it is worth). */
+  minDepositCents?: number; rpcHeaders?: Record<string, string>;
 }): MoneySettings {
   return {
     chainId,
     key: chain.key,
-    family: 'evm',
+    family: chain.family ?? 'evm',
     chainName: chain.name,
     shortName: chain.shortName,
     explorer: chain.explorer,
     rpcUrl: own.rpcUrl?.trim() || chain.rpc,
     nativeSymbol: chain.native,
+    nativeDecimals: chain.nativeDecimals ?? 18,
     nativeFaucetUrl: chain.testnet ? (chain.faucet ?? null) : null,
     minGasWei: chain.minGasWei,
     main,
@@ -173,6 +206,8 @@ function network(chainId: number, chain: ChainInfo, main: boolean, shared: Share
     depositFactory: own.depositFactory,
     depositForwarder: own.depositForwarder,
     ...shared,
+    ...(own.minDepositCents !== undefined ? { minDepositCents: own.minDepositCents } : {}),
+    rpcHeaders: own.rpcHeaders ?? {},
     networks,
   };
 }
@@ -186,6 +221,8 @@ export function moneySettings(env: Env): MoneySettings | null {
     const chainId = Number(env.CHAIN_ID ?? 97);
     const chain = MONEY_CHAINS[chainId];
     if (!chain) throw new Error(`unsupported CHAIN_ID ${env.CHAIN_ID}`);
+    // The main network keeps the wallet sign-in and the free test credits: an EVM network.
+    if ((chain.family ?? 'evm') !== 'evm') throw new Error(`CHAIN_ID ${chainId} must be an EVM network`);
     // A main chain needs MODE=mainnet spelled out: in test mode new accounts get free credits,
     // which must never be withdrawable as real coins (and a test chain never runs in mainnet mode).
     const testMode = (env.MODE ?? 'testnet').trim().toLowerCase() !== 'mainnet';
@@ -230,14 +267,25 @@ export function moneySettings(env: Env): MoneySettings | null {
       // A contract wallet (e.g. a Safe) at DEPOSIT_ADDRESS on one network isn't ours on another: on main
       // networks every network names its own shared deposit address.
       if (!testMode && !e.depositAddress) throw new Error(`MONEY_CHAINS[${id}]: depositAddress is required on main networks`);
-      const factory = optionalAddress(e.depositFactory, `MONEY_CHAINS[${id}].depositFactory`);
-      const forwarder = optionalAddress(e.depositForwarder, `MONEY_CHAINS[${id}].depositForwarder`);
+      const family = info.family ?? 'evm';
+      const own = (field: string): `0x${string}` | null => {
+        const raw = e[field];
+        if (raw === undefined || raw === null || raw === '') return null;
+        const a = parseNetworkAddress(family, raw);
+        if (!a) throw new Error(`MONEY_CHAINS[${id}].${field} is not an address`);
+        return a;
+      };
+      const factory = own('depositFactory');
+      const forwarder = own('depositForwarder');
       if (!factory !== !forwarder) throw new Error(`MONEY_CHAINS[${id}]: depositFactory and depositForwarder go together`);
       networks.push(
         network(id, info, false, shared, networks, {
           rpcUrl: typeof e.rpcUrl === 'string' ? e.rpcUrl : undefined,
-          depositAddress: optionalAddress(e.depositAddress, `MONEY_CHAINS[${id}].depositAddress`) ?? depositAddress,
-          tokens: parseTokens(e.tokens, `MONEY_CHAINS[${id}].tokens`),
+          // The same 20 bytes are the same key's account on TRON too.
+          depositAddress: own('depositAddress') ?? depositAddress,
+          tokens: parseTokens(e.tokens, `MONEY_CHAINS[${id}].tokens`, family),
+          minDepositCents: e.minDeposit === undefined ? undefined : cents(String(e.minDeposit), shared.minDepositCents),
+          rpcHeaders: family === 'tron' && env.TRONGRID_API_KEY?.trim() ? { 'TRON-PRO-API-KEY': env.TRONGRID_API_KEY.trim() } : {},
           confirmations: confirmationsOf(e.confirmations, info.confirmations),
           depositFactory: factory,
           depositForwarder: forwarder,
@@ -265,10 +313,14 @@ export function retiredNetwork(s: MoneySettings, chainId: number): MoneySettings
     shortName: info.shortName,
     explorer: info.explorer,
     rpcUrl: info.rpc,
+    family: info.family ?? 'evm',
     nativeSymbol: info.native,
+    nativeDecimals: info.nativeDecimals ?? 18,
     nativeFaucetUrl: null,
     minGasWei: info.minGasWei,
     main: false,
+    // A configured network of the same family carries the node key (TRONGRID_API_KEY), if any.
+    rpcHeaders: s.networks.find((n) => n.family === (info.family ?? 'evm'))?.rpcHeaders ?? {},
     tokens: [],
     confirmations: info.confirmations,
     depositFactory: null,
@@ -281,7 +333,45 @@ export function networkSettings(s: MoneySettings, chainId: number): MoneySetting
   return s.networks.find((n) => n.chainId === chainId) ?? null;
 }
 
+// ---------- addresses and links in each network's own form ----------
+
+/** An address as people see and type it on this network: 0x… (checksummed) or "T…". */
+export function showAddress(s: Pick<MoneySettings, 'family'>, address: string): string {
+  return s.family === 'tron' ? toTron(address) : getAddress(address);
+}
+
+/** A typed or pasted address on this network → 0x hex, or null when it isn't one (the zero address never is). */
+export function readAddress(s: Pick<MoneySettings, 'family'>, raw: unknown): `0x${string}` | null {
+  const a = parseNetworkAddress(s.family, raw);
+  return a && !/^0x0{40}$/i.test(a) ? a : null;
+}
+
+/** Explorer links. Templates for clients: {hash} = the 0x transaction hash, {txid} = without 0x, {address} = showAddress(). */
+export function explorerTemplates(s: Pick<MoneySettings, 'family' | 'explorer'>): { tx: string; address: string } {
+  const base = s.explorer.replace(/\/+$/, '');
+  return s.family === 'tron'
+    ? { tx: `${base}/#/transaction/{txid}`, address: `${base}/#/address/{address}` }
+    : { tx: `${base}/tx/{hash}`, address: `${base}/address/{address}` };
+}
+
+export function txUrl(s: Pick<MoneySettings, 'family' | 'explorer'>, hash: string): string {
+  return explorerTemplates(s).tx.replace('{hash}', hash).replace('{txid}', hash.replace(/^0x/, ''));
+}
+
+export function addressUrl(s: Pick<MoneySettings, 'family' | 'explorer'>, address: string): string {
+  return explorerTemplates(s).address.replace('{address}', showAddress(s, address));
+}
+
+/** The account's personal deposit address on this network (needs depositFactory and depositForwarder). */
+export function personalAddressFor(s: MoneySettings, accountId: string): `0x${string}` {
+  if (!s.depositFactory || !s.depositForwarder) throw new Error(`no deposit contracts on ${s.chainId}`);
+  return s.family === 'tron'
+    ? tronDepositAddressFor(s.depositFactory, s.depositForwarder, accountId)
+    : depositAddressFor(s.depositFactory, s.depositForwarder, accountId);
+}
+
 export function moneyNetworkDto(n: MoneySettings): MoneyNetworkDTO {
+  const links = explorerTemplates(n);
   return {
     chainId: n.chainId,
     key: n.key,
@@ -289,11 +379,15 @@ export function moneyNetworkDto(n: MoneySettings): MoneyNetworkDTO {
     chainName: n.chainName,
     shortName: n.shortName,
     explorer: n.explorer,
+    explorerTx: links.tx,
+    explorerAddress: links.address,
     nativeSymbol: n.nativeSymbol,
+    nativeDecimals: n.nativeDecimals,
     nativeFaucetUrl: n.nativeFaucetUrl,
-    depositAddress: n.depositAddress,
-    tokens: n.tokens.map((t) => ({ symbol: t.symbol, address: t.address, decimals: t.decimals })),
+    depositAddress: showAddress(n, n.depositAddress),
+    tokens: n.tokens.map((t) => ({ symbol: t.symbol, address: showAddress(n, t.address), decimals: t.decimals })),
     confirmations: n.confirmations,
+    minDeposit: n.minDepositCents / 100,
     testTokens: n.testTokens,
     personalAddresses: !!(n.depositFactory && n.depositForwarder),
   };
