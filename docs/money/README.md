@@ -112,14 +112,29 @@ npx wrangler d1 execute gacha-dapp-db --remote --command "SELECT id, status, rea
 - **出款要看到轉帳才算完成**（所有網路）：收據成功之外，還要在收據裡看到「出款錢包 → 收款地址、這個幣、這個金額」的 Transfer；沒有就改成等你核准並寫明原因（有的幣回傳失敗但不 revert，等於沒轉）。
 - **API**：`/api/config` 的 `money.networks`（主網路在第一個）；`GET /api/wallet/money` 的 `networks[]`（每個網路的專屬地址、提領地址簿）；儲值回報、新增／移除提領地址、提領都可以帶 `chainId`，沒帶＝主網路（舊版 App 照常能用）。儲值、待確認、提領紀錄都帶 `chainId`。
 
+**已開的測試網**（2026-12-13 部署並用 `scripts/network-e2e.ts` 在鏈上實測：轉帳→掃描入帳→歸集→出款 1 USDT 全過）
+| 網路 | chainId | 測試 USDT | 測試 USDC | factory／forwarder | 確認數 |
+|---|---|---|---|---|---|
+| Polygon Amoy | 80002 | `0xF095430Be5E36aB61d5580f18790053CF05e36da` | `0x5D4b50Fe4F1094Edd02b782dC9838De0d15006c5` | 同 BSC | 30 |
+| Base Sepolia | 84532 | 同上 | 同上 | 同 BSC | 20 |
+| Ethereum Sepolia | 11155111 | 同上 | 同上 | 同 BSC | 12 |
+| Optimism Sepolia | 11155420 | 同上 | 同上 | 同 BSC | 20 |
+| Arbitrum Sepolia | 421614 | 同上 | 同上 | 同 BSC | 40（約 0.25 秒一個區塊） |
+| TRON Nile | 3448148188 | 官方測試 USDT `TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf`（6 位） | — | factory `TL2v3nw5M8zDxxnqVWkLDXDLbQkvXNddBn`、forwarder `TWxtLdURTf3FVdYKJSbvP3M76ho2h8myw2` | 20 |
+
+三條鏈的測試幣地址也相同（營運錢包在每條鏈的交易順序一樣）；每種幣都有 `faucet()`（每小時 1,000），營運錢包各鑄了 10 萬。部署結果在 `contracts/networks/<chainId>.json`。手續費幣（2026-12-13 使用者從 faucets.dev 各領 0.3）：Amoy 的 gas 約 60 gwei 最貴，營運錢包剩約 0.1 POL，要多注意。
+**出款 gas 用估的**：代幣轉帳 gas＝節點估計×1.3＋1 萬（最少 10 萬、最多 300 萬）。Sepolia 改過 gas 計價後一筆轉帳要約 14.2 萬，原本寫死 10 萬會失敗（實測抓到）。**gas 價格多給 20%**：Arbitrum 的 `eth_gasPrice` 剛好等於當下 base fee，base fee 一跳交易就被丟掉（實測抓到），出款與歸集都用報價×1.2。
+**網路核對**：通過後同一份設定 10 分鐘內不再重查（七條鏈每分鐘都跑，省節點請求）；設定一改就重查，失敗不會被記住。
+
 **加一個測試網**（每個網路做一次）
 1. 營運錢包 `0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B` 要先有那個網路的手續費幣（水龍頭：faucets.dev、Polygon 官方水龍頭、Google Cloud Web3 Sepolia）。
 2. `SOLC_PATH=/tmp/solc-build/node_modules/solc node scripts/deploy-network.mjs --chain 80002`（`--check` 只看餘額與 nonce）：從營運錢包撥手續費給歸集錢包 → 歸集錢包第一筆交易部署 factory → 營運錢包部署測試 USDT／USDC 並鑄 10 萬給自己 → 檢查 → 印出 `MONEY_CHAINS` 的一筆。
-3. 把那一筆加進兩個 toml 的 `MONEY_CHAINS`，`npx wrangler deploy -c wrangler.money.toml`、`npm run deploy`。不用新的 migration、不用新的 secret。
+3. `npx vite-node scripts/network-e2e.ts -- --chain 80002`：在鏈上真的跑一次轉帳→掃描入帳→歸集→出款，**全部 ✓ 才開**（不要用 BSC 跑：它的出款與歸集錢包正被正式排程使用）。
+4. 把那一筆加進兩個 toml 的 `MONEY_CHAINS`，`npx wrangler deploy -c wrangler.money.toml`、`npm run deploy`。不用新的 migration、不用新的 secret。
 
 ## TRON（2026-12-13）
 
-程式在 `shared/tron.ts`（T… 地址、TVM 專屬地址）、`server/money/tron-tx.ts`（交易編碼與簽名）、`server/money/tron-chain.ts`（TRON 的 ChainClient／SweepChain）、`server/money/clients.ts`（依網路選 EVM 或 TRON）；合約 `contracts/deposits/StarBoxDepositsTron.sol`；腳本 `scripts/deploy-tron.mjs`、`scripts/tron-e2e.ts`；測試 `test/tron.test.ts`、`test/tron-tx.test.ts`。
+程式在 `shared/tron.ts`（T… 地址、TVM 專屬地址）、`server/money/tron-tx.ts`（交易編碼與簽名）、`server/money/tron-chain.ts`（TRON 的 ChainClient／SweepChain）、`server/money/clients.ts`（依網路選 EVM 或 TRON）；合約 `contracts/deposits/StarBoxDepositsTron.sol`；腳本 `scripts/deploy-tron.mjs`、`scripts/network-e2e.ts`；測試 `test/tron.test.ts`、`test/tron-tx.test.ts`。
 
 - **網路**：TRON Nile 測試網（chainId 3448148188＝TronGrid JSON-RPC 的 `eth_chainId`）、TRON 主網（728126428）。TRON 不能當主網路（`CHAIN_ID` 必須是 EVM），只能寫在 `MONEY_CHAINS`：
   ```
@@ -135,7 +150,7 @@ npx wrangler d1 execute gacha-dapp-db --remote --command "SELECT id, status, rea
 - **掃描**：TronGrid（Nile）一次 `eth_getLogs` 最多 100 個地址，TRON 每批 100（EVM 200）。TRON 的專屬地址只在玩家打開儲值頁時才配發（和 EVM 不同，不會由排程補發，因為 TRON 地址和 0x 的不一樣，玩家沒看過就不會轉）。
 - **手續費**：燒 TRX 換能量。出款每筆上限 100 TRX（fee_limit），出款錢包低於 50 TRX 停止出款（Telegram 在 200 TRX 以下提醒）；歸集用 `eth_estimateGas`（能量）×能量價格＋2 TRX 頻寬。
 - **玩家**：TRON 只能「轉帳到我的地址」儲值（交易所或 TronLink），不能從登入的錢包直接送；提領一定要先存 T… 地址（錢包 App 的 TRON 帳號是另一把金鑰，所以登入的 0x 錢包不能當 TRON 收款地址）。
-- **上線步驟**：營運錢包領 Nile TRX＋USDT → `SOLC_PATH=… TRONWEB_PATH=… npx vite-node scripts/deploy-tron.mjs`（撥 TRX 給歸集錢包、部署 factory、檢查、印出 MONEY_CHAINS 的一筆）→ `npx vite-node scripts/tron-e2e.ts`（真的在 Nile 轉帳、歸集、出款一次）→ 加進兩個 toml 的 `MONEY_CHAINS` → 部署排程 Worker 與網站。
+- **上線步驟**：營運錢包領 Nile TRX＋USDT → `SOLC_PATH=… TRONWEB_PATH=… npx vite-node scripts/deploy-tron.mjs`（撥 TRX 給歸集錢包、部署 factory、檢查、印出 MONEY_CHAINS 的一筆）→ `npx vite-node scripts/network-e2e.ts -- --chain 3448148188`（真的在 Nile 轉帳、掃描入帳、歸集、出款一次）→ 加進兩個 toml 的 `MONEY_CHAINS` → 部署排程 Worker 與網站。
 
 ## 設定（`wrangler.toml` 與 `wrangler.money.toml` 要一致）
 

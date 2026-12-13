@@ -183,6 +183,7 @@ describe('TRON deposits and withdrawals', () => {
 
   it('a TRON factory computing EVM-style addresses fails the network check', async () => {
     nile.create2Prefix = '0xff';
+    h.clock.now += 11 * 60_000; // a passed check is trusted for 10 minutes
     const run = await cron();
     expect(run.error).toContain('deposit factory');
     nile.create2Prefix = '0x41';

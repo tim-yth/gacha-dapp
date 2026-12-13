@@ -54,8 +54,14 @@ export interface ChainClient {
 
 const addressOfAbi = parseAbi(['function addressOf(bytes32 salt) view returns (address)']);
 
-/** ERC-20 transfer gas is ~50k on BSC (~65k on chains with cold-storage pricing); the limit leaves room for tokens with hooks. */
-const TRANSFER_GAS = 100_000n;
+/** Gas for a token transfer: the node's estimate with 30% + 10k headroom, at least 100k and at most 3M.
+ *  Networks price storage differently (a transfer is ~52k on BSC and Base, ~142k on Sepolia since its
+ *  gas repricing; Arbitrum counts the L1 data cost in its gas too), so a fixed limit runs out of gas somewhere. */
+const TRANSFER_GAS_MIN = 100_000n;
+/** Legacy transactions pay gasPrice outright; some networks (Arbitrum) quote exactly the current base fee,
+ *  so a tick up drops the transaction. 20% more keeps it in. */
+export const GAS_PRICE_PCT = 120n;
+const TRANSFER_GAS_MAX = 3_000_000n;
 
 export function viemChain(s: MoneySettings, hotKey?: string): ChainClient {
   const client = createPublicClient({ transport: http(s.rpcUrl, { retryCount: 2, timeout: 15_000, fetchOptions: { headers: s.rpcHeaders } }) });
@@ -142,13 +148,17 @@ export function viemChain(s: MoneySettings, hotKey?: string): ChainClient {
     },
     async signTransfer(token, to, value, nonce) {
       if (!account) throw new Error('no hot wallet key');
-      const gasPrice = await client.getGasPrice();
+      const data = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [to, value] });
+      const [quoted, estimate] = await Promise.all([client.getGasPrice(), client.estimateGas({ account: account.address, to: token, data, value: 0n })]);
+      const gasPrice = (quoted * GAS_PRICE_PCT) / 100n;
+      const gas = [(estimate * 13n) / 10n + 10_000n, TRANSFER_GAS_MIN].reduce((a, b) => (a > b ? a : b));
+      if (gas > TRANSFER_GAS_MAX) throw new Error(`token transfer would need ${gas} gas`);
       const raw = await account.signTransaction({
         chainId: chain.id,
         type: 'legacy',
         to: token,
-        data: encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [to, value] }),
-        gas: TRANSFER_GAS,
+        data,
+        gas,
         gasPrice,
         nonce,
         value: 0n,

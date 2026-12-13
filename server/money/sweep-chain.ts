@@ -4,6 +4,7 @@
 import { createPublicClient, encodeFunctionData, erc20Abi, getAddress, http, keccak256, parseAbi, parseEventLogs } from 'viem';
 import type { Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { GAS_PRICE_PCT } from './chain';
 import type { MoneySettings } from './config';
 
 /** The parts of contracts/deposits/StarBoxDeposits.sol the server uses. */
@@ -92,7 +93,7 @@ export function viemSweepChain(s: MoneySettings, sweepKey?: string): SweepChain 
         client.estimateGas({ account: account.address, to: factory, data: data(salts, tokens), value: 0n }),
         client.getGasPrice(),
       ]);
-      return { gas: (estimate * GAS_HEADROOM_PCT) / 100n + GAS_EXTRA, gasPrice };
+      return { gas: (estimate * GAS_HEADROOM_PCT) / 100n + GAS_EXTRA, gasPrice: (gasPrice * GAS_PRICE_PCT) / 100n };
     },
     async signSweep(factory, salts, tokens, nonce, fee) {
       if (!account) throw new Error('no sweeper key');

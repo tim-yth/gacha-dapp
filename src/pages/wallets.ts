@@ -670,6 +670,34 @@ const ADD_CHAIN: Record<number, AddChainParams> = {
     rpcUrls: ['https://ethereum-sepolia-rpc.publicnode.com'],
     blockExplorerUrls: ['https://sepolia.etherscan.io'],
   },
+  10: {
+    chainId: '0xa',
+    chainName: 'OP Mainnet',
+    nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+    rpcUrls: ['https://optimism-rpc.publicnode.com'],
+    blockExplorerUrls: ['https://optimistic.etherscan.io'],
+  },
+  11155420: {
+    chainId: '0xaa37dc',
+    chainName: 'OP Sepolia',
+    nativeCurrency: { name: 'Sepolia Ether', symbol: 'ETH', decimals: 18 },
+    rpcUrls: ['https://optimism-sepolia-rpc.publicnode.com'],
+    blockExplorerUrls: ['https://sepolia-optimism.etherscan.io'],
+  },
+  42161: {
+    chainId: '0xa4b1',
+    chainName: 'Arbitrum One',
+    nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+    rpcUrls: ['https://arbitrum-one-rpc.publicnode.com'],
+    blockExplorerUrls: ['https://arbiscan.io'],
+  },
+  421614: {
+    chainId: '0x66eee',
+    chainName: 'Arbitrum Sepolia',
+    nativeCurrency: { name: 'Sepolia Ether', symbol: 'ETH', decimals: 18 },
+    rpcUrls: ['https://arbitrum-sepolia-rpc.publicnode.com'],
+    blockExplorerUrls: ['https://sepolia.arbiscan.io'],
+  },
 };
 
 export async function chainOf(p: Eip1193): Promise<number | null> {

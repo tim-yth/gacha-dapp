@@ -29,6 +29,10 @@ const READ_RPC: Record<number, string> = {
   80002: 'https://polygon-amoy-bor-rpc.publicnode.com',
   8453: 'https://base-rpc.publicnode.com',
   84532: 'https://base-sepolia-rpc.publicnode.com',
+  10: 'https://optimism-rpc.publicnode.com',
+  11155420: 'https://optimism-sepolia-rpc.publicnode.com',
+  42161: 'https://arbitrum-one-rpc.publicnode.com',
+  421614: 'https://arbitrum-sepolia-rpc.publicnode.com',
 };
 
 /** What Voxa Bet asks the wallet for: sign in, send transfers, switch to / add the network. */

@@ -1,0 +1,22 @@
+{
+  "chainId": 11155420,
+  "name": "OP Sepolia",
+  "factory": "0x4D5Be75e8aF1b38064cc205cBaF7da5ecB734be3",
+  "forwarder": "0x9B378bF23e1463B350f3C828126b8f71A768dF90",
+  "owner": "0x9162e4F79C0f80a3415bD397c0e8BeFA7c48c79e",
+  "sweepTo": "0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B",
+  "factoryTx": "0x15cfee4d0344c9ae6299764a1d94b504d40426d7194746e89876919adf982fb1",
+  "factoryBlock": 52684820,
+  "tokens": [
+    {
+      "symbol": "USDT",
+      "address": "0xF095430Be5E36aB61d5580f18790053CF05e36da",
+      "decimals": 18
+    },
+    {
+      "symbol": "USDC",
+      "address": "0x5D4b50Fe4F1094Edd02b782dC9838De0d15006c5",
+      "decimals": 18
+    }
+  ]
+}

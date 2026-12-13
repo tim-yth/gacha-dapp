@@ -379,6 +379,7 @@ describe('checking a network before money moves', () => {
     const addr = (await money(p)).depositAddress as `0x${string}`;
     await cron();
     const before = await balance(p);
+    h.clock.now += 11 * 60_000; // a passed check is trusted for 10 minutes
     amoy().decimals.set(AMOY_USDT.toLowerCase(), 18); // the settings say 6: 1e12 raw would be 1,000,000 USDT
     const tx = amoy().transfer(AMOY_USDT, STRANGER, addr, 10n ** 12n);
     bsc().transfer(USDT, STRANGER, addr, 1n * U18);
@@ -391,6 +392,7 @@ describe('checking a network before money moves', () => {
     // A node of another chain behind the configured RPC: same.
     amoy().decimals.set(AMOY_USDT.toLowerCase(), 6);
     amoy().id = 1;
+    h.clock.now += 11 * 60_000;
     run = await cron();
     expect(run.error).toContain('network check');
     amoy().id = 80002;
@@ -402,6 +404,7 @@ describe('checking a network before money moves', () => {
   it("doesn't use deposit contracts that compute other addresses", async () => {
     await cron();
     amoy().forwarders.set(FACTORY.toLowerCase(), STRANGER);
+    h.clock.now += 11 * 60_000;
     const run = await cron();
     expect(run.error).toContain('deposit factory');
     amoy().forwarders.clear();

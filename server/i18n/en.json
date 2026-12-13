@@ -139,5 +139,7 @@
   "這個新地址還要等 {minutes} 分鐘才能使用。": "This new address can be used in {minutes} min.",
   "儲值的錢要先下注滿 {due} USDT 才能提領。": "Play through {due} USDT more of your deposits before withdrawing.",
   "地址格式不正確，請確認是 T 開頭的 {chain} 地址。": "That address isn't valid. Please check it's a {chain} address starting with T.",
-  "TRON Nile 測試網": "TRON Nile Testnet"
+  "TRON Nile 測試網": "TRON Nile Testnet",
+  "Optimism Sepolia 測試網": "Optimism Sepolia Testnet",
+  "Arbitrum Sepolia 測試網": "Arbitrum Sepolia Testnet"
 }

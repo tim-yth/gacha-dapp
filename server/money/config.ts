@@ -123,6 +123,25 @@ export const MONEY_CHAINS: Record<number, ChainInfo> = {
     key: 'ethereum', name: 'Ethereum', shortName: 'Ethereum', explorer: 'https://etherscan.io',
     rpc: 'https://ethereum-rpc.publicnode.com', testnet: false, native: 'ETH', confirmations: 12, minGasWei: milli(5),
   },
+  11155420: {
+    key: 'optimism', name: 'Optimism Sepolia 測試網', shortName: 'Optimism', explorer: 'https://sepolia-optimism.etherscan.io',
+    rpc: 'https://optimism-sepolia-rpc.publicnode.com', testnet: true, native: 'ETH', faucet: 'https://faucets.dev',
+    confirmations: 20, minGasWei: 100_000_000_000_000n,
+  },
+  10: {
+    key: 'optimism', name: 'Optimism', shortName: 'Optimism', explorer: 'https://optimistic.etherscan.io',
+    rpc: 'https://optimism-rpc.publicnode.com', testnet: false, native: 'ETH', confirmations: 30, minGasWei: 100_000_000_000_000n,
+  },
+  // Arbitrum makes a block about every 0.25 s, so it takes more blocks for the same wait.
+  421614: {
+    key: 'arbitrum', name: 'Arbitrum Sepolia 測試網', shortName: 'Arbitrum', explorer: 'https://sepolia.arbiscan.io',
+    rpc: 'https://arbitrum-sepolia-rpc.publicnode.com', testnet: true, native: 'ETH', faucet: 'https://faucets.dev',
+    confirmations: 40, minGasWei: 100_000_000_000_000n,
+  },
+  42161: {
+    key: 'arbitrum', name: 'Arbitrum One', shortName: 'Arbitrum', explorer: 'https://arbiscan.io',
+    rpc: 'https://arbitrum-one-rpc.publicnode.com', testnet: false, native: 'ETH', confirmations: 120, minGasWei: 100_000_000_000_000n,
+  },
   // TRON: chain ids are what TronGrid's JSON-RPC answers to eth_chainId; rpc is that JSON-RPC (reads),
   // transactions go to the HTTP API next to it (tron-chain.ts). Fees are burnt TRX for energy: paying
   // stops below 50 TRX (a USDT transfer to a new holder can burn ~30).

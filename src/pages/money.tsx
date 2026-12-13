@@ -4,7 +4,7 @@
 // status wording, explorer links and the "sign in first" panel.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import { BaseCircle, BnbSmartChainCircle, EthereumCircle, PolygonCircle, TronMono } from 'react-web3-icons/chain';
+import { ArbitrumCircle, BaseCircle, BnbSmartChainCircle, EthereumCircle, OptimismCircle, PolygonCircle, TronMono } from 'react-web3-icons/chain';
 import type {
   MoneyConfigDTO, MoneyNetworkDTO, MoneyNetworkState, MoneyResponse, MoneyTokenDTO, WithdrawAddressDTO, WithdrawalDTO, WithdrawalStatus,
 } from '../../shared/api-types';
@@ -171,6 +171,8 @@ const LOGOS: Record<string, ComponentType<LogoProps>> = {
   polygon: PolygonCircle,
   base: BaseCircle,
   ethereum: EthereumCircle,
+  optimism: OptimismCircle,
+  arbitrum: ArbitrumCircle,
   tron: TronCircle,
 };
 

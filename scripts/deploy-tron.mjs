@@ -62,6 +62,8 @@ const sweeperKey = readKey('testnet-sweeper.key');
 const operator = toTron(privateKeyToAccount(`0x${operatorKey}`).address);
 const sweeper = toTron(privateKeyToAccount(`0x${sweeperKey}`).address);
 const tw = new TronWeb({ fullHost: FULL_HOST });
+// Constant (read-only) calls need an account to call from.
+tw.setAddress(sweeper);
 
 const trx = async (a) => (await tw.trx.getBalance(a)) / 1e6;
 const usdt = async (a) => {
@@ -123,6 +125,9 @@ if (!info.factory) {
   if (!sent.result) throw new Error(`factory deploy failed: ${JSON.stringify(sent)}`);
   const r = await waitFor(signed.txID);
   const factory = tw.address.fromHex(r.contract_address);
+  // Saved before anything else is read, so a failing read never loses a deployed factory.
+  Object.assign(info, { factory, owner: sweeper, sweepTo: operator, factoryTx: signed.txID, factoryBlock: r.blockNumber });
+  save();
   const c = await tw.contract(factoryArt.abi, factory);
   const forwarder = tw.address.fromHex(await c.implementation().call());
   Object.assign(info, { factory, forwarder, owner: sweeper, sweepTo: operator, factoryTx: signed.txID, factoryBlock: r.blockNumber });
@@ -130,6 +135,11 @@ if (!info.factory) {
   console.log(`StarBoxDepositFactory ${factory} · forwarder ${forwarder} (${signed.txID})`);
 } else {
   console.log(`StarBoxDepositFactory already deployed: ${info.factory}`);
+}
+if (!info.forwarder) {
+  const c = await tw.contract(factoryArt.abi, info.factory);
+  info.forwarder = tw.address.fromHex(await c.implementation().call());
+  save();
 }
 
 // ---- 3. checks ----
@@ -145,11 +155,15 @@ for (const accountId of ['acct-1', '00000000-0000-0000-0000-000000000000', crypt
   const offChain = toTron(tronDepositAddressFor(fromTron(info.factory), fromTron(info.forwarder), accountId));
   if (onChain !== offChain) throw new Error(`addressOf mismatch for ${accountId}: ${onChain} vs ${offChain}`);
 }
-const asOwner = await tw.transactionBuilder.triggerConstantContract(info.factory, 'sweep(bytes32[],address[])', {}, [{ type: 'bytes32[]', value: [depositSalt('acct-1')] }, { type: 'address[]', value: [] }], sweeper);
-const asOther = await tw.transactionBuilder.triggerConstantContract(info.factory, 'sweep(bytes32[],address[])', {}, [{ type: 'bytes32[]', value: [depositSalt('acct-1')] }, { type: 'address[]', value: [] }], operator);
-if (!asOwner.result?.result || asOwner.transaction?.ret?.[0]?.ret === 'FAILED') throw new Error(`sweep() as the owner fails: ${JSON.stringify(asOwner.result)}`);
-if (!asOther.transaction?.ret?.[0]?.ret && !asOther.constant_result?.[0]?.startsWith('')) throw new Error('could not check sweep() as someone else');
-const otherReverted = asOther.result?.message || asOther.transaction?.ret?.[0]?.ret === 'FAILED' || (asOther.energy_used ?? 0) === 0;
+// sweep() as the owner runs; as anyone else it reverts (TronWeb throws on a reverted constant call).
+const sweepAs = (from) =>
+  tw.transactionBuilder.triggerConstantContract(info.factory, 'sweep(bytes32[],address[])', {}, [{ type: 'bytes32[]', value: [depositSalt('acct-1')] }, { type: 'address[]', value: [] }], from);
+const asOwner = await sweepAs(sweeper);
+if (!asOwner.result?.result) throw new Error(`sweep() as the owner fails: ${JSON.stringify(asOwner.result)}`);
+const otherReverted = await sweepAs(operator).then(
+  (r) => !r.result?.result || /revert/i.test(String(r.result?.message ?? '')),
+  (e) => /revert/i.test(String(e?.message ?? e)),
+);
 if (!otherReverted) throw new Error('sweep() is not owner-only');
 console.log('owner() ✓ · sweepTo() ✓ · forwarder.factory() ✓ · addressOf = tronDepositAddressFor ✓ · sweep() owner-only ✓');
 

@@ -1,0 +1,10 @@
+{
+  "chainId": 3448148188,
+  "name": "TRON Nile",
+  "factory": "TL2v3nw5M8zDxxnqVWkLDXDLbQkvXNddBn",
+  "owner": "TPDwTBH5CVM44ALJcCVFBHxHqdWEXDxXWe",
+  "sweepTo": "THSoXdcCzw5JpR75BBmu3rvNMmmyQ9XE8f",
+  "factoryTx": "e97f617abf21015c9b5d8437399a674db127c2650f6b15931bf1ffb9ffb33dca",
+  "factoryBlock": 73540917,
+  "forwarder": "TWxtLdURTf3FVdYKJSbvP3M76ho2h8myw2"
+}

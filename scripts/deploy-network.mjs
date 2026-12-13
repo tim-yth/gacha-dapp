@@ -1,5 +1,6 @@
 // Set up one more TEST network for deposits and withdrawals (docs/money/README.md → 多個網路):
-// Polygon Amoy (80002), Base Sepolia (84532) or Ethereum Sepolia (11155111).
+// Polygon Amoy (80002), Base Sepolia (84532), Ethereum Sepolia (11155111), Optimism Sepolia (11155420)
+// or Arbitrum Sepolia (421614).
 //
 //   mkdir -p /tmp/solc-build && (cd /tmp/solc-build && npm i solc@0.8.28)
 //   SOLC_PATH=/tmp/solc-build/node_modules/solc node scripts/deploy-network.mjs --chain 80002 [--check]
@@ -23,13 +24,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { createPublicClient, createWalletClient, formatEther, getAddress, getContractAddress, http, parseEther, parseUnits } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { baseSepolia, polygonAmoy, sepolia } from 'viem/chains';
+import { arbitrumSepolia, baseSepolia, optimismSepolia, polygonAmoy, sepolia } from 'viem/chains';
 import { depositAddressFor, depositSalt } from '../shared/deposit-address.ts';
 
 const NETWORKS = {
-  80002: { chain: polygonAmoy, rpc: 'https://polygon-amoy-bor-rpc.publicnode.com', sweeperFloat: '0.15', operatorMin: '0.1', confirmations: 30 },
+  80002: { chain: polygonAmoy, rpc: 'https://polygon-amoy-bor-rpc.publicnode.com', sweeperFloat: '0.02', operatorMin: '0.12', confirmations: 30 },
   84532: { chain: baseSepolia, rpc: 'https://base-sepolia-rpc.publicnode.com', sweeperFloat: '0.01', operatorMin: '0.005', confirmations: 20 },
-  11155111: { chain: sepolia, rpc: 'https://ethereum-sepolia-rpc.publicnode.com', sweeperFloat: '0.04', operatorMin: '0.03', confirmations: 12 },
+  11155111: { chain: sepolia, rpc: 'https://ethereum-sepolia-rpc.publicnode.com', sweeperFloat: '0.01', operatorMin: '0.03', confirmations: 12 },
+  11155420: { chain: optimismSepolia, rpc: 'https://optimism-sepolia-rpc.publicnode.com', sweeperFloat: '0.01', operatorMin: '0.005', confirmations: 20 },
+  421614: { chain: arbitrumSepolia, rpc: 'https://arbitrum-sepolia-rpc.publicnode.com', sweeperFloat: '0.01', operatorMin: '0.005', confirmations: 40 },
 };
 
 const arg = (name) => {
