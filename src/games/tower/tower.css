@@ -86,12 +86,18 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 26px repeat(4, minmax(0, 1fr)) 54px;
+  grid-template-columns: 26px repeat(var(--cols, 4), minmax(0, 1fr)) 54px;
   align-items: center;
   column-gap: 6px;
   height: var(--row-h);
   padding: 0 8px 0 7px;
 }
+/* Hard: two wide tiles a floor; the multiplier column grows for 3-digit values (506.88x). */
+.tower-rows[data-mode="hard"] .tower-row {
+  grid-template-columns: 26px repeat(2, minmax(0, 1fr)) 66px;
+  column-gap: 10px;
+}
+.tower-rows[data-mode="hard"] .tower-face { border-radius: 13px; }
 .tower-no {
   width: 22px;
   height: 22px;
