@@ -10,6 +10,7 @@
 // deposit is taken by one sweep (deposits.sweep_id) and marked swept once that sweep is
 // confirmed; a sweep that fails releases its deposits for a later one. The contract always
 // moves an address's whole balance, so even a repeated sweep could never move money twice.
+// The lease is taken only when there is something to do (sweepWork), so an idle network writes nothing.
 import type { Hex } from 'viem';
 import { getAddress } from 'viem';
 import { depositSalt } from '../../shared/deposit-address';
@@ -99,7 +100,8 @@ async function setReason(c: SweepCtx, id: string, reason: string): Promise<void>
   await c.db.prepare(`UPDATE sweeps SET reason = ? WHERE id = ?`).bind(reason, id).run();
 }
 
-/** Credited deposits to the shared deposit address have nothing to sweep (it is the withdrawal wallet). */
+/** Credited deposits to the shared deposit address have nothing to sweep (it is the withdrawal wallet).
+ *  An UPDATE that matches nothing writes nothing. */
 async function settleShared(c: SweepCtx): Promise<void> {
   const now = c.now();
   await c.db
@@ -189,10 +191,14 @@ function lowGasKey(s: MoneySettings): string {
   return s.main ? 'low_gas' : `low_gas:${s.chainId}`;
 }
 
-/** Note (for the owner's Telegram message) that the sweeper can't pay the fee. */
+/** Note (for the owner's Telegram message) that the sweeper can't pay the fee. Written only when it changed:
+ *  while the sweeper waits for its coin, every run (every minute) finds the same. */
 async function setLowGas(c: SweepCtx, v: SweeperLowGas): Promise<void> {
   await c.db
-    .prepare(`INSERT INTO sweep_state (key, value, at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+    .prepare(
+      `INSERT INTO sweep_state (key, value, at) VALUES (?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE sweep_state.value <> excluded.value`,
+    )
     .bind(lowGasKey(c.settings), JSON.stringify(v), c.now())
     .run();
 }
@@ -393,6 +399,37 @@ export async function processSweeps(c: SweepCtx, deadline: number, sleep: (ms: n
 
 // ---------- cron (worker/money-cron.ts) ----------
 
+/** Is there anything for a sweep run on this network to do? Only reads, so a network with nothing to sweep
+ *  costs no D1 writes (the lease alone is two rows a run, every network every minute). Work is: a sweep in
+ *  flight, a credited deposit to the shared address not marked yet (settleShared), the sweeper's low-gas
+ *  note (cleared by a run that finds nothing to sweep), or a credited, unswept deposit to one of this
+ *  network's personal addresses in a token it knows — exactly what nextBatch would pick up, so a deposit
+ *  it would skip (another factory's address, a token taken out) doesn't take the lease every minute. */
+export async function sweepWork(c: SweepCtx): Promise<boolean> {
+  const s = c.settings;
+  if (!c.chain.sweeperAddress() || !s.depositFactory || !s.depositForwarder) return false;
+  const busy = await c.db
+    .prepare(
+      `SELECT EXISTS (SELECT 1 FROM sweeps WHERE chain_id = ? AND status IN ('signed', 'sent')) AS inflight,
+         EXISTS (SELECT 1 FROM deposits WHERE chain_id = ? AND status = 'credited' AND swept_at IS NULL AND sweep_id IS NULL
+           AND to_address IS NULL) AS shared,
+         EXISTS (SELECT 1 FROM sweep_state WHERE key = ?) AS low_gas`,
+    )
+    .bind(s.chainId, s.chainId, lowGasKey(s))
+    .first<{ inflight: number; shared: number; low_gas: number }>();
+  if (busy && (busy.inflight || busy.shared || busy.low_gas)) return true;
+  const { results } = await c.db
+    .prepare(
+      `SELECT account_id, to_address, token_address FROM deposits
+       WHERE chain_id = ? AND status = 'credited' AND swept_at IS NULL AND sweep_id IS NULL
+         AND to_address IS NOT NULL AND account_id IS NOT NULL
+       ORDER BY created_at LIMIT ?`,
+    )
+    .bind(s.chainId, SCAN_LIMIT)
+    .all<Pick<Pending, 'account_id' | 'to_address' | 'token_address'>>();
+  return results.some((d) => personalAddressFor(s, d.account_id) === getAddress(d.to_address) && !!tokenByAddress(s, d.token_address));
+}
+
 /** One lease per network (the main network keeps the name it had before there were more), so a slow
  *  network never holds up the others and two runs never sweep the same network at once. */
 function leaseOf(s: MoneySettings): string {
@@ -429,18 +466,21 @@ export interface SweepDeps {
   sweepChain(settings: MoneySettings, sweepKey?: string): SweepChain;
 }
 
-/** One network's cron run, under that network's lease. Never throws: a failure is in `error`. */
+/** One network's cron run, under that network's lease — taken only when there is work (sweepWork).
+ *  Never throws: a failure is in `error`. */
 async function runNetwork(env: Env, settings: MoneySettings, sweepKey: string, deps: SweepDeps): Promise<SweepRun> {
   const holder = crypto.randomUUID();
   const lease = leaseOf(settings);
   const start = deps.now();
+  let c: SweepCtx;
   try {
+    c = { db: env.DB, settings, chain: deps.sweepChain(settings, sweepKey), now: deps.now };
+    if (!(await sweepWork(c))) return { ran: true, swept: 0 };
     if (!(await acquire(env.DB, lease, holder, start))) return { ran: false, swept: 0 };
   } catch (e) {
     return { ran: false, swept: 0, error: `${settings.chainId}: ${errorText(e)}` };
   }
   try {
-    const c: SweepCtx = { db: env.DB, settings, chain: deps.sweepChain(settings, sweepKey), now: deps.now };
     return { ran: true, ...(await processSweeps(c, start + RUN_MS, deps.sleep)) };
   } catch (e) {
     return { ran: true, swept: 0, error: `${settings.chainId}: ${errorText(e)}` };

@@ -22,7 +22,7 @@ import type { Env } from '../server/env';
 import { moneyChain, moneySweepChain } from '../server/money/clients';
 import { moneySettings, networkSettings, showAddress, txUrl } from '../server/money/config';
 import type { MoneyCtx } from '../server/money/deposits';
-import { initPersonalCursors, scanDeposits } from '../server/money/deposits';
+import { ensureScanCursor, scanDeposits } from '../server/money/deposits';
 import { ensureDepositAddress } from '../server/money/addresses';
 import { processSweeps } from '../server/money/sweeps';
 import { verifyNetwork } from '../server/money/verify';
@@ -98,7 +98,7 @@ try {
     .bind(accountId, accountId, `${accountId}@e2e.test`, accountId, Date.now())
     .run();
   const depositAddress = (await ensureDepositAddress(m, accountId))!;
-  await initPersonalCursors(m);
+  await ensureScanCursor(m);
   console.log(`  account ${accountId} → deposit address ${showAddress(settings, depositAddress)}`);
   const amount = parseUnits(opt('fund', '2'), usdt.decimals);
   const fund = await hotChain.signTransfer(usdt.address, depositAddress, amount, await hotChain.nonce(operator));

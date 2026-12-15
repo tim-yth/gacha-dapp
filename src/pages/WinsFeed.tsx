@@ -18,7 +18,8 @@ interface Item extends WinFeedItem {
   fresh?: boolean;
 }
 
-const POLL_MS = 4_000;
+/** Every 15 s while the page is visible: each poll is a request, and the free plan allows 100,000 a day for the whole site. */
+const POLL_MS = 15_000;
 /** Rows kept in memory (more than any screen shows). */
 const KEEP = 14;
 /** Phone: fixed number of rows. */

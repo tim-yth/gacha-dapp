@@ -9,13 +9,13 @@
 2. App 立刻把交易編號交給伺服器（`POST /api/wallet/deposits`），伺服器查鏈上紀錄，等到 `MONEY_CONFIRMATIONS` 個區塊確認後入帳。
 3. 入帳只看鏈上的「轉出地址」：錢一律記到用那個地址登入的錢包帳號，誰回報都一樣，不會記錯人。
 4. 同一筆轉帳只會入帳一次（資料庫唯一鍵＋同一個交易裡檢查）。
-5. 每分鐘的排程也會掃描轉到儲值地址的紀錄，所以沒回報的儲值（關掉頁面、從別的 App 轉）也會進來。
+5. 排程也會掃描轉到儲值地址的紀錄（每條鏈每 5 分鐘一次，錯開；見「D1 寫入量」），所以沒回報的儲值（關掉頁面、從別的 App 轉）也會進來。
 6. 從不是錢包帳號的地址轉進來的（例如直接從交易所提幣）記為「unmatched」，不入帳，等人工處理（管理報表看得到）。
 
 **提領**
 1. 提到自己登入的錢包，或提領地址簿裡已生效的地址（見下面「提領地址簿」）；儲值要先下注滿（rollover）；申請時就先從餘額扣掉。
 2. 金額 ≤ `MONEY_AUTO_WITHDRAW_MAX`，而且 24 小時內自動出款累計 ≤ `MONEY_DAILY_WITHDRAW_MAX`：排進自動出款；超過的進「review」，等你核准。
-3. 排程（`gacha-dapp-money` Worker，每分鐘）一次只出一筆：先簽好交易、把簽好的交易和順序號（nonce）存進資料庫，才送出；送出失敗只會重送同一筆，**不會付兩次**。
+3. 排程（`gacha-dapp-money` Worker，每分鐘；有待出款才拿 lease）一次只出一筆：先簽好交易、把簽好的交易和順序號（nonce）存進資料庫，才送出；送出失敗只會重送同一筆，**不會付兩次**。
 4. 上鏈失敗（reverted）、被拒絕、被取消、或交易確定永遠上不了鏈（出款錢包的順序號已被別的交易用掉，且超過 3 分鐘仍沒有收據）：退回餘額（帳本 `withdraw_refund`）。
 5. 出款錢包的幣或手續費（BNB 至少 0.0005；其他網路見 `config.ts` 的 `minGasWei`）不夠：那筆會停在佇列、寫明原因，補足後自動繼續。
 
@@ -34,7 +34,7 @@
 1. 玩家第一次打開儲值（`GET /api/wallet/money`）時，用 `shared/deposit-address.ts` 算出他的地址（CREATE2，合約還沒部署也能先收錢），存進 `deposit_addresses`，之後永遠是同一個；回傳 `depositAddress`。設定沒填時是 null、`/api/config` 的 `personalAddresses: false`。
 2. 從任何地方轉到這個地址（別的錢包、交易所）都記給**地址的主人**，`deposits.to_address` ＝該地址；共用地址的舊流程不變（`to_address` NULL，只認轉出的錢包帳號）。
 3. 入帳規則和共用地址一樣：`MONEY_CONFIRMATIONS` 個確認、同一筆只入一次、捨去到分；低於 `MONEY_MIN_DEPOSIT` 的記為 unmatched（帳號有記，等人工處理），擋掉灰塵和地址污染。
-4. 兩條路：玩家回報交易編號（`POST /api/wallet/deposits`，誰回報都只記給地址主人），以及排程每分鐘掃描——每種幣一個游標（`chain_cursors` 的 `personal-deposits:<鏈>:<幣>`，第一次發地址時就建立），每次 `eth_getLogs` 最多 200 個地址、每段 500 個區塊。地址很多時（上千）每分鐘的 RPC 次數會跟著變多，到時要改成只掃最近有動靜的地址。
+4. 兩條路：玩家回報交易編號（`POST /api/wallet/deposits`，誰回報都只記給地址主人），以及排程每 5 分鐘掃描——每條鏈一個游標（`chain_cursors` 的 `scan:<鏈>`，涵蓋這條鏈所有幣、共用地址和專屬地址；第一次發地址時就建立），每次 `eth_getLogs` 一次查所有幣、最多 200 個地址（TRON 100）、每段 500 個區塊。地址很多時（上千）每次掃描的 RPC 次數會跟著變多，到時要改成只掃最近有動靜的地址。
 5. 從專屬地址轉到共用儲值地址的錢（歸集；測試網出款錢包＝共用儲值地址）不算新的儲值，也不會變成不明來源。
 
 **提領地址簿**
@@ -67,7 +67,7 @@
 
 歸集錢包只能把錢送到 `sweepTo`，金鑰外洩最多被拿去付手續費，拿不走玩家的錢。歸集錢包和出款錢包分開，nonce 不會互相卡住。
 
-**流程**（排程 Worker 每分鐘，自己的 lease `sweep-cron`，最多 25 秒；出錯只記 log，不影響入帳、出款、上鏈、通知、卡片賣回）
+**流程**（排程 Worker 每分鐘，先只讀資料庫看有沒有要歸集的，有才拿自己的 lease `sweep-cron`，最多 25 秒；出錯只記 log，不影響入帳、出款、上鏈、通知、卡片賣回）
 1. 找已入帳（`deposits.status = credited`）、`to_address` 是專屬地址、還沒歸集（`swept_at`、`sweep_id` 都是 NULL）的儲值；共用地址的儲值直接標 `swept_at`（錢本來就在出款錢包）。
 2. 按（地址, 幣）用鏈上 `balanceOf` 確認：有餘額才放進這批；已經是 0（之前的歸集已經一起搬走）的直接標 `swept_at`，不掛 `sweep_id`。只入帳、還沒確認的錢不會單獨觸發歸集，但同地址下一次歸集會一起搬。
 3. 一批最多 20 個地址。先估手續費（gas × gas price，含 30% 餘裕）；歸集錢包 BNB 不夠就停，寫 `sweep_state.low_gas`，Telegram 會發「歸集錢包手續費不足」（最多 6 小時一次），補 BNB 後下一分鐘自動繼續。
@@ -125,7 +125,7 @@ npx wrangler d1 execute gacha-dapp-db --remote --command "SELECT id, status, rea
 三條鏈的測試幣地址也相同（營運錢包在每條鏈的交易順序一樣）；每種幣都有 `faucet()`（每小時 1,000），營運錢包各鑄了 10 萬。部署結果在 `contracts/networks/<chainId>.json`。手續費幣（2026-12-13 使用者從 faucets.dev 各領 0.3）：Amoy 的 gas 約 60 gwei 最貴，營運錢包剩約 0.1 POL，要多注意。
 **出款 gas 用估的**：代幣轉帳 gas＝節點估計×1.3＋1 萬（最少 10 萬、最多 300 萬）。Sepolia 改過 gas 計價後一筆轉帳要約 14.2 萬，原本寫死 10 萬會失敗（實測抓到）。**gas 價格多給 20%**：Arbitrum 的 `eth_gasPrice` 剛好等於當下 base fee，base fee 一跳交易就被丟掉（實測抓到），出款與歸集都用報價×1.2。
 **排程分開執行**（2026-12-13）：這個 Cloudflare 帳號是 Workers 免費方案，每次執行最多只能對外發 50 個請求；七條鏈擠在同一次會超過（實際發生過，連 BSC 都被擋）。現在 `worker/money-cron.ts` 每分鐘用 service binding `SELF`（`wrangler.money.toml` 的 `[[services]]`）呼叫自己，`money:<chainId>`、`sweep:<chainId>`、`notify`、`anchor` 各自一次執行；跟進在途交易改成每 4 秒查一次。後台資金頁七條鏈約 42 個請求，網路再加就會超過——**正式上線建議升級 Workers Paid（每月 5 美元，上限 1 萬）**。
-**網路核對**：通過後同一份設定 10 分鐘內不再重查（七條鏈每分鐘都跑，省節點請求）；設定一改就重查，失敗不會被記住。
+**網路核對**：通過後同一份設定 10 分鐘內不再重查（七條鏈每分鐘都跑出款／回報檢查，省節點請求）；設定一改就重查，失敗不會被記住。
 
 **加一個測試網**（每個網路做一次）
 1. 營運錢包 `0x5200eEe907b5051aE6BA5EDe74A0ce54F03EF61B` 要先有那個網路的手續費幣（水龍頭：faucets.dev、Polygon 官方水龍頭、Google Cloud Web3 Sepolia）。
@@ -152,6 +152,36 @@ npx wrangler d1 execute gacha-dapp-db --remote --command "SELECT id, status, rea
 - **手續費**：燒 TRX 換能量。出款每筆上限 100 TRX（fee_limit），出款錢包低於 50 TRX 停止出款（Telegram 在 200 TRX 以下提醒）；歸集用 `eth_estimateGas`（能量）×能量價格＋2 TRX 頻寬。
 - **玩家**：TRON 只能「轉帳到我的地址」儲值（交易所或 TronLink），不能從登入的錢包直接送；提領一定要先存 T… 地址（錢包 App 的 TRON 帳號是另一把金鑰，所以登入的 0x 錢包不能當 TRON 收款地址）。
 - **上線步驟**：營運錢包領 Nile TRX＋USDT → `SOLC_PATH=… TRONWEB_PATH=… npx vite-node scripts/deploy-tron.mjs`（撥 TRX 給歸集錢包、部署 factory、檢查、印出 MONEY_CHAINS 的一筆）→ `npx vite-node scripts/network-e2e.ts -- --chain 3448148188`（真的在 Nile 轉帳、掃描入帳、歸集、出款一次）→ 加進兩個 toml 的 `MONEY_CHAINS` → 部署排程 Worker 與網站。
+
+## D1 寫入量（2026-12-15）
+
+D1 免費方案整個帳號每天 **100,000 列寫入**（索引也算）。2026-12-14 沒人玩的時候，排程一天就寫了約 83,000 列，玩家能用的只剩一點：
+
+| 來源 | 之前（列／天） | 原因 |
+|---|---|---|
+| `UPDATE chain_cursors` | ~34,000 | 每條鏈每分鐘、每種幣 × 共用／專屬地址各一個游標，每次都往前移 |
+| `INSERT INTO leases …`（拿鎖） | ~23,000 | `money:<鏈>`×7、`sweep:<鏈>`×7、notify、anchor 每分鐘都拿 |
+| `UPDATE leases SET until = 0`（還鎖） | ~22,000 | 同上，每次都還 |
+
+現在（`server/money/cron-plan.ts` 決定每分鐘跑哪些）：
+
+- **掃描沒回報的儲值**：每條鏈一個游標 `scan:<鏈>`，一次 `eth_getLogs` 查這條鏈所有幣（address 陣列；TronGrid 也支援，已在 Nile 實測）和共用＋專屬地址；每條鏈每 5 分鐘掃一次（`SCAN_EVERY_MINUTES`，七條鏈錯開在不同分鐘），游標整次掃完才寫一次、有前進才寫。中途出錯只會重掃同一段（入帳以 chain_id＋tx_hash＋log_index 唯一，不會重複入帳）。舊的每幣游標（`deposits:<鏈>:<幣>`、`personal-deposits:<鏈>:<幣>`）第一次會合併成最小的那個、然後刪掉，不會漏區塊。
+- **出款**：回報檢查、補發專屬地址、掃描都不用 lease（重跑無害）；只有這條鏈有 `queued`／`signed`／`sent` 的提領才拿 lease 出款。主網 lease 名稱不變。
+- **歸集**：先只讀資料庫看有沒有在途的歸集、還沒標的共用地址儲值、手續費不足的紀錄、或真的能歸集的專屬地址儲值；都沒有就不拿 lease、什麼都不寫。手續費不足的紀錄內容沒變就不重寫。
+- **Telegram 通知、上鏈**：每 5 分鐘一次（通知在第 0 分、上鏈在第 2 分），lease 不變。
+
+實測（`test/d1-writes.test.ts`，七條鏈照正式設定、全部功能打開、沒有要出款或歸集的，跑 60 分鐘）：**每小時 132 列，約 3,200 列／天**（游標 84＋通知與上鏈的 lease 48），比之前少約 96%。
+
+**代價**：
+- 沒回報的儲值（從交易所或別的 App 轉、關掉頁面）最多慢約 5 分鐘才入帳；網站上按了「我已轉帳」的照樣每分鐘檢查。
+- Telegram 通知（等核准的提領、錢包不足、出款失敗、不明儲值、新提領地址）最多晚 5 分鐘；按核准後出款仍是下一分鐘。
+- 上鏈批次每 `ANCHOR_INTERVAL_MINUTES` 開一次（正式 60 分鐘），進行中的批次最多 5 分鐘後才接著追；設定小於 5 分鐘也是 5 分鐘一批。
+- 有工作的時候（有提領要出、有儲值要歸集）照舊每分鐘拿 lease，寫入跟以前一樣。歸集錢包手續費不足而一直等時，那條鏈每分鐘仍會拿／還 lease（2 列），補 BNB 後就停。
+- 退回舊版要小心：舊游標已刪，舊版找不到游標會從當時的區塊重新開始，中間沒回報的儲值會漏掃。退回前先照 `scan:<鏈>` 的區塊把舊游標補回去（每條鏈、每種幣各一列 `deposits:<鏈>:<幣小寫地址>` 和 `personal-deposits:<鏈>:<幣小寫地址>`）。
+
+**12/15 上線時再加兩項**（使用者授權由我決定）：
+- `migrations/0015_drop_account_sort_indexes.sql` 刪掉 `accounts_wagered`、`accounts_net` 兩個索引：每局再少 2 列（單步一局 21→19 列），只影響後台玩家列表依下注／輸贏排序的速度。要加回來就執行 0010 裡那兩行 CREATE INDEX。其他索引（C–G）撐著玩家紀錄、收藏、後台統計與公平驗證，刪了反而會吃掉讀取額度，先不動；改遊戲／金流行為的 B、H、I、J 也先不做。
+- 大廳「最近大獎」改成每 15 秒查一次（原本 4 秒）、分頁在背景時不查：免費方案整站每天只有 10 萬次請求，原本一個人掛一小時就要 900 次。
 
 ## 設定（`wrangler.toml` 與 `wrangler.money.toml` 要一致）
 
@@ -210,7 +240,7 @@ curl -s -X POST -H "x-admin-key: $K" -H 'content-type: application/json' -d '{"r
 - **每日摘要**：每天 09:00（台灣時間），過去 24 小時的儲值、出款、失敗，加上現在待出款、玩家餘額合計、出款錢包餘額。不要的話設 `NOTIFY_DAILY = "off"`。
 - **指令**：`/status` 現況（和 `GET /api/admin/money` 同樣的數字）；`/pending` 列出等你核准的提領，每筆附按鈕。
 
-**不漏、不重複**：排程 Worker 每分鐘出款之後跑一次通知（自己的 lease，不會兩個同時送）。Telegram 收下才記成「已通知」（提領與儲值的 `notified_at`，其他記在 `notify_state`），沒送成功的下一分鐘再送；一次最多 10 則。等核准的提領一律會通知（核准後又退回等核准的會再通知一次）；失敗和不明儲值只通知「第一次開啟通知之後、3 天內」的，更早的看管理報表。
+**不漏、不重複**：排程 Worker 每 5 分鐘跑一次通知（自己的 lease，不會兩個同時送；見「D1 寫入量」）。Telegram 收下才記成「已通知」（提領與儲值的 `notified_at`，其他記在 `notify_state`），沒送成功的下一次（5 分鐘後）再送；一次最多 10 則。等核准的提領一律會通知（核准後又退回等核准的會再通知一次）；失敗和不明儲值只通知「第一次開啟通知之後、3 天內」的，更早的看管理報表。
 
 **安全**：webhook 只收帶正確 `X-Telegram-Bot-Api-Secret-Token`（＝`TELEGRAM_WEBHOOK_SECRET`）的請求，其他回 403；`NOTIFY` 不是 on 或沒有密語時回 404。只聽 `TELEGRAM_OWNER_ID` 本人在私人對話裡的按鈕和指令，別人或群組一律忽略。核准只對「等你核准」的提領有效，錢只付到申請時指定的地址（玩家本人的錢包，或玩家地址簿裡已生效的地址；訊息會寫「玩家錢包」或「玩家自己新增的地址」）；每次核准／拒絕都寫進 `audit_logs`（actor `telegram`）。Telegram 不送 Origin／Sec-Fetch-Site，所以不會被跨站寫入保護擋下（有測試）。
 

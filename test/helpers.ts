@@ -183,7 +183,11 @@ export interface Harness {
   dispose(): Promise<void>;
 }
 
-export async function createHarness(opts: { env?: Partial<Env>; deps?: Partial<Deps> } = {}): Promise<Harness> {
+/** `wrapDb`: what the app gets as env.DB instead of the database itself (e.g. test/d1-meter.ts meterD1(db).db);
+ *  Harness.db stays the database itself. */
+export async function createHarness(
+  opts: { env?: Partial<Env>; deps?: Partial<Deps>; wrapDb?: (db: D1Database) => D1Database } = {},
+): Promise<Harness> {
   const { mf, db } = await createDb();
   const clock = { now: T0 };
   const app = createApp({
@@ -197,7 +201,7 @@ export async function createHarness(opts: { env?: Partial<Env>; deps?: Partial<D
     contractSignature: async () => false,
     ...opts.deps,
   });
-  const env: Env = { DB: db, MODE: 'testnet', GEO_BLOCK: 'off', ADMIN_KEY: 'test-admin-key-0123456789', ...opts.env };
+  const env: Env = { DB: opts.wrapDb ? opts.wrapDb(db) : db, MODE: 'testnet', GEO_BLOCK: 'off', ADMIN_KEY: 'test-admin-key-0123456789', ...opts.env };
   let ipSeq = 0;
   return {
     db,

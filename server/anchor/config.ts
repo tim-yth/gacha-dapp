@@ -11,7 +11,7 @@ export interface AnchorSettings {
   rpcUrl: string;
   /** StarBoxAnchor address (checksummed). */
   contract: `0x${string}`;
-  /** A new batch is signed at most this often (ms); the cron itself runs every minute. */
+  /** A new batch is signed at most this often (ms); the cron's anchor job runs every 5 minutes (server/money/cron-plan.ts). */
   intervalMs: number;
   /** Records per batch at most. */
   batchMax: number;

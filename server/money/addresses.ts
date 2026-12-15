@@ -18,10 +18,10 @@ import { fail } from '../errors';
 import type { MoneyAccount, MoneySettings } from './config';
 import { personalAddressFor, readAddress, showAddress } from './config';
 import type { MoneyCtx } from './deposits';
-import { initPersonalCursors } from './deposits';
+import { ensureScanCursor } from './deposits';
 import { verifyNetwork } from './verify';
 
-/** How long assigning an address waits for the scan cursors before answering anyway. */
+/** How long assigning an address waits for the scan cursor before answering anyway. */
 const CURSOR_WAIT_MS = 3_000;
 
 /** Saved withdrawal addresses per account (the own wallet doesn't count). */
@@ -60,10 +60,11 @@ export async function ensureDepositAddress(m: MoneyCtx, accountId: string): Prom
     .prepare(`INSERT OR IGNORE INTO deposit_addresses (account_id, chain_id, address, salt, created_at) VALUES (?, ?, ?, ?, ?)`)
     .bind(accountId, s.chainId, address, depositSalt(accountId), m.now())
     .run();
-  // The scan must already be watching when the first money is sent; a slow node or a chain hiccup here
-  // is fixed by the cron (its cursor starts at the shared scan's), so the page doesn't wait long for it.
+  // The scan must already be watching when the first money is sent (its one cursor per network covers
+  // every address); a slow node or a chain hiccup here is fixed by the cron's next scan, which creates it
+  // the same way, so the page doesn't wait long for it.
   if (r.meta.changes === 1) {
-    const start = initPersonalCursors(m).catch((e) => console.error('[money] personal cursors', e));
+    const start = ensureScanCursor(m).catch((e) => console.error('[money] scan cursor', e));
     await Promise.race([start, new Promise((resolve) => setTimeout(resolve, CURSOR_WAIT_MS))]);
   }
   return address;
@@ -96,7 +97,7 @@ export async function assignMissingAddresses(m: MoneyCtx, limit = 500): Promise<
       .bind(account_id, s.chainId, personalAddressFor(s, account_id), depositSalt(account_id), now),
   );
   for (let i = 0; i < inserts.length; i += 50) await m.db.batch(inserts.slice(i, i + 50));
-  await initPersonalCursors(m);
+  await ensureScanCursor(m);
   return results.length;
 }
 

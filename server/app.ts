@@ -23,7 +23,7 @@ import { winFeed } from './feed';
 import { enforceGeo, recordCountry } from './geo';
 import { confirmAdult, limitsDto, pauseSelf, setLimits } from './limits';
 import { listPlays, playDetail } from './plays';
-import { enforce } from './ratelimit';
+import { enforceAccount } from './ratelimit';
 import { moneyChain } from './money/clients';
 import { moneyAllowed, moneySettings, networkSettings, showAddress } from './money/config';
 import type { MoneyCtx } from './money/deposits';
@@ -125,7 +125,7 @@ async function playerAudit(c: C, accountId: string, action: string, detail: Reco
 }
 
 async function limitRounds(c: C, accountId: string): Promise<void> {
-  await enforce(c.env.DB, 'round', accountId, LIMITS.roundRequests, c.var.deps.now(), MSG.rateLimited);
+  await enforceAccount(c.env.DB, 'round', accountId, LIMITS.roundRequests, c.var.deps.now(), MSG.rateLimited);
 }
 
 /** A write sent by another site (a form or script posting to the API from elsewhere — it could
@@ -311,7 +311,7 @@ export function createApp(overrides: Partial<Deps> = {}) {
   app.get('/wallet/money', async (c) => {
     const account = await requireAccount(c);
     const m = moneyCtx(c);
-    await enforce(c.env.DB, 'money-read', account.id, LIMITS.moneyReads, m.now(), MSG.rateLimited);
+    await enforceAccount(c.env.DB, 'money-read', account.id, LIMITS.moneyReads, m.now(), MSG.rateLimited);
     const allowed = moneyAllowed(m.settings, account);
     const nets = m.settings.networks.map((n) => onNetwork(c, m, n.chainId));
     if (allowed) {
@@ -349,7 +349,7 @@ export function createApp(overrides: Partial<Deps> = {}) {
     const m = moneyCtx(c, body.chainId);
     if (!moneyAllowed(m.settings, account)) fail(403, 'FORBIDDEN', MSG.moneyAccount);
     if (!isTxHash(body.txHash)) fail(400, 'BAD_INPUT', '這筆轉帳的編號不正確。');
-    await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
+    await enforceAccount(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
     const r = await reportDeposit(m, account.id, body.txHash);
     return c.json({ ok: true, status: r.status, credited: r.credited, balance: usdt(await balanceCents(c.env.DB, account.id)) });
   });
@@ -359,7 +359,7 @@ export function createApp(overrides: Partial<Deps> = {}) {
     const body = await readBody(c);
     const m = moneyCtx(c, body.chainId);
     if (!moneyAllowed(m.settings, account)) fail(403, 'FORBIDDEN', MSG.moneyAccount);
-    await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
+    await enforceAccount(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
     const added = await addWithdrawAddress(m, account, body.address, body.label, c.env.HOT_WALLET_ADDRESS);
     // The owner is told in Telegram by the cron (notify/jobs.ts).
     if (added) await playerAudit(c, account.id, 'withdraw_address_add', { address: added, chainId: m.settings.chainId });
@@ -370,7 +370,7 @@ export function createApp(overrides: Partial<Deps> = {}) {
     const account = await requireAccount(c);
     const body = await readBody(c);
     const m = moneyCtx(c, body.chainId);
-    await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
+    await enforceAccount(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
     const removed = await removeWithdrawAddress(m, account, body.address);
     await playerAudit(c, account.id, 'withdraw_address_remove', { address: removed, chainId: m.settings.chainId });
     return c.json({ ok: true, chainId: m.settings.chainId, addresses: await listWithdrawAddresses(m, account) });
@@ -381,7 +381,7 @@ export function createApp(overrides: Partial<Deps> = {}) {
     const account = await requireAccount(c);
     const body = await readBody(c);
     const m = moneyCtx(c, body.chainId);
-    await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
+    await enforceAccount(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
     const r = await requestWithdrawal(m, account, body.token, body.amount, body.toAddress, c.env.HOT_WALLET_ADDRESS);
     return c.json({ ok: true, withdrawal: r.withdrawal, balance: usdt(r.balanceCents) });
   });
@@ -390,7 +390,7 @@ export function createApp(overrides: Partial<Deps> = {}) {
     const id = idParam(c);
     const account = await requireAccount(c);
     const m = moneyCtx(c);
-    await enforce(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
+    await enforceAccount(c.env.DB, 'money-write', account.id, LIMITS.moneyWrites, m.now(), MSG.rateLimited);
     const r = await cancelWithdrawal(m, account.id, id);
     return c.json({ ok: true, withdrawal: r.withdrawal, balance: usdt(r.balanceCents) });
   });

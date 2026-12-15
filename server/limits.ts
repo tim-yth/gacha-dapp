@@ -180,13 +180,16 @@ function ensureRow(db: D1Database, accountId: string, now: number): D1PreparedSt
   return db.prepare(`INSERT INTO play_limits (account_id, updated_at) VALUES (?, ?) ON CONFLICT (account_id) DO NOTHING`).bind(accountId, now);
 }
 
+/** 18+ confirmed (the first time is kept). One upsert: a new player's row costs 2 rows written, not 3. */
 export async function confirmAdult(c: C, accountId: string): Promise<void> {
-  const db = c.env.DB;
   const now = c.var.deps.now();
-  await db.batch([
-    ensureRow(db, accountId, now),
-    db.prepare(`UPDATE play_limits SET adult_at = COALESCE(adult_at, ?), updated_at = ? WHERE account_id = ?`).bind(now, now, accountId),
-  ]);
+  await c.env.DB
+    .prepare(
+      `INSERT INTO play_limits (account_id, adult_at, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT (account_id) DO UPDATE SET adult_at = COALESCE(play_limits.adult_at, excluded.adult_at), updated_at = excluded.updated_at`,
+    )
+    .bind(accountId, now, now)
+    .run();
 }
 
 function parseLimit(raw: unknown): number | null {

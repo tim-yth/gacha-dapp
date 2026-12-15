@@ -88,15 +88,15 @@ export class FakeChain implements ChainClient {
   async receipt(h: Hex) {
     return this.receipts.get(h) ?? null;
   }
-  async transfersTo(token: `0x${string}`, to: `0x${string}`, fromBlock: number, toBlock: number) {
-    return this.transfersToAny(token, [to], fromBlock, toBlock);
-  }
-  /** Calls to transfersToAny (how many addresses each). */
+  /** Calls to transfersToAny (how many addresses each) and the token lists they asked for. */
   anyCalls: number[] = [];
-  async transfersToAny(token: `0x${string}`, to: `0x${string}`[], fromBlock: number, toBlock: number) {
+  anyTokens: string[][] = [];
+  async transfersToAny(tokens: `0x${string}`[], to: `0x${string}`[], fromBlock: number, toBlock: number) {
     this.anyCalls.push(to.length);
+    this.anyTokens.push(tokens.map((t) => t.toLowerCase()));
     const want = new Set(to.map((a) => a.toLowerCase()));
-    return this.logs.filter((l) => l.token.toLowerCase() === token.toLowerCase() && want.has(l.to.toLowerCase()) && l.blockNumber >= fromBlock && l.blockNumber <= toBlock);
+    const of = new Set(tokens.map((t) => t.toLowerCase()));
+    return this.logs.filter((l) => of.has(l.token.toLowerCase()) && want.has(l.to.toLowerCase()) && l.blockNumber >= fromBlock && l.blockNumber <= toBlock);
   }
   async tokenBalance(token: `0x${string}`, owner: `0x${string}`) {
     return this.balances.get(this.key(token, owner)) ?? 0n;

@@ -6,7 +6,7 @@
 
 ## 怎麼運作
 
-1. 排程 Worker `gacha-dapp-money` 每分鐘跑一次：先做儲值／提領，再做上鏈（各自的鎖，上鏈出錯不影響出款）。
+1. 排程 Worker `gacha-dapp-money` 每 5 分鐘跑一次上鏈（第 2 分；儲值／提領另外每分鐘跑，各自的鎖，上鏈出錯不影響出款；為了省 D1 寫入，見 docs/money/README.md「D1 寫入量」）。
 2. 每次都會追蹤「已送出、還沒確認」的那一批，直到確認（12 個區塊）。
 3. 距離上一批至少 `ANCHOR_INTERVAL_MINUTES` 分鐘、而且有還沒上鏈的紀錄時，才開新的一批：取最舊的最多 1,000 筆（種子依建立時間、局依結算時間；同一毫秒種子在前，再依 id），算出樹根，用上鏈錢包簽好 `anchor(root, count, firstSeq)`。
 4. 簽好的交易、順序號（nonce）和這批每一筆紀錄的葉子，**在同一個 D1 交易裡存好之後才送出**；送出失敗只會重送同一筆交易，不會重複上鏈。一次只會有一批在路上。
@@ -55,7 +55,7 @@ keccak256(abi.encode(
 | `ANCHOR` | `on` 才開始上鏈 |
 | `ANCHOR_CONTRACT` | `StarBoxAnchor` 合約地址 |
 | `ANCHOR_CHAIN_ID` | 97＝BSC 測試網（預設）、56＝正式網 |
-| `ANCHOR_INTERVAL_MINUTES` | 多久開一批（預設 10）；排程仍每分鐘跑，追蹤進行中的批次 |
+| `ANCHOR_INTERVAL_MINUTES` | 多久開一批（預設 10；小於 5 也是 5 分鐘一批）；排程每 5 分鐘跑，追蹤進行中的批次 |
 | `CHAIN_RPC_URL` | 和 `CHAIN_ID` 同一條鏈時共用；否則用 publicnode 公開節點 |
 | `ANCHOR_KEY` | **只放排程 Worker 的 secret**：`npx wrangler secret put ANCHOR_KEY -c wrangler.money.toml` |
 

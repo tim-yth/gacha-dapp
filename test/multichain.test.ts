@@ -91,7 +91,7 @@ function cron(env: Partial<typeof MONEY_ENV> = {}) {
       for (const c of Object.values(chains)) c.advance(1);
     },
     chain: (s) => chains[s.chainId],
-  });
+  }, undefined, { scan: 'all' });
 }
 
 const money = async (p: TestClient) => (await p.get('/api/wallet/money')).body;
@@ -222,7 +222,7 @@ describe('deposits on another network', () => {
     await expectLedgerConsistent(h.db, id);
   });
 
-  it('the cron finds unreported deposits on every network with its own cursors', async () => {
+  it('the cron finds unreported deposits on every network with its own cursor', async () => {
     const { p } = await walletClient();
     const addr = (await money(p)).depositAddress as `0x${string}`;
     await cron(); // cursors start
@@ -236,10 +236,9 @@ describe('deposits on another network', () => {
     expect(run.error).toBeUndefined();
     expect(await balance(p)).toBe(Math.round((before + 5) * 100) / 100);
     expect(await row(h.db, `SELECT COUNT(*) AS n FROM deposits WHERE tx_hash = ?`, lost.toLowerCase())).toEqual({ n: 0 });
+    // One cursor per network, for every token and both kinds of deposit address.
     const keys = (await h.db.prepare(`SELECT key FROM chain_cursors ORDER BY key`).all<{ key: string }>()).results.map((r) => r.key);
-    expect(keys).toEqual(expect.arrayContaining([
-      `personal-deposits:80002:${AMOY_USDT.toLowerCase()}`, `deposits:80002:${AMOY_USDT.toLowerCase()}`, `deposits:84532:${BASE_USDC.toLowerCase()}`,
-    ]));
+    expect(keys).toEqual(['scan:80002', 'scan:84532', 'scan:97']);
   });
 
   it('an address the player saw on another network is watched here too, even before they open the page again', async () => {
@@ -469,8 +468,17 @@ describe('cron per network', () => {
     expect(run).toMatchObject({ ran: true, deposits: 1 });
     expect(await balance(p)).toBe(Math.round((before + 2) * 100) / 100);
     await h.db.prepare(`UPDATE leases SET until = 0 WHERE name = 'money-cron'`).run();
+    // With nothing to pay, no run needs the lease; with a withdrawal waiting, one run at a time pays it
+    // (test/d1-writes.test.ts holds a run inside the lease to see the other one turned away).
     const [x, y] = await Promise.all([cron(), cron()]);
-    expect([x.ran, y.ran].sort()).toEqual([false, true]);
+    expect([x.ran, y.ran]).toEqual([true, true]);
+    bsc().give(USDT, HOT, 100n * U18);
+    expect((await p.post('/api/wallet/withdrawals', { token: 'USDT', amount: 1 })).status).toBe(200);
+    const sentBefore = bsc().broadcasts.length;
+    const [u, v] = await Promise.all([cron(), cron()]);
+    // Exactly one of them paid it (the other either found the lease taken or nothing left to pay).
+    expect(u.withdrawals + v.withdrawals).toBe(1);
+    expect(bsc().broadcasts.length - sentBefore).toBe(1);
   });
 
   it('sweeps every network that has deposit contracts, each under its own lease', async () => {

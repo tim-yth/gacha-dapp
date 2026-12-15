@@ -1,5 +1,5 @@
 // Telegram messages to the owner, sent by the money cron worker (worker/money-cron.ts) every
-// minute, after the money jobs:
+// 5 minutes (server/money/cron-plan.ts; each run's lease writes D1 rows, so not every minute):
 //   a. a withdrawal waits for review: amount, network, wallet, why, the player's totals, ✅ 核准 / ❌ 拒絕
 //   b. on a network, the hot wallet can't cover the withdrawals waiting to be paid there, or its coin
 //      for fees (BNB, POL, ETH, TRX) is low (at most once every 6 h per network and token / fee coin); the
@@ -31,7 +31,7 @@ import { TelegramError } from './telegram';
 
 const LEASE = 'notify';
 const LEASE_MS = 90_000;
-/** Messages per run (Telegram allows about one a second per chat); the rest go out next minute. */
+/** Messages per run (Telegram allows about one a second per chat); the rest go out on the next run. */
 const MAX_MESSAGES = 10;
 const LOW_EVERY_MS = 6 * 3_600_000;
 /** A withdrawal still being paid after this long is reported as stuck. */

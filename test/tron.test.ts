@@ -76,7 +76,7 @@ function cron() {
       nile.advance(1);
     },
     chain: (s) => (s.chainId === NILE ? nile : bsc),
-  });
+  }, undefined, { scan: 'all' });
 }
 
 const money = async (p: TestClient) => (await p.get('/api/wallet/money')).body;

@@ -69,9 +69,6 @@ class FakeChain implements ChainClient {
   async receipt(h: Hex) {
     return this.receipts.get(h) ?? null;
   }
-  async transfersTo() {
-    return [];
-  }
   async transfersToAny() {
     return [];
   }

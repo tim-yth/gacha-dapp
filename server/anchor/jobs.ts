@@ -1,5 +1,6 @@
-// The anchor job (worker/money-cron.ts, every minute, after the money jobs, own lease).
-// Each run follows the batch in flight until it is confirmed; and when the last batch is at
+// The anchor job (worker/money-cron.ts, every 5 minutes — server/money/cron-plan.ts — own lease).
+// Each run follows the batch in flight until it is confirmed (or for RUN_MS; the next run 5 minutes
+// later goes on with it, re-sending it if needed); and when the last batch is at
 // least ANCHOR_INTERVAL_MINUTES old and there are new records, it puts the oldest ones
 // (seed commitments and settled rounds, up to BATCH_MAX) into a Merkle tree and writes the
 // root on chain with StarBoxAnchor.anchor(root, count, firstSeq).

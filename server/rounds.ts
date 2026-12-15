@@ -110,17 +110,53 @@ function settlement(accountId: string, playId: string, game: GameId, amountCents
   };
 }
 
-function settlementStatements(db: D1Database, s: Settlement): D1PreparedStatement[] {
+function cardInsert(db: D1Database, s: Settlement): D1PreparedStatement {
   const k = s.card;
-  return [
-    db.prepare(`UPDATE accounts SET plays = plays + 1, wins = wins + ? WHERE id = ?`).bind(s.win, k.account_id),
-    db
-      .prepare(
-        `INSERT INTO cards (id, account_id, play_id, card_id, rarity, game, stake_cents, mult, buyback_cents, status, obtained_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(k.id, k.account_id, k.play_id, k.card_id, k.rarity, k.game, k.stake_cents, k.mult, k.buyback_cents, k.status, k.obtained_at, k.expires_at),
-  ];
+  return db
+    .prepare(
+      `INSERT INTO cards (id, account_id, play_id, card_id, rarity, game, stake_cents, mult, buyback_cents, status, obtained_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(k.id, k.account_id, k.play_id, k.card_id, k.rarity, k.game, k.stake_cents, k.mult, k.buyback_cents, k.status, k.obtained_at, k.expires_at);
+}
+
+/** Takes a stake (round start, double, split). A round that settles in the same batch is counted here too
+ *  (plays, wins): one write of the account row instead of two, and D1 bills each. */
+function stakeUpdate(db: D1Database, accountId: string, cents: number, settled: Settlement | null): D1PreparedStatement {
+  const stats = settled ? `, plays = plays + 1, wins = wins + ?` : '';
+  return db
+    .prepare(
+      `UPDATE accounts SET balance_cents = balance_cents - ?, wagered_cents = wagered_cents + ?,
+         wager_due_cents = MAX(0, wager_due_cents - ?)${stats} WHERE id = ? RETURNING balance_cents`,
+    )
+    .bind(cents, cents, cents, ...(settled ? [settled.win] : []), accountId);
+}
+
+/** Counts a round that settles without a stake in its batch. */
+function statsUpdate(db: D1Database, s: Settlement): D1PreparedStatement {
+  return db.prepare(`UPDATE accounts SET plays = plays + 1, wins = wins + ? WHERE id = ?`).bind(s.win, s.card.account_id);
+}
+
+/** A step of an active round. Only the columns that change are set: D1 bills a write for every index whose
+ *  columns are set, even to the value they already have (plays_admin, plays_one_active), so a step that
+ *  neither raises the stake nor ends the round writes the play row alone. */
+function playUpdate(
+  db: D1Database, play: PlayStateRow,
+  next: { state: string; view: string; actions: string; rngCursor: number; stakeUnits: number; stakeCents: number },
+  settled: Settlement | null, now: number,
+): D1PreparedStatement {
+  const sets = ['state_json = ?', 'view_json = ?', 'actions_json = ?', 'rng_cursor = ?', 'steps = steps + 1'];
+  const binds: unknown[] = [next.state, next.view, next.actions, next.rngCursor];
+  if (next.stakeUnits !== play.stake_units || next.stakeCents !== play.stake_cents) {
+    sets.push('stake_units = ?', 'stake_cents = ?');
+    binds.push(next.stakeUnits, next.stakeCents);
+  }
+  // An active round's payout, mult, summary and settled_at are NULL and feed is 0 (set at start, never changed).
+  if (settled) {
+    sets.push(`status = 'settled'`, 'payout_cents = ?', 'mult = ?', 'summary = ?', 'feed = ?', 'settled_at = ?');
+    binds.push(settled.payoutCents, settled.mult, settled.summary, settled.feed, now);
+  }
+  return db.prepare(`UPDATE plays SET ${sets.join(', ')} WHERE id = ?`).bind(...binds, play.id);
 }
 
 // ---------- crash timing ----------
@@ -250,12 +286,7 @@ export async function startRound(c: C, accountId: string, game: GameId, body: Re
       abortIf(db, `NOT EXISTS (SELECT 1 FROM seeds WHERE id = ? AND status = 'active' AND nonce = ? AND client_seed = ?)`, seed.id, seed.nonce, seed.client_seed),
       ...guards,
       db.prepare(`UPDATE seeds SET nonce = nonce + 1 WHERE id = ?`).bind(seed.id),
-      db
-        .prepare(
-          `UPDATE accounts SET balance_cents = balance_cents - ?, wagered_cents = wagered_cents + ?,
-             wager_due_cents = MAX(0, wager_due_cents - ?) WHERE id = ? RETURNING balance_cents`,
-        )
-        .bind(stakeCents, stakeCents, stakeCents, accountId),
+      stakeUpdate(db, accountId, stakeCents, settled),
       ledgerInsert(db, accountId, 'bet', -stakeCents, playId, now),
       db
         .prepare(
@@ -269,7 +300,7 @@ export async function startRound(c: C, accountId: string, game: GameId, body: Re
           rng.cursor, settled ? 'settled' : 'active', settled?.payoutCents ?? null, settled?.mult ?? null, settled?.summary ?? null,
           seed.id, seed.client_seed, seed.nonce, endsAt, settled?.feed ?? 0, now, settled ? now : null,
         ),
-      ...(settled ? settlementStatements(db, settled) : []),
+      ...(settled ? [cardInsert(db, settled)] : []),
     ];
     let results: D1Result[];
     try {
@@ -343,24 +374,9 @@ export async function advanceRound(c: C, accountId: string, playId: string, raw:
     const statements = [
       abortIf(db, `NOT EXISTS (SELECT 1 FROM plays WHERE id = ? AND status = 'active' AND steps = ?)`, play.id, play.steps),
       ...guards,
-      db
-        .prepare(
-          `UPDATE plays SET state_json = ?, view_json = ?, actions_json = ?, rng_cursor = ?, steps = steps + 1, stake_units = ?,
-             stake_cents = ?, status = ?, payout_cents = ?, mult = ?, summary = ?, feed = ?, settled_at = ? WHERE id = ?`,
-        )
-        .bind(
-          encode(step.state), viewJson, actionsJson, rng.cursor, step.stakeUnits, stakeCents, settled ? 'settled' : 'active',
-          settled?.payoutCents ?? null, settled?.mult ?? null, settled?.summary ?? null, settled?.feed ?? 0, settled ? now : null, play.id,
-        ),
-      ...(extra > 0
-        ? [
-            db
-              .prepare(`UPDATE accounts SET balance_cents = balance_cents - ?, wagered_cents = wagered_cents + ?, wager_due_cents = MAX(0, wager_due_cents - ?) WHERE id = ?`)
-              .bind(extra, extra, extra, accountId),
-            ledgerInsert(db, accountId, 'bet', -extra, play.id, now),
-          ]
-        : []),
-      ...(settled ? settlementStatements(db, settled) : []),
+      playUpdate(db, play, { state: encode(step.state), view: viewJson, actions: actionsJson, rngCursor: rng.cursor, stakeUnits: step.stakeUnits, stakeCents }, settled, now),
+      ...(extra > 0 ? [stakeUpdate(db, accountId, extra, settled), ledgerInsert(db, accountId, 'bet', -extra, play.id, now)] : []),
+      ...(settled ? [...(extra > 0 ? [] : [statsUpdate(db, settled)]), cardInsert(db, settled)] : []),
       db.prepare(`SELECT balance_cents FROM accounts WHERE id = ?`).bind(accountId),
     ];
     let results: D1Result[];

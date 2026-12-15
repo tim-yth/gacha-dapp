@@ -95,7 +95,7 @@ function cron() {
       chain.advance(1);
     },
     chain: () => chain,
-  });
+  }, undefined, { scan: 'all' });
 }
 
 async function balance(p: TestClient): Promise<number> {

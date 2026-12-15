@@ -7,8 +7,9 @@
 // a transaction, the money follows the chain. Two ways in:
 //   - the app reports the hash right after the wallet broadcasts it (reportDeposit), and
 //     the report is re-checked until it has enough confirmations;
-//   - the money cron worker scans Transfer logs to the deposit addresses (scanDeposits), so
-//     a deposit nobody reported (page closed, sent from another app) still arrives.
+//   - the money cron worker scans Transfer logs to the deposit addresses (scanDeposits, every
+//     5 minutes per network), so a deposit nobody reported (page closed, sent from another app,
+//     an exchange) still arrives.
 import { getAddress } from 'viem';
 import type { Hex } from 'viem';
 import type { DepositDTO, PendingDepositDTO } from '../../shared/api-types';
@@ -29,10 +30,12 @@ export interface MoneyCtx {
 
 /** A reported transaction that never shows up is given up after this long. */
 const REPORT_GIVE_UP_MS = 60 * 60_000;
-/** Blocks per eth_getLogs call and calls per scan. */
+/** Blocks per eth_getLogs call, and chunks per scan (3,000 blocks: Arbitrum makes ~1,200 in 5 minutes, so a scan
+ *  that fell behind catches up). */
 const SCAN_CHUNK = 500;
 const SCAN_CHUNKS_PER_RUN = 6;
-/** Personal deposit addresses per eth_getLogs call (topic filter with that many values; TronGrid takes at most 100). */
+/** Deposit addresses (the shared one and personal ones) per eth_getLogs call (topic filter with that many values;
+ *  TronGrid takes at most 100). */
 const PERSONAL_BATCH: Record<MoneySettings['family'], number> = { evm: 200, tron: 100 };
 
 export interface DepositRow {
@@ -203,101 +206,77 @@ export async function checkPendingReports(m: MoneyCtx, accountId?: string, limit
   for (const r of results) await checkReport(m, r.tx_hash, r.created_at);
 }
 
-/** Start the personal-address scan cursors if they don't exist yet (called when an address is first
- *  handed out, so a deposit made before the cron's next run is still found). */
-export async function initPersonalCursors(m: MoneyCtx): Promise<void> {
-  const s = m.settings;
-  const keys = s.tokens.map((t) => [`personal-deposits:${s.chainId}:${t.address.toLowerCase()}`, `deposits:${s.chainId}:${t.address.toLowerCase()}`]);
-  const { results } = await m.db
-    .prepare(`SELECT key, block FROM chain_cursors WHERE key IN (${keys.flat().map(() => '?').join(', ')})`)
-    .bind(...keys.flat())
-    .all<{ key: string; block: number }>();
-  const have = new Map(results.map((r) => [r.key, r.block]));
-  const missing = keys.filter(([k]) => !have.has(k));
-  if (missing.length === 0) return;
-  const safe = (await m.chain.blockNumber()) - s.confirmations + 1;
-  await m.db.batch(
-    missing.map(([k, shared]) =>
-      m.db.prepare(`INSERT OR IGNORE INTO chain_cursors (key, block) VALUES (?, ?)`).bind(k, Math.min(safe, have.get(shared) ?? safe)),
-    ),
-  );
+/** The network's scan cursor: the last block the deposit scan has looked at, for every token and both the
+ *  shared and the personal deposit addresses (`scan:<chainId>`). */
+function scanKey(s: MoneySettings): string {
+  return `scan:${s.chainId}`;
 }
 
-/** Scan confirmed blocks for transfers to the shared deposit address and to every personal one (cron).
- *  Each has its own cursor per token; one failing doesn't stop the other (the first error is rethrown). */
+/** Make sure the network's scan cursor exists; returns the block it is at. Called by the scan and when a
+ *  deposit address is first handed out (addresses.ts), so a deposit made before the next scan is still found.
+ *  The first time it starts where the old cursors were (one per token for the shared address,
+ *  `deposits:<chainId>:<token>`, and one per token for personal addresses, `personal-deposits:…`) — at the
+ *  lowest of them, so no block any of them still had to look at is skipped — and removes them; with none,
+ *  at the current confirmed block. One D1 batch, so two callers at once agree (INSERT OR IGNORE). */
+export async function ensureScanCursor(m: MoneyCtx, safe?: number): Promise<number> {
+  const s = m.settings;
+  const key = scanKey(s);
+  const read = () => m.db.prepare(`SELECT block FROM chain_cursors WHERE key = ?`).bind(key).first<{ block: number }>();
+  const cur = await read();
+  if (cur) return cur.block;
+  const start = safe ?? (await m.chain.blockNumber()) - s.confirmations + 1;
+  const old = [`deposits:${s.chainId}:%`, `personal-deposits:${s.chainId}:%`];
+  await m.db.batch([
+    m.db
+      .prepare(`INSERT OR IGNORE INTO chain_cursors (key, block) SELECT ?, COALESCE(MIN(block), ?) FROM chain_cursors WHERE key LIKE ? OR key LIKE ?`)
+      .bind(key, start, ...old),
+    m.db.prepare(`DELETE FROM chain_cursors WHERE key LIKE ? OR key LIKE ?`).bind(...old),
+  ]);
+  return (await read())!.block;
+}
+
+/** Scan confirmed blocks for transfers of any token to the shared deposit address or a personal one (the
+ *  cron, every SCAN_EVERY_MINUTES per network, cron-plan.ts): one eth_getLogs call per SCAN_CHUNK blocks
+ *  and PERSONAL_BATCH addresses, every token at once. The cursor is written once, at the end (or where a
+ *  failure stopped it), and only when it moved — an idle scan writes one row. A run that dies before that
+ *  just looks at the same blocks again: recordTransfer is idempotent (UNIQUE chain_id + tx_hash +
+ *  log_index; a credit is guarded in its own batch, an unmatched row is INSERT OR IGNORE).
+ *  A network with no tokens (taken out of MONEY_CHAINS, still followed for withdrawals) isn't scanned. */
 export async function scanDeposits(m: MoneyCtx): Promise<number> {
+  const s = m.settings;
+  if (s.tokens.length === 0) return 0;
   await verifyNetwork(m);
-  const safe = (await m.chain.blockNumber()) - m.settings.confirmations + 1;
-  let recorded = 0;
-  let error: unknown = null;
-  for (const scan of [scanShared, scanPersonal]) {
-    try {
-      recorded += await scan(m, safe);
-    } catch (e) {
-      error ??= e;
-    }
-  }
-  if (error) throw error;
-  return recorded;
-}
-
-/** Transfers to the shared deposit address. The first run starts at the current block. */
-async function scanShared(m: MoneyCtx, safe: number): Promise<number> {
-  const s = m.settings;
-  let recorded = 0;
-  for (const token of s.tokens) {
-    const key = `deposits:${s.chainId}:${token.address.toLowerCase()}`;
-    const cur = await m.db.prepare(`SELECT block FROM chain_cursors WHERE key = ?`).bind(key).first<{ block: number }>();
-    if (!cur) {
-      await m.db.prepare(`INSERT OR IGNORE INTO chain_cursors (key, block) VALUES (?, ?)`).bind(key, safe).run();
-      continue;
-    }
-    let from = cur.block + 1;
-    for (let i = 0; i < SCAN_CHUNKS_PER_RUN && from <= safe; i++) {
-      const to = Math.min(safe, from + SCAN_CHUNK - 1);
-      const logs = await m.chain.transfersTo(token.address, s.depositAddress, from, to);
-      for (const t of logs) if (await recordTransfer(m, t)) recorded++;
-      await m.db.prepare(`UPDATE chain_cursors SET block = ? WHERE key = ? AND block < ?`).bind(to, key, to).run();
-      from = to + 1;
-    }
-  }
-  return recorded;
-}
-
-/** Transfers to personal deposit addresses, up to PERSONAL_BATCH addresses per eth_getLogs call.
- *  The cursor starts where the shared scan is (or at the current block), so nothing sent to an
- *  address handed out before this first ran is skipped; reported transactions are checked anyway. */
-async function scanPersonal(m: MoneyCtx, safe: number): Promise<number> {
-  const s = m.settings;
+  // The confirmed head first, then the addresses: an address handed out after this read can only get
+  // money in a later block, which a later scan looks at.
+  const safe = (await m.chain.blockNumber()) - s.confirmations + 1;
+  const start = await ensureScanCursor(m, safe);
+  if (start >= safe) return 0;
   const { results } = await m.db
     .prepare(`SELECT address FROM deposit_addresses WHERE chain_id = ? ORDER BY created_at, address`)
     .bind(s.chainId)
     .all<{ address: `0x${string}` }>();
-  const addresses = results.map((r) => r.address);
+  const targets = [s.depositAddress, ...results.map((r) => r.address).filter((a) => a.toLowerCase() !== s.depositAddress.toLowerCase())];
+  const tokens = s.tokens.map((t) => t.address);
+  const batch = PERSONAL_BATCH[s.family];
   let recorded = 0;
-  for (const token of s.tokens) {
-    const key = `personal-deposits:${s.chainId}:${token.address.toLowerCase()}`;
-    const cur = await m.db.prepare(`SELECT block FROM chain_cursors WHERE key = ?`).bind(key).first<{ block: number }>();
-    if (!cur) {
-      const shared = await m.db
-        .prepare(`SELECT block FROM chain_cursors WHERE key = ?`)
-        .bind(`deposits:${s.chainId}:${token.address.toLowerCase()}`)
-        .first<{ block: number }>();
-      await m.db.prepare(`INSERT OR IGNORE INTO chain_cursors (key, block) VALUES (?, ?)`).bind(key, Math.min(safe, shared?.block ?? safe)).run();
-      continue;
-    }
-    let from = cur.block + 1;
-    for (let i = 0; i < SCAN_CHUNKS_PER_RUN && from <= safe; i++) {
+  let done = start;
+  let error: unknown = null;
+  try {
+    for (let i = 0, from = start + 1; i < SCAN_CHUNKS_PER_RUN && from <= safe; i++) {
       const to = Math.min(safe, from + SCAN_CHUNK - 1);
-      const batch = PERSONAL_BATCH[s.family];
-      for (let b = 0; b < addresses.length; b += batch) {
-        const logs = await m.chain.transfersToAny(token.address, addresses.slice(b, b + batch), from, to);
+      for (let b = 0; b < targets.length; b += batch) {
+        const logs = await m.chain.transfersToAny(tokens, targets.slice(b, b + batch), from, to);
         for (const t of logs) if (await recordTransfer(m, t)) recorded++;
       }
-      await m.db.prepare(`UPDATE chain_cursors SET block = ? WHERE key = ? AND block < ?`).bind(to, key, to).run();
+      done = to;
       from = to + 1;
     }
+  } catch (e) {
+    error = e;
   }
+  // Never backwards (two runs at once both only move it forward).
+  if (done > start) await m.db.prepare(`UPDATE chain_cursors SET block = ? WHERE key = ? AND block < ?`).bind(done, scanKey(s), done).run();
+  if (error) throw error;
   return recorded;
 }
 
