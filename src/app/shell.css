@@ -225,6 +225,11 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  /* The lens behind the selected tab. A tap springs it over (--lens-x, set on the capsule); a
+     press-and-slide (src/lib/tab-slide.ts) writes its transform straight onto it every frame,
+     lifts it ([data-lifted]) and sets --sx/--sy (lift and stretch) for its two layers: ::before is
+     the resting fill, ::after the lifted glass. Everything that moves is a transform or an opacity
+     on the lens's own layer. */
   .tab-lens {
     position: absolute;
     top: 4px;
@@ -232,24 +237,50 @@
     left: 4px;
     width: calc((100% - 8px) / 4);
     border-radius: calc((var(--tabbar-h) - 8px) / 2);
-    background: var(--fill-3);
-    transform: translateX(calc(var(--lens-x, 0) * 100%)) scale(var(--lens-s, 1));
-    transition:
-      transform var(--spring-snappy-ms) var(--spring-snappy),
-      background-color 200ms ease,
-      box-shadow 200ms ease;
+    transform: translate3d(calc(var(--lens-x, 0) * 100%), 0, 0);
+    transition: transform var(--spring-snappy-ms) var(--spring-snappy);
+    will-change: transform;
     pointer-events: none;
   }
-  .tabbar-capsule[data-dragging] .tab-lens {
-    --lens-s: 1.12;
-    transition:
-      transform 70ms linear,
-      background-color 200ms ease;
+  .tab-lens::before,
+  .tab-lens::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    transform: scale(var(--sx, 1), var(--sy, 1));
+    transition: transform var(--spring-snappy-ms) var(--spring-snappy);
+  }
+  .tab-lens::before {
+    background: var(--fill-3);
+  }
+  .tab-lens::after {
     background: var(--glass-fill-strong);
     box-shadow:
       inset 0 0 0 0.5px var(--glass-rim),
       inset 0 1px 1px var(--glass-specular),
       0 4px 14px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
+    opacity: 0;
+    will-change: transform, opacity;
+    transition:
+      transform var(--spring-snappy-ms) var(--spring-snappy),
+      opacity 200ms ease;
+  }
+  /* sliding: the finger moves it frame by frame, so nothing eases behind it */
+  .tab-lens[data-lifted],
+  .tab-lens[data-lifted]::before {
+    transition: none;
+  }
+  .tab-lens[data-lifted]::after {
+    opacity: 1;
+    transition: opacity 200ms ease;
+  }
+  /* while sliding, the tab under the lens takes the tint instead of the one the slide began on */
+  .tabbar-capsule[data-sliding] .tab-item[aria-selected='true'] {
+    color: var(--label);
+  }
+  .tabbar-capsule[data-sliding] .tab-item[data-over] {
+    color: var(--tint);
   }
   .tab-item {
     position: relative;

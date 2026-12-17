@@ -8,6 +8,7 @@ import { Icon } from '../ui/icons';
 import type { IconName } from '../ui/icons';
 import { pushBack } from '../ui/Sheet';
 import { haptic } from '../lib/haptics';
+import { attachTabSlide } from '../lib/tab-slide';
 import { fullMotionNow } from '../lib/motion';
 import { safeArea, isIOS } from '../lib/viewport';
 import { useAccount } from '../api/account';
@@ -368,8 +369,7 @@ function TabBar({ hidden }: { hidden: boolean }) {
   const current = searchMode ? nav.lastTab : nav.tab;
   const index = Math.max(0, TABS.indexOf(current));
   const capRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; x0: number; dragging: boolean; last: number } | null>(null);
-  const suppress = useRef(false);
+  const lensRef = useRef<HTMLSpanElement>(null);
   const query = useSearchQuery();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -384,12 +384,26 @@ function TabBar({ hidden }: { hidden: boolean }) {
     }
   }, [searchMode]);
 
-  const posFromX = (clientX: number) => {
-    const el = capRef.current!;
-    const r = el.getBoundingClientRect();
-    const item = (r.width - 8) / 4;
-    return Math.min(3, Math.max(0, (clientX - r.left - 4) / item - 0.5));
-  };
+  // Press-and-slide along the capsule (src/lib/tab-slide.ts): the lens tracks the finger and
+  // springs into the tab under it on release. Attached to the DOM, so nothing re-renders mid-slide.
+  useEffect(() => {
+    const bar = capRef.current;
+    const lens = lensRef.current;
+    if (!bar || !lens) return;
+    return attachTabSlide(bar, lens, {
+      items: () => Array.from(bar.querySelectorAll<HTMLElement>('.tab-item')),
+      activeIndex: () => {
+        const n = getNav();
+        return TABS.indexOf(n.tab === 'search' ? n.lastTab : n.tab);
+      },
+      select: (i) => {
+        const tab = TABS[i];
+        if (tab && tab !== getNav().tab) switchTab(tab);
+      },
+      tick: () => haptic('selection'),
+      reduced: () => !fullMotionNow(),
+    });
+  }, [searchMode]);
 
   if (searchMode) {
     const meta = TAB_META[nav.lastTab === 'search' ? 'home' : (nav.lastTab as Exclude<TabId, 'search'>)];
@@ -448,47 +462,8 @@ function TabBar({ hidden }: { hidden: boolean }) {
         className="tabbar-capsule glass"
         role="tablist"
         style={{ '--lens-x': index } as CSSProperties}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          drag.current = { id: e.pointerId, x0: e.clientX, dragging: false, last: index };
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          if (!d || d.id !== e.pointerId) return;
-          if (!d.dragging) {
-            if (Math.abs(e.clientX - d.x0) < 8) return;
-            d.dragging = true;
-            capRef.current?.setPointerCapture(e.pointerId);
-            capRef.current?.setAttribute('data-dragging', '');
-          }
-          const pos = posFromX(e.clientX);
-          capRef.current?.style.setProperty('--lens-x', pos.toFixed(3));
-          const near = Math.round(pos);
-          if (near !== d.last) {
-            d.last = near;
-            haptic('selection');
-          }
-        }}
-        onPointerUp={(e) => {
-          const d = drag.current;
-          drag.current = null;
-          if (!d || !d.dragging) return;
-          capRef.current?.removeAttribute('data-dragging');
-          suppress.current = true;
-          window.setTimeout(() => (suppress.current = false), 0);
-          const near = Math.round(posFromX(e.clientX));
-          capRef.current?.style.setProperty('--lens-x', String(near));
-          const tab = TABS[near];
-          if (tab && tab !== nav.tab) switchTab(tab);
-          else capRef.current?.style.setProperty('--lens-x', String(index));
-        }}
-        onPointerCancel={() => {
-          drag.current = null;
-          capRef.current?.removeAttribute('data-dragging');
-          capRef.current?.style.setProperty('--lens-x', String(index));
-        }}
       >
-        <span className="tab-lens" aria-hidden="true" />
+        <span ref={lensRef} className="tab-lens" aria-hidden="true" />
         {TABS.map((tab) => {
           const m = TAB_META[tab as Exclude<TabId, 'search'>];
           const sel = tab === current;
@@ -501,7 +476,6 @@ function TabBar({ hidden }: { hidden: boolean }) {
               className="tab-item"
               data-press="soft"
               onClick={() => {
-                if (suppress.current) return;
                 haptic('selection');
                 selectTab(tab);
               }}
